@@ -154,13 +154,13 @@ const rnd = n => { const k = sin(n * 173.127) * 4393; return k - floor(k) }
 const COURSES = [
   { n: 'Bunny Slope',     len: 700,  curv: .45, steep: .55, snow: .50, gap: .06, sp: 9.5 },
   { n: 'Mountain Halfpipe', len: 1400, curv: 1.0, steep: 1.3, snow: 0, gap: 0, sp: 9, pipe: true },   // a race down a twisting halfpipe
-  { n: 'Clockwork Ridge', len: 950,  curv: .7, steep: 1.0, snow: .44, gap: .14, sp: 8.5, free: true, mtn: true, gaps: 3, ridges: 2, cliffs: 1, world: 'ridge' },      // timing: ski lifts sweep across the trail, gaps need a ramp or a boost
-  { n: 'Frozen Harbor',   len: 1100, curv: .72, steep: .90, snow: .40, gap: .18, sp: 8, free: true, world: 'harbor' },      // a fishing port at sunset: penguins, seals and boats, and holes of open water in the ice
-  { n: 'Winter Carnival', len: 1200, curv: .62, steep: .75, snow: .40, gap: .18, sp: 6.5, free: true, world: 'fair' },      // a night fair: tents, carousels and stalls to flatten, and firework crates that launch you
-  { n: 'Ice Coil',        len: 1300, curv: 1.15, steep: .85, snow: .36, gap: .22, sp: 7.5, free: true, world: 'space', coil: .0145 },      // in space: one long spiral of ice, low gravity, and a frozen lake at the bottom
-  { n: 'Crystal Cavern',  len: 1500, curv: .90, steep: 1.15, snow: .34, gap: .25, sp: 7, free: true, world: 'cavern' },      // underground: glowing crystals, mine carts, bats, and lanterns for light
-  { n: 'Mammoth Valley',  len: 1700, curv: 1.1, steep: 1.0, snow: .31, gap: .28, sp: 6.5, free: true, world: 'iceage' },      // an ice-age valley: mammoths, sabre-tooth cats that stalk you, bone arches and tar pits
-  { n: 'Downtown Drop', len: 2000, curv: .85, steep: 1.2, snow: .32, gap: .26, sp: 6, free: true, world: 'city', town: .4 },      // mountain road for the first part, then straight into city streets at dusk
+  { n: 'Clockwork Ridge', len: 950,  curv: .7, steep: 1.0, snow: .44, gap: .14, sp: 8.5, mtn: true, gaps: 3, ridges: 2, cliffs: 1, world: 'ridge' },      // timing: ski lifts sweep across the trail, gaps need a ramp or a boost
+  { n: 'Frozen Harbor',   len: 1100, curv: .72, steep: .90, snow: .40, gap: .18, sp: 8, world: 'harbor' },      // a fishing port at sunset: penguins, seals and boats, and holes of open water in the ice
+  { n: 'Winter Carnival', len: 1200, curv: .62, steep: .75, snow: .40, gap: .18, sp: 6.5, world: 'fair' },      // a night fair: tents, carousels and stalls to flatten, and firework crates that launch you
+  { n: 'Ice Coil',        len: 1300, curv: 1.15, steep: .85, snow: .36, gap: .22, sp: 7.5, world: 'space', coil: .0145 },      // in space: one long spiral of ice, low gravity, and a frozen lake at the bottom
+  { n: 'Crystal Cavern',  len: 1500, curv: .90, steep: 1.15, snow: .34, gap: .25, sp: 7, world: 'cavern' },      // underground: glowing crystals, mine carts, bats, and lanterns for light
+  { n: 'Mammoth Valley',  len: 1700, curv: 1.1, steep: 1.0, snow: .31, gap: .28, sp: 6.5, world: 'iceage' },      // an ice-age valley: mammoths, sabre-tooth cats that stalk you, bone arches and tar pits
+  { n: 'Downtown Drop', len: 2000, curv: .85, steep: 1.2, snow: .32, gap: .26, sp: 6, world: 'city', town: .4 },      // mountain road for the first part, then straight into city streets at dusk
   // mountain courses: cliffs to jump, crevasses to clear at speed, knife ridges with wind, and an avalanche to outrun.
   // They are open from the start (free) and keep their own numbers so saved scores stay attached to the right course.
   { n: 'Summit Drop',     len: 1300, curv: .70, steep: 1.3, snow: .42, gap: .15, sp: 8.5, mtn: true, free: true, cliffs: 6 },
@@ -213,6 +213,8 @@ let state = 'home', last = 0, time = 0
 let level = 0, dist = 0, x = 0, v = 0, speed = 0
 let pipe = false, edge = 21, rivals = [], place = 1      // halfpipe race state; edge = how far out the ball can go
 let rid, cliffs = [], crevs = []                         // mountain features: ridge strength per metre, cliff and crevasse lists
+const CEILING = 4.6                                      // Crystal Cavern: how high the ball can jump before it hits the roof
+let icicles = null
 let lifts = [], liftGroup = null                         // ski-lift lines crossing the trail, each with chairs or gondolas to time your way between
 let inTown = false, townAt = 1e9                                         // where a course turns from open country into city streets
 let lamps = [], lampPosts = null, lampGlow = null        // night courses: street lamps along the road and the pools of light under them
@@ -460,9 +462,9 @@ const THEMES = {
   4: { top: '#07144e', mid: '#10267a', low: '#1c3c9c', fog: '#14307e', key: '#bccaff', keyI: .68, fill: '#93a6ee', ground: '#35489a', fillI: .82, far: '#3a55a8', near: '#1b2f78',
        pano: 'pano-carnival.jpg', horizon: .42, lamps: true, nosun: true, unlit: '#b4c4f0', flake: '#ffe9c0' },
   5: { top: '#0a1560', mid: '#152a8a', low: '#2a55c8', fog: '#16308e', key: '#cfe6ff', keyI: .8, fill: '#93b6ff', ground: '#3050b0', fillI: .85, far: '#3a55b8', near: '#22388e',
-       pano: 'pano-space.jpg', horizon: .45, tree: 'tex-spire.png', thin: .72, nosun: true, unlit: '#e2ecff', roadTint: '#8fd0ff', flake: '#bfe6ff', lake: '#63b4f0' },
+       pano: 'pano-space.jpg', horizon: .45, ribbon: true, tree: 'tex-spire.png', thin: .72, nosun: true, unlit: '#e2ecff', roadTint: '#8fd0ff', flake: '#bfe6ff', lake: '#63b4f0' },
   7: { top: '#6fa6e0', mid: '#a9cbee', low: '#ffe4cc', fog: '#e4edf6', key: '#fff0d6', keyI: 1, fill: '#d6e6ff', ground: '#a9b8d0', fillI: .8, far: '#b4c6e0', near: '#8fa6c8',
-       pano: 'pano-mammoth.jpg', horizon: .41, tree2: 'tex-fern.png', thin2: .98, flake: '#ffffff' },
+       pano: 'pano-mammoth.jpg', horizon: .42, nosun: true, tree2: 'tex-fern.png', thin2: .98, flake: '#ffffff' },
   8: { top: '#7f66bd', mid: '#9473c2', low: '#e9a0b4', fog: '#b5a2d5', key: '#ffd2b4', keyI: .85, fill: '#cdbcf2', ground: '#8f7fc6', fillI: .74, far: '#8d7fc4', near: '#5d5aa6',
         pano: 'pano-city.jpg', horizon: .41, tree2: 'tex-citytree.png', split: true, lamps: true, unlit: '#f1e4f4', flake: '#ffe6f0' },
   12: { top: '#5f92ee', mid: '#85b0f8', low: '#f3cdea', fog: '#fbd2ed', key: '#fff0e0', keyI: .95, fill: '#fff0fa', ground: '#d9a8d4', fillI: .74, far: '#b9a6dc', near: '#7d6fc0',
@@ -540,6 +542,8 @@ function art(file, use, tiles) {
   }, undefined, () => {})      // a missing picture just leaves the stand-in in place
 }
 const treeMat2 = new THREE.MeshBasicMaterial({ alphaTest: .5, side: THREE.DoubleSide })      // a second kind of tree for worlds that mix two (cherry blossom beside the candy-cane trees)
+const icicleGeo = (() => { const g = new THREE.ConeGeometry(.5, 1, 6).rotateX(PI).translate(0, -.5, 0).toNonIndexed(), n = g.attributes.position.count, c = new Float32Array(n * 3); for (let i = 0; i < n; i++) { c[i * 3] = .62; c[i * 3 + 1] = .84; c[i * 3 + 2] = 1 } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g })()      // hangs down from its base
+const icicleMat = new THREE.MeshBasicMaterial({ color: 0x9fdcff, transparent: true, opacity: .85 })      // glows faintly, like the crystals
 const LIFT_CABLE = 4.9, LIFT_SPAN = 30, LIFT_SPEED = 8      // cable height; metres between carriers = span / 3
 const liftCard = (tall, aspect, hang) => { const w = tall * aspect / 2, y0 = hang ? LIFT_CABLE - tall + .15 : 0, g = tris([-w, y0, 0, w, y0, 0, w, y0 + tall, 0, -w, y0, 0, w, y0 + tall, 0, -w, y0 + tall, 0]); g.setAttribute('uv', new THREE.Float32BufferAttribute([1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 1], 2)); return g }
 const liftCards = { chair: liftCard(4, 0.707, true), gondola: liftCard(4.2, 0.67, true), pylon: liftCard(6.3, 0.873), sign: liftCard(3.2, 0.59) }
@@ -753,7 +757,8 @@ function buildWorld() {
   forest = []
   gates = null
   // hillside and road: a ribbon of flat facets following the centre line
-  const LAT = pipe ? [-58, -34, -22, -17, -15, -13, -11, -9, -7, -5, -2.5, 0, 2.5, 5, 7, 9, 11, 13, 15, 17, 22, 34, 58] : mtn ? [-58, -34, -22, -14, -9, -6.5, 6.5, 9, 14, 22, 34, 58] : [-58, -34, -22, -17, -12, -11, -10, -9, -8, -7.4, -5.2, -3.8, -1.2, 1.2, 3.8, 5.2, 7.4, 8, 9, 10, 11, 12, 17, 22, 34, 58]
+  const LAT0 = pipe ? [-58, -34, -22, -17, -15, -13, -11, -9, -7, -5, -2.5, 0, 2.5, 5, 7, 9, 11, 13, 15, 17, 22, 34, 58] : mtn ? [-58, -34, -22, -14, -9, -6.5, 6.5, 9, 14, 22, 34, 58] : [-58, -34, -22, -17, -12, -11, -10, -9, -8, -7.4, -5.2, -3.8, -1.2, 1.2, 3.8, 5.2, 7.4, 8, 9, 10, 11, 12, 17, 22, 34, 58]
+  const LAT = theme0.ribbon ? LAT0.filter(v => abs(v) <= 22) : LAT0      // in space the coil is a bare ribbon: no hillsides beyond the edge
   const P = [], C = [], a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), d = new THREE.Vector3()
   const U = []
   const R = { P: [], C: [], U: [] }, S = { P, C, U }      // road triangles and snow triangles are collected separately
@@ -823,6 +828,15 @@ function buildWorld() {
     gates = new THREE.Mesh(merge(parts), flat); gates.frustumCulled = false; scene.add(gates)
   }
   // pines, all drawn in one call
+  // Crystal Cavern: icicles hang from the roof above every ramp, as a warning not to take it at full speed
+  if (icicles) { scene.remove(icicles); icicles.dispose?.(); icicles = null }
+  if (world === 'cavern') {
+    const ramps = items.filter(o => o.k === RAMP); icicles = new THREE.InstancedMesh(icicleGeo, icicleMat, ramps.length * 9)
+    ramps.forEach((o, r) => { for (let k = 0; k < 9; k++) { const q = r * 9 + k, len = 2 + rnd(q) * 3.5
+      pos(o.z + 3 + (k % 3) * 5 + rnd(q + 5) * 2, o.x + ((k / 3 | 0) - 1) * 2.6 + rnd(q + 9) - .5, vec).y += CEILING + 3.4 + len
+      icicles.setMatrixAt(q, mtx.compose(vec, quat.identity(), vec2.set(.7 + rnd(q + 2) * .6, len, .7 + rnd(q + 3) * .6))) } })
+    icicles.frustumCulled = false; scene.add(icicles)
+  }
   // ski lifts: two pylons, a cable, warning signs up the trail, and the carriers themselves (moved every frame)
   if (liftGroup) { scene.remove(liftGroup); liftGroup = null }
   if (lifts.length) {
@@ -1427,9 +1441,47 @@ const SONGS = [
     tune: [[[0, 78, 2], [2, 81, 2], [4, 86, 2], [6, 81, 2], [8, 78, 2], [10, 81, 2], [12, 86, 4]], [[0, 83, 2], [2, 78, 2], [4, 74, 2], [6, 78, 2], [8, 83, 4], [12, 81, 2], [14, 78, 2]],
       [[0, 79, 2], [2, 83, 2], [4, 86, 2], [6, 83, 2], [8, 79, 2], [10, 74, 2], [12, 71, 4]], [[0, 76, 2], [2, 81, 2], [4, 85, 2], [6, 88, 2], [8, 85, 4], [12, 81, 4]],
       [[0, 90, 3], [4, 86, 2], [6, 81, 2], [8, 78, 4], [12, 81, 2], [14, 86, 2]], [[0, 86, 3], [4, 83, 2], [6, 78, 2], [8, 74, 4], [12, 78, 2], [14, 83, 2]],
-      [[0, 79, 2], [2, 83, 2], [4, 86, 2], [6, 91, 2], [8, 86, 2], [10, 83, 2], [12, 79, 4]], [[0, 81, 2], [2, 85, 2], [4, 88, 2], [6, 85, 2], [8, 86, 8]]] }
+      [[0, 79, 2], [2, 83, 2], [4, 86, 2], [6, 91, 2], [8, 86, 2], [10, 83, 2], [12, 79, 4]], [[0, 81, 2], [2, 85, 2], [4, 88, 2], [6, 85, 2], [8, 86, 8]]] }  ,
+  // one song for each rebuilt world
+  { name: 'Tick Tock Ridge', bpm: 132, bass: [0, 0, 7, 0, 0, 0, 7, 12], kick: [0, 8], snare: [4, 12], swing: 0, shift: 0, lead: 'square', tick: true,      // Clockwork Ridge: neat, staccato, ticking
+    chords: [[43, [59, 62, 67]], [40, [59, 64, 67]], [48, [60, 64, 67]], [50, [62, 66, 69]]],
+    tune: [[[0, 79, 1], [2, 74, 1], [4, 79, 1], [6, 74, 1], [8, 83, 2], [12, 81, 2], [14, 79, 2]], [[0, 76, 1], [2, 71, 1], [4, 76, 1], [6, 71, 1], [8, 79, 2], [12, 78, 2], [14, 76, 2]],
+      [[0, 72, 1], [2, 76, 1], [4, 79, 1], [6, 84, 1], [8, 83, 2], [10, 79, 2], [12, 76, 4]], [[0, 74, 1], [2, 78, 1], [4, 81, 1], [6, 86, 1], [8, 81, 4], [12, 78, 4]],
+      [[0, 83, 2], [2, 86, 2], [4, 83, 2], [6, 79, 2], [8, 74, 2], [10, 79, 2], [12, 83, 4]], [[0, 79, 2], [2, 83, 2], [4, 79, 2], [6, 76, 2], [8, 71, 2], [10, 76, 2], [12, 79, 4]],
+      [[0, 76, 1], [2, 79, 1], [4, 84, 1], [6, 79, 1], [8, 76, 1], [10, 79, 1], [12, 84, 2], [14, 88, 2]], [[0, 86, 2], [2, 81, 2], [4, 78, 2], [6, 81, 2], [8, 79, 8]]] },
+  { name: 'Harbor Lights', bpm: 108, bass: [0, null, 7, null, 0, null, 7, null], kick: [0, 8], snare: [4, 12], swing: .28, shift: 0, lead: 'sawtooth',      // Frozen Harbor: a rolling sea-shanty lilt on a squeezebox
+    chords: [[50, [62, 66, 69]], [48, [60, 64, 67]], [43, [59, 62, 67]], [50, [62, 66, 69]]],
+    tune: [[[0, 74, 3], [3, 76, 1], [4, 78, 2], [6, 81, 2], [8, 78, 3], [11, 76, 1], [12, 74, 4]], [[0, 72, 3], [3, 74, 1], [4, 76, 2], [6, 79, 2], [8, 76, 3], [11, 74, 1], [12, 72, 4]],
+      [[0, 71, 2], [2, 74, 2], [4, 79, 2], [6, 83, 2], [8, 81, 3], [11, 79, 1], [12, 78, 2], [14, 76, 2]], [[0, 74, 6], [8, 69, 2], [10, 71, 2], [12, 72, 2], [14, 74, 2]],
+      [[0, 81, 3], [3, 83, 1], [4, 81, 2], [6, 78, 2], [8, 74, 4], [12, 78, 2], [14, 81, 2]], [[0, 79, 3], [3, 81, 1], [4, 79, 2], [6, 76, 2], [8, 72, 4], [12, 76, 2], [14, 79, 2]],
+      [[0, 83, 2], [2, 81, 2], [4, 79, 2], [6, 78, 2], [8, 76, 2], [10, 74, 2], [12, 71, 4]], [[0, 74, 2], [2, 76, 2], [4, 78, 2], [6, 76, 2], [8, 74, 8]]] },
+  { name: 'Carousel', bpm: 138, bass: [0, null, 7, null, 0, null, 7, null], kick: [0, 8], snare: [], swing: 0, shift: -12, lead: 'square',      // Winter Carnival: an oom-pah fairground organ
+    chords: [[48, [60, 64, 67]], [43, [59, 62, 65]], [41, [57, 60, 65]], [43, [59, 62, 67]]],
+    tune: [[[0, 84, 2], [2, 88, 2], [4, 91, 2], [6, 88, 2], [8, 84, 2], [10, 88, 2], [12, 91, 4]], [[0, 83, 2], [2, 86, 2], [4, 89, 2], [6, 86, 2], [8, 83, 2], [10, 86, 2], [12, 89, 4]],
+      [[0, 81, 2], [2, 84, 2], [4, 89, 2], [6, 84, 2], [8, 81, 2], [10, 77, 2], [12, 81, 4]], [[0, 79, 2], [2, 83, 2], [4, 86, 2], [6, 91, 2], [8, 86, 4], [12, 83, 4]],
+      [[0, 91, 1], [1, 89, 1], [2, 88, 1], [3, 86, 1], [4, 84, 2], [6, 88, 2], [8, 91, 4], [12, 96, 4]], [[0, 89, 1], [1, 88, 1], [2, 86, 1], [3, 84, 1], [4, 83, 2], [6, 86, 2], [8, 89, 4], [12, 95, 4]],
+      [[0, 93, 2], [2, 89, 2], [4, 84, 2], [6, 89, 2], [8, 93, 2], [10, 96, 2], [12, 93, 4]], [[0, 91, 2], [2, 86, 2], [4, 83, 2], [6, 86, 2], [8, 84, 8]]] },
+  { name: 'Big Feet', bpm: 92, bass: [0, null, 0, null, 0, null, 3, 5], kick: [0, 4, 8, 12], snare: [12], swing: 0, shift: -12, lead: 'sawtooth', stomp: true,      // Mammoth Valley: slow, low and stomping
+    chords: [[45, [57, 60, 64]], [45, [57, 60, 64]], [43, [55, 59, 62]], [45, [57, 60, 64]]],
+    tune: [[[0, 69, 2], [4, 72, 2], [8, 74, 2], [10, 72, 2], [12, 69, 4]], [[0, 76, 2], [4, 74, 2], [8, 72, 2], [10, 74, 2], [12, 76, 4]],
+      [[0, 79, 3], [4, 76, 2], [8, 74, 3], [12, 71, 4]], [[0, 69, 2], [2, 72, 2], [4, 69, 2], [8, 64, 2], [10, 67, 2], [12, 69, 4]],
+      [[0, 81, 2], [4, 79, 2], [8, 76, 2], [10, 79, 2], [12, 81, 4]], [[0, 76, 2], [4, 74, 2], [8, 72, 2], [10, 69, 2], [12, 72, 4]],
+      [[0, 74, 2], [2, 79, 2], [4, 74, 2], [8, 71, 2], [10, 74, 2], [12, 79, 4]], [[0, 76, 2], [2, 74, 2], [4, 72, 2], [6, 74, 2], [8, 69, 8]]] },
+  { name: 'Rush Hour', bpm: 122, bass: [0, 12, null, 0, 10, 12, null, 7], kick: [0, 4, 8, 12], snare: [4, 12], swing: .12, shift: -12, lead: 'square',      // Downtown Drop: four-on-the-floor city funk
+    chords: [[40, [59, 64, 67]], [48, [60, 64, 67]], [45, [57, 60, 64]], [47, [59, 63, 66]]],
+    tune: [[[0, 76, 1], [3, 79, 1], [4, 83, 2], [7, 81, 1], [8, 79, 2], [11, 76, 1], [12, 79, 2], [14, 76, 2]], [[0, 72, 1], [3, 76, 1], [4, 79, 2], [7, 76, 1], [8, 84, 3], [12, 83, 2], [14, 79, 2]],
+      [[0, 81, 1], [3, 84, 1], [4, 88, 2], [7, 84, 1], [8, 81, 2], [11, 79, 1], [12, 76, 4]], [[0, 78, 2], [2, 83, 2], [4, 87, 2], [6, 83, 2], [8, 78, 2], [10, 75, 2], [12, 78, 4]],
+      [[0, 88, 2], [3, 86, 1], [4, 83, 2], [7, 79, 1], [8, 83, 4], [12, 86, 2], [14, 88, 2]], [[0, 91, 2], [3, 88, 1], [4, 84, 2], [7, 79, 1], [8, 84, 4], [12, 88, 4]],
+      [[0, 84, 1], [2, 81, 1], [4, 84, 1], [6, 88, 1], [8, 93, 2], [10, 88, 2], [12, 84, 4]], [[0, 83, 2], [2, 87, 2], [4, 90, 2], [6, 87, 2], [8, 83, 8]]] },
+  { name: 'Zero Gravity', bpm: 72, style: 'calm', shift: 0, swing: 0, arp: true, still: true,      // Ice Coil: weightless, no drums, slow arpeggios under a few long high notes
+    chords: [[45, [60, 64, 67, 71]], [41, [60, 64, 65, 69]], [48, [59, 64, 67, 72]], [43, [59, 62, 64, 67]], [45, [60, 64, 67, 71]], [41, [60, 64, 65, 69]], [48, [59, 64, 67, 72]], [43, [59, 62, 64, 67]]],
+    tune: [[[0, 88, 4], [8, 84, 4]], [[0, 81, 6], [12, 84, 2]], [[0, 83, 4], [6, 79, 4]], [[0, 74, 6], [12, 79, 2]], [[0, 88, 2], [4, 91, 4], [12, 88, 2]], [[0, 84, 6], [10, 81, 2]], [[0, 79, 4], [8, 83, 4]], [[0, 86, 8]]] },
+  { name: 'Glowstone', bpm: 80, style: 'calm', shift: 0, swing: 0, drip: true,      // Crystal Cavern: minor and mysterious, with water dripping in the dark
+    chords: [[40, [59, 62, 66, 67]], [48, [59, 64, 67, 72]], [45, [61, 64, 66, 69]], [47, [62, 66, 69, 71]], [40, [59, 62, 66, 67]], [48, [59, 64, 67, 72]], [45, [61, 64, 66, 69]], [47, [62, 66, 69, 71]]],
+    tune: [[[0, 76, 3], [4, 79, 2], [8, 83, 4]], [[0, 84, 3], [6, 79, 2], [10, 76, 4]], [[0, 73, 3], [4, 76, 2], [8, 81, 4], [14, 78, 2]], [[0, 78, 6], [10, 74, 2], [12, 71, 4]],
+      [[0, 83, 2], [3, 86, 2], [6, 88, 4]], [[0, 84, 2], [4, 83, 2], [8, 79, 4]], [[0, 81, 3], [4, 85, 2], [8, 88, 4]], [[0, 86, 4], [8, 83, 8]]] }
 ]
-const COURSE_SONG = [0, 1, 1, 4, 0, 1, 3, 4, 3, 2, 2, 3, 5, 6]      // which song each course plays
+const COURSE_SONG = [0, 1, 7, 8, 9, 12, 13, 10, 11, 2, 2, 3, 5, 6]
 let musicGain, beatNo = 0, beatAt = 0, songNo = 0
 function pluck(pitch, at, len, vol, type = 'triangle') {      // a note that rings and fades, like a plucked string or a bell
   const o = audio.createOscillator(), g = audio.createGain()
@@ -1452,11 +1504,14 @@ function voice(type, pitch, at, len, vol, attack, cutoff, bend = 0) {      // on
 }
 function playCalm(i, at, S) {
   const beat = 15 / S.bpm, bar = (i >> 4) % 8, st = i & 15, [root, chord] = S.chords[bar]
+  if (S.arp && st % 2 === 0) voice('sine', chord[(st / 2) % chord.length] + 12, at, .7, .022, .006, 3200)      // a slow rising arpeggio
+  if (S.drip && (st === 5 || st === 13) && (bar + st) % 3 === 0) voice('sine', chord[3] + 24, at, .5, .03, .003, 7000)      // a drip, somewhere in the dark
   for (const [on, pitch] of S.tune[bar]) if (on === st) for (const [late, vol] of [[0, .1], [3, .035], [6, .014]]) {      // chime, then two fading echoes
     voice('sine', pitch, at + late * beat, 1.1, vol, .006, 5000); voice('sine', pitch + 12, at + late * beat, .35, vol * .25, .004, 6000) }
   if (st === 0) for (const n of chord) voice('triangle', n, at, beat * 17, .028, beat * 3, 1100)                     // a warm chord that swells in slowly
   if (st === 0 || st === 10) voice('sine', root, at, beat * (st ? 5 : 8), .17, .03, 400)                             // round bass
   if (st === 6 && bar % 2) voice('sine', chord[2] + 12, at, 1.6, .03, .01, 4000)                                     // a bell far away, now and then
+  if (S.still) return      // no rhythm at all: it just floats
   if (st % 4 === 2) shaker(at, 'highpass', 6000, .014, .05)                                                          // the lightest brush on the off-beat
   if (st === 0 || st === 8) { const o = audio.createOscillator(), g = audio.createGain(); o.frequency.setValueAtTime(70, at); o.frequency.exponentialRampToValueAtTime(45, at + .14)      // a soft heartbeat of a drum
     g.gain.setValueAtTime(st ? .1 : .16, at); g.gain.exponentialRampToValueAtTime(.0008, at + .2); o.connect(g).connect(musicGain); o.start(at); o.stop(at + .22) }
@@ -1466,11 +1521,13 @@ function playBeat(i, at, S = SONGS[songNo]) {
   const beat = 15 / S.bpm, bar = (i >> 4) % 8, st = i & 15, [root, chord] = S.chords[bar % 4]
   if (st % 2 === 0) { const step = S.bass[st / 2]; if (step !== null) pluck(root + step, at, beat * 2.2, .2) }                                                    // bass
   if (st % 4 === 2) for (const n of chord) pluck(n, at, beat * 1.6, .045, 'sine')                                                                                // off-beat chords
-  for (const [on, pitch, len] of S.tune[bar]) if (on === st) { pluck(pitch + S.shift, at, beat * len * 1.7, .12); pluck(pitch + S.shift + 12, at, beat * len, .03, 'sine') }   // the tune, with a bell overtone
+  for (const [on, pitch, len] of S.tune[bar]) if (on === st) { pluck(pitch + S.shift, at, beat * len * 1.7, S.lead ? .05 : .12, S.lead || 'triangle'); pluck(pitch + S.shift + 12, at, beat * len, .03, 'sine') }   // the tune, with a bell overtone
   if (S.kick.includes(st)) { const o = audio.createOscillator(), g = audio.createGain(); o.frequency.setValueAtTime(120, at); o.frequency.exponentialRampToValueAtTime(45, at + .12)
     g.gain.setValueAtTime(.28, at); g.gain.exponentialRampToValueAtTime(.0008, at + .14); o.connect(g).connect(musicGain); o.start(at); o.stop(at + .16) }
   if (S.snare.includes(st)) shaker(at, 'bandpass', 1800, .07, .09)
-  if (st % 2 === 0 || S.bells) shaker(at, 'highpass', 7000, (st % 4 === 2 ? .05 : .022) * (S.bells ? 1.7 : 1), .045)                // sleigh bells
+  if (S.tick) shaker(at, 'bandpass', st % 4 ? 3400 : 2300, st % 4 ? .028 : .06, .018)      // clockwork: a tick on every step, a tock on the beat
+  if (S.stomp && st % 4 === 0) shaker(at, 'lowpass', 260, .22, .12)                          // a heavy footfall under every kick
+  if (!S.tick && !S.stomp && (st % 2 === 0 || S.bells)) shaker(at, 'highpass', 7000, (st % 4 === 2 ? .05 : .022) * (S.bells ? 1.7 : 1), .045)                // sleigh bells
 }
 setInterval(() => {      // keep a third of a second of music queued up
   if (!audio || !musicGain || save.musicOff || document.hidden || audio.state !== 'running') { beatAt = 0; return }
@@ -1533,7 +1590,7 @@ function choose(L) {
   picker(); hud()
   $('board').innerHTML = ''; loadBoard(level)
 }
-const tipText = m => m === 'win' ? '' : world === 'fair' ? 'SMASH FIREWORK CRATES FOR A ROCKET BOOST · FLATTEN THE FAIR' : world === 'iceage' ? 'SABRE-TOOTH CATS STALK YOU · TAR PITS STOP YOU DEAD · MAMMOTHS NEED A HUGE BALL' : world === 'cavern' ? 'SMASH CRYSTALS TO GROW · WATCH FOR MINE CARTS AND BATS' : world === 'harbor' ? 'OPEN WATER SHRINKS THE BALL · STEER ROUND IT OR JUMP IT' : world === 'ridge' ? 'TIME THE SKI LIFTS · RAMP OR BOOST OVER THE GAPS' : world === 'space' ? 'LOW GRAVITY · RAMPS SEND YOU FLYING · FINISH ON THE LAKE' : world === 'city' ? 'GROW ON THE MOUNTAIN · THEN FLATTEN DOWNTOWN' : world === 'candy' ? 'MOLTEN CARAMEL MELTS ANY BALL · STEER ROUND IT OR JUMP IT' : world === 'pole' ? 'REINDEER AND SANTA CANNOT BE SMASHED · DODGE THEM' : COURSES[level].chase ? 'OUTRUN THE AVALANCHE · EVERY HIT LETS IT CATCH UP' : mtn ? 'LAND CLIFF JUMPS ON THE POWDER · CROSS CREVASSES AT SPEED' : pipe ? 'RACE FIVE SNOWMOBILES TO THE BOTTOM · STEER INTO THE TURNS TO STAY IN THE PIPE' : m === 'over' ? 'STAY ON THE WHITE POWDER TO GROW' : 'HOLD LEFT OR RIGHT TO STEER · POWDER GROWS FAST, DEEP SNOW GROWS SLOW'
+const tipText = m => m === 'win' ? '' : world === 'fair' ? 'SMASH FIREWORK CRATES FOR A ROCKET BOOST · FLATTEN THE FAIR' : world === 'iceage' ? 'SABRE-TOOTH CATS STALK YOU · TAR PITS STOP YOU DEAD · MAMMOTHS NEED A HUGE BALL' : world === 'cavern' ? 'LOW CEILING · A BOOSTED RAMP JUMP HITS THE ICICLES · SMASH CRYSTALS TO GROW' : world === 'harbor' ? 'OPEN WATER SHRINKS THE BALL · STEER ROUND IT OR JUMP IT' : world === 'ridge' ? 'TIME THE SKI LIFTS · RAMP OR BOOST OVER THE GAPS' : world === 'space' ? 'LOW GRAVITY · RAMPS SEND YOU FLYING · FINISH ON THE LAKE' : world === 'city' ? 'GROW ON THE MOUNTAIN · THEN FLATTEN DOWNTOWN' : world === 'candy' ? 'MOLTEN CARAMEL MELTS ANY BALL · STEER ROUND IT OR JUMP IT' : world === 'pole' ? 'REINDEER AND SANTA CANNOT BE SMASHED · DODGE THEM' : COURSES[level].chase ? 'OUTRUN THE AVALANCHE · EVERY HIT LETS IT CATCH UP' : mtn ? 'LAND CLIFF JUMPS ON THE POWDER · CROSS CREVASSES AT SPEED' : pipe ? 'RACE FIVE SNOWMOBILES TO THE BOTTOM · STEER INTO THE TURNS TO STAY IN THE PIPE' : m === 'over' ? 'STAY ON THE WHITE POWDER TO GROW' : 'HOLD LEFT OR RIGHT TO STEER · POWDER GROWS FAST, DEEP SNOW GROWS SLOW'
 function mode(m) {
   state = m; side = 0; finger = null; keys = {}
   const menu = m !== 'play'
@@ -1765,7 +1822,8 @@ function update(dt) {
   dist += dz
   const fell = was - groundAt(dist)      // how far the ground dropped away under the ball this frame
   if (air > 0) {
-    air += vz * dt + fell; vz -= (world === 'space' ? 9 : 22) * dt; airTime += dt; airMax = max(airMax, air)
+    air += vz * dt + fell; vz -= (world === 'space' ? 9 : 22) * dt;
+    if (world === 'cavern' && air > CEILING && vz > 0) { vz = -5; s *= .9; combo = 0; shake = .5; flashScreen('#7fd0ff', .3); tell('OUCH!  LOW CEILING', 1.2); sfx.bonk(); puff(16, 2, 1.5) }      // jump too high underground and you meet the icicles airTime += dt; airMax = max(airMax, air)
     if (air <= 0) {
       const miss = -air, wall = fell < -3      // wall: the far side of a crevasse came up to meet the ball
       air = vz = 0

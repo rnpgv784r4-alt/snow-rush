@@ -36,7 +36,8 @@ button:disabled{opacity:.4}
 #prog i{display:block;height:5px;background:#0d1730aa;margin-top:5px;border-radius:3px;overflow:hidden}
 #place{font-size:26px;color:#fff;margin-top:4px}
 #fill{display:block;height:100%;width:0;background:var(--gold)}
-#btns{flex:none;display:flex;justify-content:flex-end;gap:8px}
+#btns{flex:none;display:flex;justify-content:flex-end;gap:6px}
+#btns button{min-width:40px;width:40px;height:40px}
 
 /* bottom row: ball size · speed */
 #bottom{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));left:4%;right:4%;display:flex;align-items:flex-end;justify-content:space-between}
@@ -113,7 +114,8 @@ button:disabled{opacity:.4}
     <div id="scorebox"><div class="lab" id="scorelab">BEST</div><div id="score">0</div><div id="combo"></div></div>
     <div id="prog" hidden><span id="progtext"></span><i><span id="fill"></span></i><div id="place"></div></div>
     <div id="btns">
-      <button id="sound" aria-label="Toggle sound"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M2 9H7L13 4V20L7 15H2Z"/><path id="wave" fill="none" stroke="currentColor" stroke-width="2" d="M16 8Q20 12 16 16M19 5Q26 12 19 19"/></svg></button>
+      <button id="music" aria-label="Toggle music"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M9 4.5 20 2v13.2a3.2 3.2 0 1 1-2-3V6.6L11 8.2v9a3.2 3.2 0 1 1-2-3Z"/><path id="musicoff" d="M3 21 21 3" stroke="currentColor" stroke-width="2.4" fill="none" visibility="hidden"/></svg></button>
+      <button id="sound" aria-label="Toggle sound effects"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M2 9H7L13 4V20L7 15H2Z"/><path id="wave" fill="none" stroke="currentColor" stroke-width="2" d="M16 8Q20 12 16 16M19 5Q26 12 19 19"/></svg></button>
       <button id="pause" hidden aria-label="Pause">❚❚</button>
     </div>
   </div>
@@ -189,7 +191,7 @@ let trees = [], treeFirst = 0, treeBack = 0
 let audio, mute = false
 let N, kap, gr, snC, snW, th, px, py, pz          // track arrays, one entry per metre
 
-let save = { open: 1, stars: [], best: [], name: '', sent: [] }      // name and sent: the player's leaderboard name and best posted score per course
+let save = { open: 1, stars: [], best: [], name: '', sent: [], musicOff: false }      // name and sent: the player's leaderboard name and best posted score per course
 try { save = Object.assign(save, JSON.parse(localStorage.snowRush3 || '{}')) } catch {}
 if (!save.v2) { save.v2 = 1; save.stars[1] = 0; save.best[1] = 0 }      // course 2 became the halfpipe race, so its old result no longer applies
 const store = () => { try { localStorage.snowRush3 = JSON.stringify(save) } catch {} }
@@ -619,6 +621,7 @@ function unlock() {
       whistleGain = audio.createGain(); whistleGain.gain.value = 0
       whistle.connect(whistleGain).connect(master); whistle.start()
     }
+    if (!musicGain) { musicGain = audio.createGain(); musicGain.gain.value = save.musicOff ? 0 : MUSIC_VOL; musicGain.connect(audio.destination) }
     audio.resume()
   } catch {}
 }
@@ -673,6 +676,58 @@ $('sound').onclick = () => {
   $('wave').setAttribute('d', mute ? 'M16 9L22 15M22 9L16 15' : 'M16 8Q20 12 16 16M19 5Q26 12 19 19')
   sfx.click()
 }
+
+// ───────────────────────── music ─────────────────────────
+// A bouncy eight-bar loop played live: plucked bass, off-beat chords, a bell-like tune and sleigh-bell
+// percussion. It has its own volume and its own mute button, separate from the sound effects.
+const MUSIC_VOL = .4, BEAT = 60 / 126 / 4                       // 126 beats a minute, counted in sixteenth notes
+const CHORDS = [[48, [60, 64, 67]], [45, [57, 60, 64]], [41, [57, 60, 65]], [43, [59, 62, 67]]]      // C, A minor, F, G: [bass note, chord]
+const TUNE = [      // one list per bar; each note is [sixteenth it starts on, pitch, length in sixteenths]
+  [[0, 76, 2], [2, 79, 2], [6, 76, 2], [8, 72, 3], [12, 74, 2], [14, 76, 2]],
+  [[0, 72, 3], [4, 69, 2], [6, 72, 2], [8, 76, 4]],
+  [[0, 77, 2], [2, 81, 2], [6, 77, 2], [8, 72, 3], [12, 74, 2], [14, 77, 2]],
+  [[0, 79, 3], [4, 74, 2], [6, 71, 2], [8, 74, 4], [14, 79, 2]],
+  [[0, 84, 2], [2, 79, 2], [4, 76, 2], [6, 79, 2], [8, 84, 2], [10, 79, 2], [12, 76, 4]],
+  [[0, 81, 2], [2, 76, 2], [4, 72, 2], [6, 76, 2], [8, 81, 4], [12, 84, 2], [14, 81, 2]],
+  [[0, 77, 2], [2, 81, 2], [4, 84, 2], [6, 81, 2], [8, 77, 2], [10, 74, 2], [12, 72, 4]],
+  [[0, 74, 2], [2, 79, 2], [4, 83, 2], [6, 86, 3], [10, 83, 2], [12, 79, 4]]
+]
+let musicGain, beatNo = 0, beatAt = 0
+function pluck(pitch, at, len, vol, type = 'triangle') {      // a note that rings and fades, like a plucked string or a bell
+  const o = audio.createOscillator(), g = audio.createGain()
+  o.type = type; o.frequency.value = 440 * 2 ** ((pitch - 69) / 12)
+  g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + .008); g.gain.exponentialRampToValueAtTime(.0008, at + len)
+  o.connect(g).connect(musicGain); o.start(at); o.stop(at + len + .02)
+}
+function shaker(at, type, freq, vol, len) {
+  const src = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain()
+  src.buffer = hiss; f.type = type; f.frequency.value = freq
+  g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(.0008, at + len)
+  src.connect(f).connect(g).connect(musicGain); src.start(at, random() * 1.5); src.stop(at + len + .02)
+}
+function playBeat(i, at) {
+  const bar = (i >> 4) % 8, st = i & 15, [root, chord] = CHORDS[bar % 4]
+  if (st % 2 === 0) { const note = [root, null, root + 7, null, root, null, root + 12, root + 7][st / 2]; if (note !== null) pluck(note, at, BEAT * 2.2, .2) }      // bouncing bass
+  if (st % 4 === 2) for (const n of chord) pluck(n, at, BEAT * 1.6, .045, 'sine')                                                                                    // off-beat chords
+  for (const [on, pitch, len] of TUNE[bar]) if (on === st) { pluck(pitch, at, BEAT * len * 1.7, .12); pluck(pitch + 12, at, BEAT * len, .03, 'sine') }                // the tune, with a bell overtone
+  if (st % 8 === 0) { const o = audio.createOscillator(), g = audio.createGain(); o.frequency.setValueAtTime(120, at); o.frequency.exponentialRampToValueAtTime(45, at + .12)      // kick
+    g.gain.setValueAtTime(.28, at); g.gain.exponentialRampToValueAtTime(.0008, at + .14); o.connect(g).connect(musicGain); o.start(at); o.stop(at + .16) }
+  if (st % 8 === 4) shaker(at, 'bandpass', 1800, .07, .09)                                       // soft snare
+  if (st % 2 === 0) shaker(at, 'highpass', 7000, st % 4 === 2 ? .05 : .022, .045)                // sleigh bells
+}
+setInterval(() => {      // keep a third of a second of music queued up
+  if (!audio || !musicGain || save.musicOff || document.hidden || audio.state !== 'running') { beatAt = 0; return }
+  const now = audio.currentTime
+  if (beatAt < now) beatAt = now + .06
+  while (beatAt < now + .32) { playBeat(beatNo++, beatAt); beatAt += BEAT }
+}, 80)
+function showMusicButton() { $('musicoff').setAttribute('visibility', save.musicOff ? 'visible' : 'hidden'); $('music').style.opacity = save.musicOff ? .6 : 1 }
+$('music').onclick = () => {
+  unlock(); save.musicOff = !save.musicOff; store()
+  if (musicGain) musicGain.gain.setTargetAtTime(save.musicOff ? 0 : MUSIC_VOL, audio.currentTime, .05)
+  showMusicButton(); sfx.click()
+}
+showMusicButton()
 
 // ───────────────────────── HUD & screens ─────────────────────────
 const metres = v => (v * RADIUS * 2).toFixed(1) + ' M'

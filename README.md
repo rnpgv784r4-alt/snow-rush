@@ -20,7 +20,7 @@ On a phone, use "Add to Home Screen" in the browser menu to install it as a full
 
 ## How it is built
 
-The game is in `index.html`, with one picture beside it (`panorama.jpg`, the painted mountain backdrop): plain JavaScript with [three.js](https://threejs.org) r128 loaded
+The game is in `index.html`, with a few pictures beside it (`panorama.jpg`, the painted mountain backdrop, and the `tex-*` textures for snow, road, trees and effects): plain JavaScript with [three.js](https://threejs.org) r128 loaded
 from cdnjs, no build step. Courses, obstacles and tuning numbers are near the top of the script.
 Progress is saved in the browser's local storage.
 

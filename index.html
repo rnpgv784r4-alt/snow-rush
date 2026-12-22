@@ -443,6 +443,21 @@ const grainTex = new THREE.CanvasTexture(paint(256, 256, (g, w) => {
 }))
 grainTex.wrapS = grainTex.wrapT = THREE.RepeatWrapping
 const groundMat = new THREE.MeshPhongMaterial({ vertexColors: true, map: grainTex, shininess: 0, side: THREE.DoubleSide })
+const roadMat = new THREE.MeshPhongMaterial({ vertexColors: true, map: grainTex, shininess: 26, specular: 0x2a3550, side: THREE.DoubleSide })      // a faint wet sheen
+const soft = (inner, outer) => new THREE.CanvasTexture(paint(64, 64, (g, w) => { const rg = g.createRadialGradient(32, 32, 0, 32, 32, 32); rg.addColorStop(0, inner); rg.addColorStop(1, outer); g.fillStyle = rg; g.fillRect(0, 0, w, w) }))
+const pointScale = { value: 400 }      // converts a sprite's size in metres to pixels; refreshed every frame
+const puffTex = { value: soft('#ffffff', '#000000') }, glowTex = { value: soft('#ffb040', '#000000') }      // powder-puff and window-glow sprites
+const treeMat = new THREE.MeshBasicMaterial({ alphaTest: .5, side: THREE.DoubleSide, map: new THREE.CanvasTexture(paint(64, 128, (g) => {      // stand-in pine until the painted one loads
+  g.fillStyle = '#5b3a2e'; g.fillRect(28, 100, 8, 28); for (let i = 0; i < 4; i++) { g.fillStyle = '#1c5a4c'; g.beginPath(); g.moveTo(32, i * 22); g.lineTo(6 + (3 - i) * 5, 44 + i * 22); g.lineTo(58 - (3 - i) * 5, 44 + i * 22); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(32, i * 22); g.lineTo(18, 22 + i * 22); g.lineTo(46, 22 + i * 22); g.fill() } })) })
+{
+  const load = (file, use, repeat) => new THREE.TextureLoader().load(file, tex => { if (repeat) { tex.wrapS = tex.wrapT = THREE.MirroredRepeatWrapping } use(tex) }, undefined, () => {})      // a missing picture just leaves the stand-in
+  load('tex-snow.jpg', tex => { groundMat.map = tex; groundMat.needsUpdate = true }, true)
+  load('tex-road.jpg', tex => { roadMat.map = tex; roadMat.needsUpdate = true }, true)
+  load('tex-snowball.jpg', tex => { snowMat.matcap = tex; snowMat.needsUpdate = true })
+  load('tex-tree.png', tex => { tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter; treeMat.map = tex; treeMat.needsUpdate = true })      // no shrunken copies: they turn an edge-on card into a stray line
+  load('tex-puff.jpg', tex => { puffTex.value = tex })
+  load('tex-glow.jpg', tex => { glowTex.value = tex })
+}
 // a part is [shape, sizeX, sizeY, sizeZ, x, y, z, colour, turnY, tiltZ]; merge() bakes a list of parts into one mesh.
 // Parts with the shape 'puff' are soft snow: rounded blobs baked by mergeSoft() and drawn with the snow shading above.
 const mtx = new THREE.Matrix4(), quat = new THREE.Quaternion(), vec = new THREE.Vector3(), vec2 = new THREE.Vector3(), col = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0), eul = new THREE.Euler(), quat2 = new THREE.Quaternion()
@@ -588,27 +603,39 @@ const flakes = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMate
 }
 
 // ───────────────────────── course meshes ─────────────────────────
-let ground, powder, forest = [], gates
+let ground, roadway, powder, forest = [], gates
 const TIERS = [[3.7, 2.3, 2.0, '#1c5a4c'], [3.0, 2.1, 3.25, '#237060'], [2.25, 1.9, 4.4, '#1c5a4c'], [1.5, 1.7, 5.45, '#2a7d68']]      // [width, height, centre y, green]
 const TREE_PARTS = [['hex', 4.6, 1, 4.6, 0, .2, 0, '#c4d4ee'], ['stem', .55, 1.3, .55, 0, .65, 0, '#5b3a2e'], ...TIERS.map(([d, h, y, green], i) => ['tier', d, h, d, 0, y, 0, green, i * .5])]
 const TREE_SNOW = [...TIERS.map(([d, h, y], i) => ['puff', d * .86, h * .5, d * .86, (i % 2 ? .12 : -.1) * d, y + h * .16, (i % 2 ? -.08 : .1) * d, '#ffffff', i * .9]), ['puff', .8, .9, .8, 0, 6.35, 0, '#ffffff']]
-const treeSnowGeo = mergeSoft(TREE_SNOW, BASE.ico), CHUNK = 110      // metres of course per forest chunk
+const CHUNK = 110, TREE_TALL = 7.4, TREE_WIDE = 0.761      // metres of course per forest chunk; a pine's height at scale 1 and its width as a share of that
+const treeCard = (() => {      // two upright cards crossed at right angles, each showing the whole painted tree
+  const w = TREE_WIDE / 2, P = [], U = []
+  for (const [ax, az] of [[1, 0], [0, 1]]) { P.push(-w * ax, 0, -w * az, w * ax, 0, w * az, w * ax, 1, w * az, -w * ax, 0, -w * az, w * ax, 1, w * az, -w * ax, 1, -w * az); U.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1) }
+  const g = tris(P); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); return g
+})()
 const treeGeo = merge(TREE_PARTS)
 function fellTree(q) {      // remove one pine from its chunk (smashed, or cleared out of the camera's way)
-  for (const m of [q.chunk.green, q.chunk.snow]) { m.setMatrixAt(q.i, mtx.makeScale(0, 0, 0)); m.instanceMatrix.needsUpdate = true }
+  q.chunk.card.setMatrixAt(q.i, mtx.makeScale(0, 0, 0)); q.chunk.card.instanceMatrix.needsUpdate = true
 }
 function buildWorld() {
-  for (const m of [ground, powder, gates]) if (m) { scene.remove(m); m.geometry.dispose() }
-  for (const c of forest) for (const m of [c.green, c.snow]) { scene.remove(m); m.dispose?.() }
+  for (const m of [ground, roadway, powder, gates]) if (m) { scene.remove(m); m.geometry.dispose() }
+  roadway = null
+  for (const c of forest) { scene.remove(c.card); c.card.dispose?.() }
   forest = []
   gates = null
   // hillside and road: a ribbon of flat facets following the centre line
   const LAT = pipe ? [-58, -34, -22, -17, -15, -13, -11, -9, -7, -5, -2.5, 0, 2.5, 5, 7, 9, 11, 13, 15, 17, 22, 34, 58] : mtn ? [-58, -34, -22, -14, -9, -6.5, 6.5, 9, 14, 22, 34, 58] : [-58, -34, -22, -17, -12, -11, -10, -9, -8, -7.4, -5.2, -3.8, -1.2, 1.2, 3.8, 5.2, 7.4, 8, 9, 10, 11, 12, 17, 22, 34, 58]
   const P = [], C = [], a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), d = new THREE.Vector3()
   const U = []
-  const push = (p, q, r, shade, tone, uv) => { P.push(p.x, p.y, p.z, q.x, q.y, q.z, r.x, r.y, r.z); col.set(shade).multiplyScalar(tone); for (let i = 0; i < 3; i++) C.push(col.r, col.g, col.b); for (const v of uv) U.push(v / 9) }
+  const R = { P: [], C: [], U: [] }, S = { P, C, U }      // road triangles and snow triangles are collected separately
+  const push = (p, q, r, shade, tone, uv, B = S, span = 9) => {
+    B.P.push(p.x, p.y, p.z, q.x, q.y, q.z, r.x, r.y, r.z); col.set(shade).multiplyScalar(tone)
+    if (B === R) col.setScalar(min(1.2, (col.r + col.g + col.b) / .98))      // the road picture carries the colour; keep only the light-and-dark pattern
+    for (let i = 0; i < 3; i++) B.C.push(col.r, col.g, col.b); for (const v of uv) B.U.push(v / span)
+  }
   // smooth shading: every corner takes the average slope of the facets that meet there, so snow reads as soft drifts
-  const finish = () => {
+  const finish = (B = S) => {
+    const P = B.P, C = B.C, U = B.U
     const g = tris(P), Nm = new Float32Array(P.length), sum = new Map(), key = i => (P[i] * 8 | 0) + ',' + (P[i + 1] * 8 | 0) + ',' + (P[i + 2] * 8 | 0)
     for (let i = 0; i < P.length; i += 9) {
       vec.set(P[i + 3] - P[i], P[i + 4] - P[i + 1], P[i + 5] - P[i + 2]).cross(vec2.set(P[i + 6] - P[i], P[i + 7] - P[i + 1], P[i + 8] - P[i + 2]))
@@ -637,9 +664,11 @@ function buildWorld() {
       else if (!road && mid < 30 && rid[zc] > .5) shade = '#c3cfe6'                                          // ridge flanks
     }
     const tone = flatTone ? (pipe && row % 4 < 2 ? .96 : 1) : .95 + .05 * rnd(row * 14 + j)
-    push(a, c, b, shade, tone, [l, z, l, z + 2, m, z]); push(b, c, d, shade, tone, [m, z, l, z + 2, m, z + 2])
+    const B = road && !pipe ? R : S, span = B === R ? roadW : 9      // across the road the picture runs kerb to centre and mirrors, so tyre tracks line up
+    push(a, c, b, shade, tone, [l, z, l, z + 2, m, z], B, span); push(b, c, d, shade, tone, [m, z, l, z + 2, m, z + 2], B, span)
   }
   ground = new THREE.Mesh(finish(), groundMat); ground.frustumCulled = false; scene.add(ground)
+  if (R.P.length) { roadway = new THREE.Mesh(finish(R), roadMat); roadway.frustumCulled = false; scene.add(roadway) }
   let g
 
   // fresh powder lying on the road
@@ -669,12 +698,12 @@ function buildWorld() {
   const groups = []
   for (const q of trees) (groups[max(0, q.z / CHUNK | 0)] ||= []).push(q)
   groups.forEach((list, c) => {
-    const chunk = { green: new THREE.InstancedMesh(treeGeo, flat, list.length), snow: new THREE.InstancedMesh(treeSnowGeo, snowMat, list.length), from: c * CHUNK, to: (c + 1) * CHUNK }
+    const chunk = { card: new THREE.InstancedMesh(treeCard, treeMat, list.length), from: c * CHUNK, to: (c + 1) * CHUNK }
     list.forEach((q, i) => {
-      pos(q.z, q.x, vec).y += bank(q.x, q.z) - .2
-      mtx.compose(vec, quat.setFromAxisAngle(UP, rnd(q.z * 7 + q.x) * 6), vec2.setScalar(q.sc)); chunk.green.setMatrixAt(i, mtx); chunk.snow.setMatrixAt(i, mtx); q.chunk = chunk; q.i = i
+      pos(q.z, q.x, vec).y += bank(q.x, q.z) - .25
+      chunk.card.setMatrixAt(i, mtx.compose(vec, quat.setFromAxisAngle(UP, rnd(q.z * 7 + q.x) * 6), vec2.setScalar(TREE_TALL * q.sc))); q.chunk = chunk; q.i = i
     })
-    for (const m of [chunk.green, chunk.snow]) { m.frustumCulled = false; scene.add(m) }
+    chunk.card.frustumCulled = false; scene.add(chunk.card)
     forest.push(chunk)
   })
 }
@@ -809,6 +838,19 @@ function addMesh(o) {
 }
 const blobs = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 14).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0x16245a, transparent: true, opacity: .2, depthWrite: false }), 220)
 blobs.frustumCulled = false; blobs.count = 0; scene.add(blobs)
+const GLOW_AT = { [HOUSE]: [[3.2, 3.25, -1.95], [3.2, 3.25, 1.95], [0, 5.4, -3.8], [1.5, 3.25, -3.1], [-1.5, 3.25, -3.1]], [SHOP]: [[3.4, 1.75, 1.25], [3.4, 2.2, -1.2], [0, 2.2, -3.1]], [LODGE]: [[5.2, 3.6, -3.2], [5.2, 3.6, -1.4], [5.2, 3.6, 1.4], [5.2, 3.6, 3.2], [0, 7.6, -5.7]] }
+const GLOWS = 320, glowPos = new Float32Array(GLOWS * 3)
+const glows = new THREE.Points(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uScale: pointScale, map: glowTex },
+  vertexShader: 'varying float vA; uniform float uScale; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vA = clamp(1.0 - (-mv.z - 50.0) / 230.0, 0.0, 1.0); gl_PointSize = min(4.6 * uScale / -mv.z, 200.0); gl_Position = projectionMatrix * mv; }',
+  fragmentShader: 'varying float vA; uniform sampler2D map; void main(){ gl_FragColor = vec4(texture2D(map, gl_PointCoord).rgb * vA * 0.6, 1.0); }' }))
+glows.geometry.setAttribute('position', new THREE.BufferAttribute(glowPos, 3)); glows.frustumCulled = false; scene.add(glows)
+function lightWindows() {
+  let n = 0
+  for (const o of live) { const spots = GLOW_AT[o.k]; if (!spots) continue
+    const c = cos(o.mesh.rotation.y), sn = sin(o.mesh.rotation.y), p = o.mesh.position
+    for (const [lx, ly, lz] of spots) { if (n >= GLOWS) break; glowPos[n * 3] = p.x + lx * c + lz * sn; glowPos[n * 3 + 1] = p.y + ly; glowPos[n * 3 + 2] = p.z - lx * sn + lz * c; n++ } }
+  glows.geometry.setDrawRange(0, n); glows.geometry.attributes.position.needsUpdate = true
+}
 function layShadows() {
   let n = 0
   for (const o of live) {
@@ -878,9 +920,9 @@ function tumble(o) {      // a hit car stays in one piece and cartwheels away, s
 }
 // soft round puffs of powder: one pooled point cloud, so any number of bursts costs a single draw call
 const POW = calm ? 60 : 170, pow = { p: new Float32Array(POW * 3), s: new Float32Array(POW), a: new Float32Array(POW), v: new Float32Array(POW * 3), life: new Float32Array(POW), full: new Float32Array(POW), size: new Float32Array(POW), next: 0 }
-const powder3 = new THREE.Points(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uScale: { value: 400 } },
+const powder3 = new THREE.Points(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uScale: pointScale, map: puffTex },
   vertexShader: 'attribute float aSize; attribute float aAlpha; varying float vA; uniform float uScale; void main(){ vA = aAlpha; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = min(aSize * uScale / -mv.z, 220.0); gl_Position = projectionMatrix * mv; }',
-  fragmentShader: 'varying float vA; void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; float a = smoothstep(1.0, 0.2, d) * vA; if (a < 0.01) discard; gl_FragColor = vec4(0.95, 0.97, 1.0, a); }' }))
+  fragmentShader: 'varying float vA; uniform sampler2D map; void main(){ float a = texture2D(map, gl_PointCoord).r * vA * 1.25; if (a < 0.01) discard; gl_FragColor = vec4(0.97, 0.98, 1.0, min(a, 1.0)); }' }))
 powder3.geometry.setAttribute('position', new THREE.BufferAttribute(pow.p, 3)); powder3.geometry.setAttribute('aSize', new THREE.BufferAttribute(pow.s, 1)); powder3.geometry.setAttribute('aAlpha', new THREE.BufferAttribute(pow.a, 1))
 powder3.frustumCulled = false; scene.add(powder3)
 function cloud(at, n, spread, rise, size) {
@@ -902,7 +944,7 @@ function driftPowder(dt) {
     pow.s[k] = pow.size[k] * (2.4 - 1.4 * f); pow.a[k] = f * .7      // each puff swells and thins out
   }
   for (const name of ['position', 'aSize', 'aAlpha']) powder3.geometry.attributes[name].needsUpdate = true
-  powder3.material.uniforms.uScale.value = renderer.domElement.height / (2 * Math.tan(camera.fov * PI / 360))
+  pointScale.value = renderer.domElement.height / (2 * Math.tan(camera.fov * PI / 360))
 }
 function puff(n, spread, power = 1) {      // spray of snow chunks from the ball
   for (let i = 0; i < n; i++) {
@@ -1480,7 +1522,7 @@ function update(dt) {
       flashScreen('#ff465a', .25); tell('TREE!  NEED ⌀ ' + metres(REQ[TREE]), 1.2); sfx.bonk(); puff(16, 2, 1.4)
       continue
     }
-    q.chunk.green.getMatrixAt(q.i, mtx); vec.setFromMatrixPosition(mtx); shatter([...TREE_PARTS, ...TREE_SNOW], vec.clone(), 0, q.sc, 1)
+    q.chunk.card.getMatrixAt(q.i, mtx); vec.setFromMatrixPosition(mtx); shatter([...TREE_PARTS, ...TREE_SNOW], vec.clone(), 0, q.sc, 1)
     fellTree(q)
     reward(TREE, 'TREE')
   }
@@ -1518,8 +1560,8 @@ function frame(now) {
   requestAnimationFrame(frame)
 }
 function draw(dt) {
-  syncItems(); layShadows(); driftPowder(dt)
-  for (const c of forest) c.green.visible = c.snow.visible = c.to > dist - 90 - 30 * ds && c.from < dist + scene.fog.far + 40      // only the forest near the camera is drawn
+  syncItems(); layShadows(); driftPowder(dt); lightWindows()
+  for (const c of forest) c.card.visible = c.to > dist - 90 - 30 * ds && c.from < dist + scene.fog.far + 40      // only the forest near the camera is drawn
   const r = RADIUS * ds
   pulse = max(0, pulse - dt * 5)
   pos(dist, x, ballPos).y += bank(x, dist)

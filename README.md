@@ -23,6 +23,9 @@ Everything is in `index.html`: plain JavaScript with [three.js](https://threejs.
 from cdnjs, no build step. Courses, obstacles and tuning numbers are near the top of the script.
 Progress is saved in the browser's local storage.
 
+High scores are shared between players through a small Supabase table (`scores`). The key in the page is
+a publishable key that can only read scores and add new ones.
+
 To run it locally, serve the folder with any static server, for example `python3 -m http.server`.
 
 ## Credits

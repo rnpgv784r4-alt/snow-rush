@@ -67,6 +67,19 @@ button:disabled{opacity:.4}
 #report h1{font:inherit;font-size:44px;font-style:italic;margin:0;line-height:1}
 #report .stars{font-size:34px;color:var(--gold);letter-spacing:6px;font-family:sans-serif}
 #report em{color:var(--gold);font-style:normal}
+/* shared high scores */
+#board{position:absolute;top:45%;left:50%;transform:translateX(-50%);width:min(290px,78%);background:var(--panel);border-top:3px solid var(--gold);padding:8px 12px 6px;text-shadow:none;pointer-events:auto}
+#board h2,#reportboard h2{font:inherit;font-size:15px;color:var(--gold);margin:0 0 3px;text-align:center}
+.row{display:flex;gap:10px;font-size:17px;line-height:1.3}
+.row span:first-child{width:18px;color:var(--gold)}
+.row span:nth-child(2){flex:1;text-align:left;overflow:hidden;white-space:nowrap}
+.row.me{color:var(--gold)}
+#reportboard{margin-top:10px;border-top:1px solid #ffffff40;padding-top:8px}
+.nameform{display:flex;gap:6px;margin-top:8px}
+.nameform input{flex:1;min-width:0;height:40px;font:inherit;letter-spacing:inherit;text-transform:uppercase;color:#fff;background:#0d1730;border:2px solid #ffffffb0;border-radius:6px;padding:0 10px;pointer-events:auto;touch-action:manipulation;user-select:text;-webkit-user-select:text}
+.nameform button{height:40px;padding:0 14px;background:var(--gold);color:var(--ink);border:0;text-shadow:none}
+.linkbtn{height:auto;min-width:0;border:0;background:none;font-size:13px;color:#ffffffb0;padding:6px 0 0;width:100%}
+.note{font-size:13px;color:#ffffffb0;margin-top:4px}
 #menu{position:absolute;left:0;right:0;bottom:max(6%,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:10px}
 #pick{display:flex;align-items:center;gap:8px}
 #course{min-width:min(230px,56vw);text-align:center;background:var(--panel);border:2px solid #ffffffb0;border-radius:6px;padding:6px 10px 3px;line-height:1.15;font-size:14px}
@@ -75,6 +88,7 @@ button:disabled{opacity:.4}
 #go{background:var(--gold);color:var(--ink);border:0;font-size:30px;font-style:italic;width:min(270px,70vw);height:60px;text-shadow:none;box-shadow:0 5px 0 #b46a1c}
 #courses{height:38px;padding:0 18px;font-size:16px}
 #tip{font-size:15px;text-align:center;padding:0 8%}
+@media(max-height:640px){#board{display:none}}
 @media(max-height:520px){#logo{top:4%}#logo span{font-size:15vh}#menu{flex-direction:row;justify-content:center;flex-wrap:wrap;bottom:3%}#tip{display:none}#report{top:38%;padding:8px;line-height:1.25}#report h1{font-size:30px}#go{height:46px;width:200px}}
 </style>
 </head>
@@ -93,6 +107,7 @@ button:disabled{opacity:.4}
   </div>
   <div id="veil"></div>
   <div id="logo"><span>SNOW</span><span>RUSH</span><small>AVALANCHE</small></div>
+  <div id="board" hidden></div>
   <div id="report" hidden></div>
   <div id="top">
     <div id="scorebox"><div class="lab" id="scorelab">BEST</div><div id="score">0</div><div id="combo"></div></div>
@@ -165,7 +180,7 @@ let trees = [], treeFirst = 0, treeBack = 0
 let audio, mute = false
 let N, kap, gr, snC, snW, th, px, py, pz          // track arrays, one entry per metre
 
-let save = { open: 1, stars: [], best: [] }
+let save = { open: 1, stars: [], best: [], name: '', sent: [] }      // name and sent: the player's leaderboard name and best posted score per course
 try { save = Object.assign(save, JSON.parse(localStorage.snowRush3 || '{}')) } catch {}
 if (!save.v2) { save.v2 = 1; save.stars[1] = 0; save.best[1] = 0 }      // course 2 became the halfpipe race, so its old result no longer applies
 const store = () => { try { localStorage.snowRush3 = JSON.stringify(save) } catch {} }
@@ -691,6 +706,7 @@ function choose(L) {
   dist = x = v = air = vz = boost = roll = 0; s = START_SIZE; speed = 12
   ball.quaternion.identity()
   picker(); hud()
+  $('board').innerHTML = ''; loadBoard(level)
 }
 const tipText = m => m === 'win' ? '' : pipe ? 'RACE FIVE SNOWMOBILES TO THE BOTTOM · STEER INTO THE TURNS TO STAY IN THE PIPE' : m === 'over' ? 'STAY ON THE WHITE POWDER TO GROW' : 'HOLD LEFT OR RIGHT TO STEER · POWDER GROWS FAST, DEEP SNOW GROWS SLOW'
 function mode(m) {
@@ -709,6 +725,9 @@ function mode(m) {
   if (m === 'pause') $('report').innerHTML = '<h1>PAUSED</h1>' + COURSES[level].n + '<br>' + line
   if (m === 'over') $('report').innerHTML = '<em>' + COURSES[level].n + ' · ' + floor(dist) + ' M</em><h1>' + (pipe ? 'WIPED OUT!' : 'MELTED!') + '</h1>' + line + '<br>BIGGEST ⌀ ' + metres(peak)
   if (m === 'home') picker()
+  if (m === 'home') $('board').innerHTML = ''
+  showBoard()
+  if (m === 'over') endBoard()
   hud()
 }
 function start() {
@@ -732,6 +751,7 @@ function finish() {
   mode('win')
   $('report').innerHTML = '<em>' + COURSES[level].n + '</em><h1>' + (pipe ? ordinal(place) + ' PLACE!' : 'COURSE CLEAR!') + '</h1><div class="stars">' + starRow(got) + '</div>' + score.toLocaleString() + ' POINTS' +
     '<br>FINAL ⌀ ' + metres(s) + ' · ' + rank(s) + (pipe ? '<br>WIN THE RACE FOR THREE STARS' : '<br>SMASHED ' + smashed + ' OF ' + total) + '<br><em>BEST ' + save.best[level].toLocaleString() + '</em>'
+  endBoard()
   sfx.win()
 }
 function tell(text, d) { $('info').textContent = text; notice = d }
@@ -746,6 +766,62 @@ function flashScreen(colr, strength) {
   requestAnimationFrame(() => { f.style.transition = 'opacity .3s'; f.style.opacity = 0 })
 }
 
+// ───────────────────────── shared high scores ─────────────────────────
+// One small public table holds every player's runs. The key below is a publishable key: it can only
+// read scores and add new ones, so it is safe to ship in the page.
+const BOARD_URL = 'https://fixwvlsdebnytxhaewtz.supabase.co/rest/v1/'
+const BOARD_KEY = 'sb_publishable_uaJ3IPfMgltdK_OCvuqWAw_TCKxB-s-'
+const boards = {}
+let boardUp = null      // null until the first answer; false where the scores service cannot be reached
+async function boardCall(path, body) {
+  const r = await fetch(BOARD_URL + path, { method: 'POST', headers: { apikey: BOARD_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify(body) })
+  if (!r.ok) throw new Error('scores ' + r.status)
+  const text = await r.text()
+  return text ? JSON.parse(text) : null
+}
+async function loadBoard(L) {
+  try { boards[L] = await boardCall('rpc/top_scores', { c: L }); boardUp = true } catch { boardUp = false }
+  showBoard()
+}
+const esc = v => String(v).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]))
+function boardRows(L, n) {
+  const rows = (boards[L] || []).slice(0, n)
+  if (!rows.length) return '<div class="note">' + (boards[L] ? 'NO SCORES YET · BE THE FIRST' : 'LOADING…') + '</div>'
+  return rows.map((q, i) => '<div class="row' + (q.name.toUpperCase() === save.name ? ' me' : '') + '"><span>' + (i + 1) + '</span><span>' + esc(q.name) + '</span><span>' + (+q.score).toLocaleString() + '</span></div>').join('')
+}
+const nameForm = () => '<form class="nameform"><input maxlength="12" placeholder="YOUR NAME" aria-label="Your name for the high score list" autocomplete="nickname" autocapitalize="characters" value="' + esc(save.name) + '"><button>POST</button></form><div class="note">2–12 LETTERS OR NUMBERS · EVERYONE CAN SEE IT</div>'
+function showBoard(askName) {
+  const home = $('board'), end = $('reportboard')
+  home.hidden = state !== 'home' || !boardUp
+  if (!home.hidden && !home.querySelector('form')) home.innerHTML = '<h2>TOP SCORES · ' + esc(COURSES[level].n) + '</h2>' + boardRows(level, 5) +
+    (askName ? nameForm() : save.name ? '<button class="linkbtn" id="rename">PLAYING AS ' + esc(save.name) + ' · CHANGE NAME</button>' : '')
+  if (end && boardUp && !end.querySelector('form')) end.innerHTML = '<h2>TOP SCORES</h2>' + boardRows(level, 5) + (askName ? nameForm() : '')
+}
+async function postScore() {
+  if (!save.name || score <= (save.sent[level] || 0)) return
+  try {
+    await boardCall('scores', { course: level, name: save.name, score, size: +s.toFixed(2) })
+    save.sent[level] = score; store()
+    await loadBoard(level)
+  } catch { const end = $('reportboard'); if (end) end.insertAdjacentHTML('beforeend', '<div class="note">COULD NOT POST THE SCORE · IT WILL TRY AGAIN NEXT RUN</div>') }
+}
+function endBoard() {      // after a run: show the list, and post the score (asking for a name the first time)
+  if (!boardUp) return
+  $('report').insertAdjacentHTML('beforeend', '<div id="reportboard"></div>')
+  showBoard(!save.name && score > 0)
+  postScore()
+}
+document.addEventListener('click', e => { if (e.target.id === 'rename') { $('board').innerHTML = ''; showBoard(true); $('board').querySelector('input')?.focus() } })
+document.addEventListener('submit', e => {
+  e.preventDefault()
+  const box = e.target.querySelector('input'), name = box.value.trim().toUpperCase()
+  if (!/^[A-Z0-9 _-]{2,12}$/.test(name)) { box.value = ''; box.placeholder = '2–12 LETTERS OR NUMBERS'; return }
+  save.name = name; store()
+  e.target.parentElement.innerHTML = ''      // drop the form so the list can redraw
+  showBoard()
+  if (state === 'win' || state === 'over') postScore()
+})
+
 // ───────────────────────── input ─────────────────────────
 const view = $('view')
 $('go').onclick = start
@@ -757,7 +833,7 @@ view.onpointerdown = e => { if (state !== 'play' || finger !== null) return; fin
 view.onpointermove = e => { if (finger === e.pointerId) side = e.clientX < innerWidth / 2 ? -1 : 1 }
 view.onlostpointercapture = view.onpointercancel = view.onpointerup = e => { if (e.pointerId === finger) { side = 0; finger = null } }
 onkeydown = e => {
-  if (e.repeat) return
+  if (e.repeat || e.target.tagName === 'INPUT') return      // typing a name must not start or steer the game
   if (e.code === 'Space' || e.code === 'Escape' || e.code === 'Enter') { e.preventDefault(); if (state === 'play') mode('pause'); else start() }
   else if (state === 'home' && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) choose(level + (e.code === 'ArrowLeft' ? -1 : 1))
   else keys[e.code] = true

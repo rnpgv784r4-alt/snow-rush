@@ -206,6 +206,7 @@ let state = 'home', last = 0, time = 0
 let level = 0, dist = 0, x = 0, v = 0, speed = 0
 let pipe = false, edge = 21, rivals = [], place = 1      // halfpipe race state; edge = how far out the ball can go
 let rid, cliffs = [], crevs = []                         // mountain features: ridge strength per metre, cliff and crevasse lists
+let lamps = [], lampPosts = null, lampGlow = null        // night courses: street lamps along the road and the pools of light under them
 let lava = [], lavaMesh = null                           // Candy Cane Land: pools of molten caramel, each { z, x, hw, hl }
 let flock = [], nextFly = 0, santa = { on: false, z: 0, x: 0, next: 0, cool: 0 }      // North Pole: diving reindeer and Santa's sleigh
 let av = 0, threat = 0, wind = 0, clock = 0              // avalanche position and closeness (0–1), current crosswind, game clock
@@ -416,8 +417,8 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches      // fewe
 const THEMES = {
   12: { top: '#5f92ee', mid: '#85b0f8', low: '#f3cdea', fog: '#fbd2ed', key: '#fff0e0', keyI: .95, fill: '#fff0fa', ground: '#d9a8d4', fillI: .74, far: '#b9a6dc', near: '#7d6fc0',
         pano: 'pano-fuji.jpg', horizon: .5, turn: -PI / 4, tree: 'tex-candytree.png', tree2: 'tex-blossom.png', snow: 'tex-frosting.jpg', roadTint: '#d2a892', flake: '#ffc4dc' },
-  13: { top: '#041f52', mid: '#072d69', low: '#12409a', fog: '#0d3583', key: '#a9c2ff', keyI: .5, fill: '#7f95d8', ground: '#2a3c80', fillI: .62, far: '#3a55a8', near: '#1b2f78',
-        pano: 'pano-pole.jpg', horizon: .47, tree: 'tex-xmastree.png', night: true, unlit: '#9fb2e6', flake: '#dfe9ff' },
+  13: { top: '#041f52', mid: '#072d69', low: '#12409a', fog: '#0d3583', key: '#b9ceff', keyI: .66, fill: '#93a8ea', ground: '#35489a', fillI: .8, far: '#3a55a8', near: '#1b2f78',
+        pano: 'pano-pole.jpg', horizon: .47, tree: 'tex-xmastree.png', night: true, unlit: '#b4c4f0', flake: '#dfe9ff' },
   base: { top: '#06409f', mid: '#0a5ad8', low: '#98ccfd', fog: '#a6d2fd', key: '#ffecce', keyI: .98, fill: '#eef4ff', ground: '#93a8de', fillI: .72, far: '#8ea6d8', near: '#2f4a9a' },
 }
 const sunLight = new THREE.DirectionalLight(0xffe6c2, .95)      // warm key light
@@ -490,6 +491,7 @@ function art(file, use, tiles) {
 }
 const treeMat2 = new THREE.MeshBasicMaterial({ alphaTest: .5, side: THREE.DoubleSide })      // a second kind of tree for worlds that mix two (cherry blossom beside the candy-cane trees)
 const lavaMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })
+const lampGlowMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })
 const treeMat = new THREE.MeshBasicMaterial({ alphaTest: .5, side: THREE.DoubleSide, map: new THREE.CanvasTexture(paint(64, 128, (g) => {      // stand-in pine until the painted one loads
   g.fillStyle = '#5b3a2e'; g.fillRect(28, 100, 8, 28); for (let i = 0; i < 4; i++) { g.fillStyle = '#1c5a4c'; g.beginPath(); g.moveTo(32, i * 22); g.lineTo(6 + (3 - i) * 5, 44 + i * 22); g.lineTo(58 - (3 - i) * 5, 44 + i * 22); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(32, i * 22); g.lineTo(18, 22 + i * 22); g.lineTo(46, 22 + i * 22); g.fill() } })) })
 {
@@ -681,8 +683,9 @@ function fellTree(q) {      // remove one pine from its chunk (smashed, or clear
   q.card.setMatrixAt(q.i, mtx.makeScale(0, 0, 0)); q.card.instanceMatrix.needsUpdate = true
 }
 function buildWorld() {
-  for (const m of [ground, roadway, powder, gates, lavaMesh]) if (m) { scene.remove(m); m.geometry.dispose() }
-  lavaMesh = null
+  for (const m of [ground, roadway, powder, gates, lavaMesh, lampGlow]) if (m) { scene.remove(m); m.geometry.dispose() }
+  if (lampPosts) { scene.remove(lampPosts); lampPosts.dispose?.() }
+  lavaMesh = lampGlow = lampPosts = null; lamps = []
   roadway = null
   for (const c of forest) for (const m of c.cards) { scene.remove(m); m.dispose?.() }
   forest = []
@@ -758,6 +761,24 @@ function buildWorld() {
     gates = new THREE.Mesh(merge(parts), flat); gates.frustumCulled = false; scene.add(gates)
   }
   // pines, all drawn in one call
+  // street lamps: a candy-striped post every 30 m on alternate sides, each throwing a warm pool of light across the road
+  if (theme.night) {
+    const GP = [], GC = [], e = new THREE.Vector3()
+    for (let z = 40, k = 0; z < COURSES[level].len - 10; z += 30, k++) lamps.push({ z, x: (k % 2 ? 1 : -1) * (roadW + 1.6), side: k % 2 ? 1 : -1 })
+    lampPosts = new THREE.InstancedMesh(lampGeo, flat, lamps.length)
+    lamps.forEach((l, i) => {
+      pos(l.z, l.x, vec).y += bank(l.x, l.z) - .1; lampPosts.setMatrixAt(i, mtx.compose(vec, quat.setFromAxisAngle(UP, headingAt(l.z) + (l.side > 0 ? PI : 0)), vec2.setScalar(1)))
+      l.head = pos(l.z, l.x - l.side * 1.5, new THREE.Vector3()); l.head.y += 5.5
+      const cx = l.x - l.side * 5.5, at = (q, f, out) => { pos(l.z + sin(q) * 13 * f, cx + cos(q) * 9 * f, out); out.y += .14 + (abs(cx + cos(q) * 9 * f) > roadW ? bank(cx + cos(q) * 9 * f, l.z + sin(q) * 13 * f) : 0); return out }
+      for (let s = 0; s < 14; s++) { const q0 = s / 14 * 2 * PI, q1 = (s + 1) / 14 * 2 * PI
+        at(0, 0, a); at(q0, .5, b); at(q1, .5, c); at(q0, 1, d); at(q1, 1, e)
+        GP.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z,  b.x, b.y, b.z, d.x, d.y, d.z, e.x, e.y, e.z,  b.x, b.y, b.z, e.x, e.y, e.z, c.x, c.y, c.z)
+        for (const v of [1, .42, .42, .42, 0, 0, .42, 0, .42]) GC.push(v * .95, v * .7, v * .32) }      // warm in the middle, fading to nothing at the rim
+    })
+    lampPosts.frustumCulled = false; scene.add(lampPosts)
+    const gg = tris(GP); gg.setAttribute('color', new THREE.Float32BufferAttribute(GC, 3))
+    lampGlow = new THREE.Mesh(gg, lampGlowMat); lampGlow.frustumCulled = false; scene.add(lampGlow)
+  }
   // molten caramel: glowing pools lying on the road, bright in the middle with a darker crust at the rim
   if (lava.length) {
     const LP = [], LC = [], LU = [], e = new THREE.Vector3()
@@ -995,6 +1016,7 @@ function lightWindows() {
     for (const [lx, ly, lz] of spots) { if (n >= GLOWS) break; glowPos[n * 3] = p.x + lx * c + lz * sn; glowPos[n * 3 + 1] = p.y + ly; glowPos[n * 3 + 2] = p.z - lx * sn + lz * c; n++ } }
   const put = (q, lift) => { if (n < GLOWS) { glowPos[n * 3] = q.x; glowPos[n * 3 + 1] = q.y + lift; glowPos[n * 3 + 2] = q.z; n++ } }      // lava pools, reindeer noses and the sleigh glow too
   for (const l of lava) if (l.z > dist - 30 && l.z < dist + 260) { put(pos(l.z, l.x, vec), .8); put(pos(l.z + l.hl * .5, l.x, vec), .6); put(pos(l.z - l.hl * .5, l.x, vec), .6) }
+  for (const l of lamps) if (l.z > dist - 20 && l.z < dist + 240) { put(l.head, -.4); put(l.head, -.4) }      // the lanterns themselves
   for (const m of flyers) if (m.visible) { put(m.position, 4.4); put(m.position, 2.6) }
   if (sleigh.visible) { put(sleigh.position, 2.6); put(sleigh.position, 1.2) }
   glows.geometry.setDrawRange(0, n); glows.geometry.attributes.position.needsUpdate = true
@@ -1045,6 +1067,8 @@ const SLEIGH_PARTS = [['box', 3, 1.3, 4.6, 0, 1.15, 0, '#c8323c'], ['box', 3.1, 
   ['cone', 1.1, 1.2, 1.1, 0, 4.9, .9, '#d8343f'], ['puff', .45, .45, .45, 0, 5.55, .9, '#ffffff'],
   ...[-1, 1].flatMap(q => [['box', .6, .7, 1.5, q, 1.3, 4.6, '#a9744a'], ['box', .34, .8, .36, q, 1.85, 5.3, '#a9744a'], ['box', .36, .38, .6, q, 2.3, 5.5, '#b98658'], ['box', .14, .9, .14, q - .2, .5, 5.1, '#84573a'], ['box', .14, .9, .14, q + .2, .5, 4.1, '#84573a'], ['box', .07, .6, .07, q, 2.8, 5.3, '#eadfc4'], ['box', .06, .06, 2.6, q, 1.6, 3.2, '#e3b23c']]),
   ['box', .22, .2, .14, -1, 2.26, 5.84, '#ff3b30']]
+const lampGeo = merge([['cyl', .26, 5.6, .26, 0, 2.8, 0, '#f4f4f8'], ...[0, 1, 2, 3].map(i => ['cyl', .29, .5, .29, 0, .9 + i * 1.3, 0, '#d8343f']), ['cyl', .6, .4, .6, 0, .2, 0, '#2c3a66'],
+  ['box', 1.7, .16, .16, .8, 5.6, 0, '#2c3a66'], ['box', .7, .8, .7, 1.5, 5.1, 0, '#ffe9a8'], ['box', .9, .16, .9, 1.5, 5.56, 0, '#2c3a66'], ['box', .5, .12, .5, 1.5, 4.66, 0, '#2c3a66']])
 const reindeerGeo = merge(REINDEER_PARTS), flyers = [...Array(4)].map(() => { const m = new THREE.Mesh(reindeerGeo, flat); m.visible = false; scene.add(m); return m })
 const sleigh = new THREE.Mesh(merge(SLEIGH_PARTS.filter(q => q[0] !== 'puff')), flat); sleigh.add(new THREE.Mesh(mergeSoft(SLEIGH_PARTS.filter(q => q[0] === 'puff')), snowMat)); sleigh.visible = false; scene.add(sleigh)
 const laneMark = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 60).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: .4, depthWrite: false })); laneMark.visible = false; scene.add(laneMark)      // warns which lane the reindeer are diving down
@@ -1278,14 +1302,14 @@ const SONGS = [
       [[0, 91, 2], [3, 86, 1], [4, 83, 3], [8, 86, 2], [11, 83, 1], [12, 79, 4]], [[0, 88, 2], [3, 83, 1], [4, 79, 3], [8, 83, 2], [11, 79, 1], [12, 76, 4]],
       [[0, 84, 2], [2, 88, 2], [4, 91, 2], [6, 88, 2], [8, 84, 2], [10, 79, 2], [12, 76, 4]], [[0, 78, 2], [2, 81, 2], [4, 86, 4], [8, 90, 2], [10, 86, 2], [12, 81, 4]]] }
   ,
-  // Candy Cane Land. An original piece in the miyako-bushi scale (D, E flat, G, A, B flat) for a shamisen-like plucked lead,
-  // a breathy bamboo flute and taiko drums, in the spirit of film scores written for those instruments. No western chords or backbeat.
-  { name: 'Lantern Road', bpm: 100, style: 'japan', shift: 0, swing: 0,
-    roots: [50, 50, 55, 57, 50, 58, 55, 50], flute: [81, 79, null, 81, 86, 82, null, 74],
-    tune: [[[0, 74, 2], [2, 74, 1], [3, 75, 1], [4, 74, 2], [6, 70, 2], [8, 69, 4], [12, 67, 2], [14, 69, 2]], [[0, 70, 3], [3, 69, 1], [4, 67, 4], [8, 62, 2], [10, 63, 2], [12, 62, 4]],
-      [[0, 67, 2], [2, 69, 2], [4, 70, 2], [6, 74, 2], [8, 75, 3], [11, 74, 1], [12, 70, 2], [14, 69, 2]], [[0, 69, 6], [8, 69, 1], [9, 69, 1], [10, 69, 1], [11, 69, 1], [12, 67, 2], [14, 63, 2]],
-      [[0, 74, 2], [2, 79, 2], [4, 81, 4], [8, 79, 2], [10, 75, 2], [12, 74, 4]], [[0, 82, 3], [3, 81, 1], [4, 79, 2], [6, 75, 2], [8, 74, 4], [12, 70, 2], [14, 69, 2]],
-      [[0, 67, 2], [2, 70, 2], [4, 74, 2], [6, 75, 2], [8, 74, 2], [10, 70, 2], [12, 69, 2], [14, 67, 2]], [[0, 63, 2], [2, 62, 6], [8, 62, 1], [9, 62, 1], [10, 62, 2], [12, 62, 4]]] },
+  // Candy Cane Land. Calm and sunny rather than "themed": soft kalimba-like chimes with an echo over warm major-seventh chords,
+  // a round bass and the lightest brushed rhythm. Lots of space between the notes.
+  { name: 'Mochi Clouds', bpm: 84, style: 'calm', shift: 0, swing: 0,
+    chords: [[50, [62, 66, 69, 73]], [47, [62, 66, 69, 71]], [43, [62, 66, 67, 71]], [45, [61, 64, 69, 71]], [43, [62, 66, 67, 71]], [42, [61, 64, 66, 69]], [40, [62, 66, 67, 71]], [45, [62, 64, 69, 73]]],
+    tune: [[[0, 78, 2], [3, 81, 2], [6, 85, 3], [10, 81, 2], [12, 78, 4]], [[0, 74, 2], [3, 78, 2], [6, 81, 3], [12, 83, 2], [14, 81, 2]],
+      [[0, 79, 3], [4, 78, 2], [6, 74, 3], [10, 71, 2], [12, 74, 4]], [[0, 76, 2], [3, 73, 2], [6, 76, 4], [12, 81, 4]],
+      [[0, 83, 2], [3, 86, 2], [6, 83, 3], [10, 79, 2], [12, 78, 4]], [[0, 81, 2], [3, 78, 2], [6, 76, 3], [10, 73, 2], [12, 76, 4]],
+      [[0, 79, 2], [3, 78, 2], [6, 74, 2], [8, 76, 2], [11, 78, 2], [14, 74, 2]], [[0, 76, 6], [8, 73, 2], [11, 76, 2], [14, 81, 2]]] },
   { name: 'Midnight Sleigh', bpm: 138, bass: [0, null, 7, null, 0, null, 7, 12], kick: [0, 8], snare: [4, 12], swing: 0, shift: -12, bells: true,      // North Pole: bright and festive, with sleigh bells all the way through
     chords: [[50, [62, 66, 69]], [47, [59, 62, 66]], [55, [59, 62, 67]], [57, [61, 64, 69]]],
     tune: [[[0, 78, 2], [2, 81, 2], [4, 86, 2], [6, 81, 2], [8, 78, 2], [10, 81, 2], [12, 86, 4]], [[0, 83, 2], [2, 78, 2], [4, 74, 2], [6, 78, 2], [8, 83, 4], [12, 81, 2], [14, 78, 2]],
@@ -1314,20 +1338,19 @@ function voice(type, pitch, at, len, vol, attack, cutoff, bend = 0) {      // on
   g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + attack); g.gain.exponentialRampToValueAtTime(.0008, at + len)
   o.connect(f).connect(g).connect(musicGain); o.start(at); o.stop(at + len + .03)
 }
-function playJapan(i, at, S) {
-  const beat = 15 / S.bpm, bar = (i >> 4) % 8, st = i & 15, root = S.roots[bar]
-  for (const [on, pitch, len] of S.tune[bar]) if (on === st) { voice('sawtooth', pitch, at, beat * len * 1.3 + .12, .11, .004, 3400, .02); shaker(at, 'bandpass', 2400, .05, .025) }      // shamisen: bright pluck and the click of the plectrum
-  if (st === 0) { voice('triangle', root, at, beat * 9, .16, .005, 900); voice('triangle', root + 7, at + beat * 8, beat * 7, .1, .005, 900) }                                                 // low koto-like notes under it
-  if (st === 0 && S.flute[bar] !== null) { voice('sine', S.flute[bar], at, beat * 15, .05, .35, 2600, .012); shaker(at + .05, 'bandpass', 2200, .012, beat * 6) }                              // bamboo flute: slow breath in, long tone
-  const fill = bar % 4 === 3 && st >= 8      // the drums crowd in at the end of every fourth bar
-  if (st === 0 || st === 6 || st === 12 || (fill && st % 2 === 0) || (fill && st > 12)) {                                                                                                     // taiko: a deep drum
-    const o = audio.createOscillator(), g = audio.createGain(); o.frequency.setValueAtTime(95, at); o.frequency.exponentialRampToValueAtTime(42, at + .22)
-    g.gain.setValueAtTime(st === 0 ? .34 : .22, at); g.gain.exponentialRampToValueAtTime(.0008, at + .3); o.connect(g).connect(musicGain); o.start(at); o.stop(at + .32); shaker(at, 'lowpass', 500, .1, .06)
-  }
-  if (st === 4 || st === 10 || (!fill && st === 14)) shaker(at, 'bandpass', 3200, .06, .03)                                                                                                    // the rim of the drum
+function playCalm(i, at, S) {
+  const beat = 15 / S.bpm, bar = (i >> 4) % 8, st = i & 15, [root, chord] = S.chords[bar]
+  for (const [on, pitch] of S.tune[bar]) if (on === st) for (const [late, vol] of [[0, .1], [3, .035], [6, .014]]) {      // chime, then two fading echoes
+    voice('sine', pitch, at + late * beat, 1.1, vol, .006, 5000); voice('sine', pitch + 12, at + late * beat, .35, vol * .25, .004, 6000) }
+  if (st === 0) for (const n of chord) voice('triangle', n, at, beat * 17, .028, beat * 3, 1100)                     // a warm chord that swells in slowly
+  if (st === 0 || st === 10) voice('sine', root, at, beat * (st ? 5 : 8), .17, .03, 400)                             // round bass
+  if (st === 6 && bar % 2) voice('sine', chord[2] + 12, at, 1.6, .03, .01, 4000)                                     // a bell far away, now and then
+  if (st % 4 === 2) shaker(at, 'highpass', 6000, .014, .05)                                                          // the lightest brush on the off-beat
+  if (st === 0 || st === 8) { const o = audio.createOscillator(), g = audio.createGain(); o.frequency.setValueAtTime(70, at); o.frequency.exponentialRampToValueAtTime(45, at + .14)      // a soft heartbeat of a drum
+    g.gain.setValueAtTime(st ? .1 : .16, at); g.gain.exponentialRampToValueAtTime(.0008, at + .2); o.connect(g).connect(musicGain); o.start(at); o.stop(at + .22) }
 }
 function playBeat(i, at, S = SONGS[songNo]) {
-  if (S.style === 'japan') return playJapan(i, at, S)
+  if (S.style === 'calm') return playCalm(i, at, S)
   const beat = 15 / S.bpm, bar = (i >> 4) % 8, st = i & 15, [root, chord] = S.chords[bar % 4]
   if (st % 2 === 0) { const step = S.bass[st / 2]; if (step !== null) pluck(root + step, at, beat * 2.2, .2) }                                                    // bass
   if (st % 4 === 2) for (const n of chord) pluck(n, at, beat * 1.6, .045, 'sine')                                                                                // off-beat chords

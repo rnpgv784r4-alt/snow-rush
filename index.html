@@ -1,0 +1,992 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Snow Rush: Avalanche</title>
+<meta name="claude:search" content="Snow Rush: Avalanche is a 3D low-poly downhill arcade game. You steer a rolling snowball down nine winding alpine courses, stay on fresh powder to grow it from a small ball into a road-filling avalanche, and smash snowmen, trees, cars, houses and ski lodges into flying debris for combo points. Chase camera, blue mountain sky, hills, sharp turns, ramps and speed boosts; similar to boulder-rolling rampage games.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#0d1730">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="Roll a growing snowball down nine alpine courses and smash everything in the way.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap">
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+:root{--gold:#ffc83d;--ink:#0d1730;--panel:#0f1b3cd9}
+body{margin:0;background:#0d1730;color:#fff;font:400 16px 'Bebas Neue','Arial Narrow',Impact,sans-serif;letter-spacing:.08em;overflow:hidden}
+canvas,main{position:fixed;inset:0;width:100%;height:100%}
+main{pointer-events:none;text-shadow:0 2px 0 #0d173099}
+button{pointer-events:auto;color:inherit;font:inherit;letter-spacing:inherit;cursor:pointer;background:var(--panel);border:2px solid #ffffffb0;border-radius:6px;min-width:46px;height:46px;display:inline-grid;place-items:center}
+button:active{transform:translateY(2px)}
+button:disabled{opacity:.4}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* top row: score · course progress · buttons */
+#top{position:absolute;top:max(14px,env(safe-area-inset-top));left:4%;right:4%;display:flex;align-items:flex-start;gap:10px}
+#scorebox{flex:1;min-width:0;line-height:1}
+.lab{color:var(--gold);font-size:15px}
+#score{font-size:34px}
+#combo{color:var(--gold);font-size:17px;min-height:18px}
+#prog{flex:1.5;min-width:0;overflow:hidden;text-align:center;font-size:13px;white-space:nowrap;color:var(--gold);padding-top:6px}
+#prog i{display:block;height:5px;background:#0d1730aa;margin-top:5px;border-radius:3px;overflow:hidden}
+#place{font-size:26px;color:#fff;margin-top:4px}
+#fill{display:block;height:100%;width:0;background:var(--gold)}
+#btns{flex:none;display:flex;justify-content:flex-end;gap:8px}
+
+/* bottom row: ball size · speed */
+#bottom{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));left:4%;right:4%;display:flex;align-items:flex-end;justify-content:space-between}
+#sizebox{width:46%}
+#sizebar{height:9px;background:#0d1730aa;border-radius:2px;overflow:hidden;margin-top:4px}
+#sizefill{height:100%;width:0;background:#57f29a}
+#next{font-size:13px;opacity:.85;margin-top:3px}
+#speedbox{text-align:right;line-height:1}
+#speed{font-size:40px}
+
+/* smash feed and call-outs */
+#feed{position:absolute;left:5%;top:45%;display:flex;flex-direction:column-reverse;gap:4px;align-items:flex-start;height:0}
+#feed div{background:#0d1730cc;border-left:4px solid var(--gold);padding:3px 9px 1px;font-size:16px;white-space:nowrap;text-shadow:none;animation:pop 1.25s forwards}
+#feed b{color:var(--gold);font-weight:400;margin-left:8px}
+@keyframes pop{0%{transform:translateX(-14px);opacity:0}12%{transform:none;opacity:1}75%{opacity:1}100%{opacity:0}}
+#info{position:absolute;top:23%;left:4%;right:4%;text-align:center;line-height:1;font-size:clamp(22px,4.2vh,36px);color:var(--gold);font-style:italic;-webkit-text-stroke:1px #0d1730}
+#arrows{position:absolute;top:13%;width:100%;text-align:center;font-size:clamp(30px,6vh,52px);color:var(--gold);animation:blink .28s infinite alternate}
+@keyframes blink{to{opacity:.35}}
+#flash{position:absolute;inset:0;opacity:0}
+
+/* menus */
+#veil{position:absolute;inset:0;background:linear-gradient(#0d173000 30%,#0d1730d0)}
+#logo{position:absolute;top:13%;width:100%;text-align:center;font-style:italic;line-height:.84;transform:rotate(-4deg)}
+#logo span{display:block;font-size:min(27vw,17vh);color:#fff;text-shadow:0 5px 0 #7fb6f2,0 10px 0 #1b3f86,0 14px 18px #0d1730}
+#logo span+span{color:var(--gold);text-shadow:0 5px 0 #f0793a,0 10px 0 #6a2338,0 14px 18px #0d1730}
+#logo small{display:block;font-size:min(6vw,3.6vh);letter-spacing:.35em;margin-top:14px;font-style:normal}
+#report{position:absolute;top:34%;left:50%;transform:translate(-50%,-50%);width:min(340px,88%);text-align:center;background:var(--panel);border-top:4px solid var(--gold);padding:18px 14px;line-height:1.5;font-size:17px}
+#report h1{font:inherit;font-size:44px;font-style:italic;margin:0;line-height:1}
+#report .stars{font-size:34px;color:var(--gold);letter-spacing:6px;font-family:sans-serif}
+#report em{color:var(--gold);font-style:normal}
+#menu{position:absolute;left:0;right:0;bottom:max(6%,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:10px}
+#pick{display:flex;align-items:center;gap:8px}
+#course{min-width:min(230px,56vw);text-align:center;background:var(--panel);border:2px solid #ffffffb0;border-radius:6px;padding:6px 10px 3px;line-height:1.15;font-size:14px}
+#course b{display:block;font-weight:400;font-size:25px;color:var(--gold)}
+#course .stars{font-family:sans-serif;color:var(--gold)}
+#go{background:var(--gold);color:var(--ink);border:0;font-size:30px;font-style:italic;width:min(270px,70vw);height:60px;text-shadow:none;box-shadow:0 5px 0 #b46a1c}
+#courses{height:38px;padding:0 18px;font-size:16px}
+#tip{font-size:15px;text-align:center;padding:0 8%}
+@media(max-height:520px){#logo{top:4%}#logo span{font-size:15vh}#menu{flex-direction:row;justify-content:center;flex-wrap:wrap;bottom:3%}#tip{display:none}#report{top:38%;padding:8px;line-height:1.25}#report h1{font-size:30px}#go{height:46px;width:200px}}
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<main>
+  <div id="flash"></div>
+  <div id="hud" hidden>
+    <div id="feed"></div>
+    <div id="arrows" hidden></div>
+    <div id="info"></div>
+    <div id="bottom">
+      <div id="sizebox"><span class="lab" id="sizelab"></span><div id="sizebar"><div id="sizefill"></div></div><div id="next"></div></div>
+      <div id="speedbox"><div class="lab" id="speedlab">KM/H</div><div id="speed">0</div></div>
+    </div>
+  </div>
+  <div id="veil"></div>
+  <div id="logo"><span>SNOW</span><span>RUSH</span><small>AVALANCHE</small></div>
+  <div id="report" hidden></div>
+  <div id="top">
+    <div id="scorebox"><div class="lab" id="scorelab">BEST</div><div id="score">0</div><div id="combo"></div></div>
+    <div id="prog" hidden><span id="progtext"></span><i><span id="fill"></span></i><div id="place"></div></div>
+    <div id="btns">
+      <button id="sound" aria-label="Toggle sound"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M2 9H7L13 4V20L7 15H2Z"/><path id="wave" fill="none" stroke="currentColor" stroke-width="2" d="M16 8Q20 12 16 16M19 5Q26 12 19 19"/></svg></button>
+      <button id="pause" hidden aria-label="Pause">❚❚</button>
+    </div>
+  </div>
+  <div id="menu">
+    <div id="pick"><button id="prev" aria-label="Previous course">◀</button><div id="course"></div><button id="nextc" aria-label="Next course">▶</button></div>
+    <button id="go">ROLL OUT ▶</button>
+    <button id="courses" hidden>COURSES</button>
+    <div id="tip"></div>
+  </div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ───────────────────────── helpers ─────────────────────────
+const $ = id => document.getElementById(id)
+const { sin, cos, abs, min, max, floor, sqrt, exp, sign, PI, random } = Math
+const clamp = (v, a, b) => max(a, min(b, v))
+const rnd = n => { const k = sin(n * 173.127) * 4393; return k - floor(k) }
+
+// ───────────────────────── courses ─────────────────────────
+// len: metres · curv: how sharp the turns get · steep: how big the drops get
+// snow: powder-strip width · gap: chance of a bare stretch · sp: metres between obstacles
+const COURSES = [
+  { n: 'Bunny Slope',     len: 700,  curv: .45, steep: .55, snow: .50, gap: .06, sp: 9.5 },
+  { n: 'Mountain Halfpipe', len: 1400, curv: 1.0, steep: 1.3, snow: 0, gap: 0, sp: 9, pipe: true },   // a race down a twisting halfpipe
+  { n: 'Switchback',      len: 950,  curv: 1.0, steep: .65, snow: .44, gap: .14, sp: 8.5 },
+  { n: 'Frostbite Pass',  len: 1100, curv: .72, steep: .90, snow: .40, gap: .18, sp: 8 },
+  { n: 'Village Dash',    len: 1200, curv: .62, steep: .75, snow: .40, gap: .18, sp: 6.5 },
+  { n: 'Corkscrew',       len: 1300, curv: 1.15, steep: .85, snow: .36, gap: .22, sp: 7.5 },
+  { n: 'Black Diamond',   len: 1500, curv: .90, steep: 1.15, snow: .34, gap: .25, sp: 7 },
+  { n: 'Glacier Gorge',   len: 1700, curv: 1.1, steep: 1.0, snow: .31, gap: .28, sp: 6.5 },
+  { n: 'Avalanche Alley', len: 2000, curv: 1.2, steep: 1.2, snow: .30, gap: .30, sp: 6 }
+]
+
+// obstacle kinds
+const SKIER = 0, ELF = 1, CAR = 2, HOUSE = 3, SHOP = 4, SNOWMAN = 5, RAMP = 6, ROCK = 7, LODGE = 8, FINISH = 9, BOOST = 10, TREE = 11, DEER = 12, BEAR = 13, SLED = 14, TANK = 15
+const NAME = ['SKIER', 'ELF', 'CAR', 'HOUSE', 'SHOP', 'SNOWMAN', '', 'ROCK', 'SKI LODGE', '', 'SPEED BOOST', 'TREE', 'DEER', 'BEAR', 'SNOWMOBILE', 'SNOW TANK']
+const HALF = [.5, .5, 1.1, 3.5, 3.5, .7, 2.2, 1.3, 5.5, 0, 1.8, .5, .7, 1, .7, 1.7]      // half width in metres
+const CAR_SIZE = 1.2, FAST_GROW = 1.4   // once the ball is as wide as a car it grows this much faster
+const REQ  = [0, 0, CAR_SIZE, CAR_SIZE, CAR_SIZE, 0, 0, 1.6, 3.5, 0, 0, 1.3, 0, 1.6, 1.0, 2.0]   // ball size needed to smash it
+const PTS  = [100, 250, 500, 850, 1200, 300, 0, 400, 3000, 0, 100, 50, 350, 900, 600, 1500]
+const GROW = [.02, .03, .07, .12, .14, .14, 0, .06, .35, 0, 0, .015, .04, .1, .08, .2]     // size gained by smashing it
+const UNLOCK_ROAD = [[CAR_SIZE, 'CARS & HOUSES', 'CAR-SIZED!  GROWING FASTER'], [1.3, 'TREES'], [1.6, 'ROCKS & BEARS'], [3.5, 'LODGES']]
+const UNLOCK_PIPE = [[1.0, 'SNOWMOBILES'], [CAR_SIZE, 'FASTER GROWTH', 'CAR-SIZED!  GROWING FASTER'], [1.6, 'ROCKS & BEARS'], [2.0, 'SNOW TANKS']]
+let UNLOCKS = UNLOCK_ROAD
+const START_SIZE = .75, MAX_SIZE = 10, PIPE_MAX = 4.5      // the halfpipe is narrower, so the ball tops out smaller there
+const RADIUS = .8                       // ball radius in metres at size 1
+const ROAD = 8                          // road half width
+const PIPE_FLAT = 5, PIPE_LIP = 17, PIPE_HIGH = 9     // halfpipe: flat floor half width, where the walls end, and how tall they are
+const DEEP_GROW = .003, DEEP_DRAG = .72  // deep snow grows the ball slowly (powder is .0075) and holds its speed down
+const stores = ['BAKERY', 'TOY SHOP', 'CAFÉ', 'SKI SHOP', 'PIZZERIA', 'BOOKSHOP']
+const colors = ['#d54755', '#0a9aa0', '#a65cbb', '#2f6fd0', '#e0662f', '#1f9470']
+
+// ───────────────────────── state ─────────────────────────
+let state = 'home', last = 0, time = 0
+let level = 0, dist = 0, x = 0, v = 0, speed = 0
+let pipe = false, edge = 21, rivals = [], place = 1      // halfpipe race state; edge = how far out the ball can go
+let s = START_SIZE, ds = START_SIZE     // ball size and its smoothed on-screen value
+let air = 0, vz = 0, wet = true, deep = 0, boost = 0, toldDeep = false
+let score = 0, combo = 0, chain = 0, smashed = 0, total = 0, peak = START_SIZE, tier = 0
+let shake = 0, notice = 0, roll = 0, pulse = 0
+let keys = {}, finger = null, side = 0
+let items = [], first = 0, spawned = 0, live = []
+let trees = [], treeFirst = 0, treeBack = 0
+let audio, mute = false
+let N, kap, gr, snC, snW, th, px, py, pz          // track arrays, one entry per metre
+
+let save = { open: 1, stars: [], best: [] }
+try { save = Object.assign(save, JSON.parse(localStorage.snowRush3 || '{}')) } catch {}
+if (!save.v2) { save.v2 = 1; save.stars[1] = 0; save.best[1] = 0 }      // course 2 became the halfpipe race, so its old result no longer applies
+const store = () => { try { localStorage.snowRush3 = JSON.stringify(save) } catch {} }
+{
+  const want = +new URLSearchParams(location.search).get('level')
+  if (want >= 1 && want <= save.open) level = want - 1
+}
+
+// ───────────────────────── track ─────────────────────────
+function buildTrack(L) {
+  const C = COURSES[L]
+  N = C.len + 420
+  kap = new Float32Array(N); gr = new Float32Array(N); snC = new Float32Array(N); snW = new Float32Array(N)
+  th = new Float32Array(N + 1); px = new Float32Array(N + 1); py = new Float32Array(N + 1); pz = new Float32Array(N + 1)
+  let seed = L * 977 + 13
+  const R = () => rnd(seed++)
+
+  // turns: straights, sweepers and tight hairpins, eased in and out
+  let z = 45, dirn = R() < .5 ? -1 : 1, heading = 0
+  while (z < N) {
+    const kind = R()
+    let len = C.pipe ? (30 + R() * 34) | 0 : (34 + R() * 50) | 0, k = 0
+    if (kind > (C.pipe ? .06 : .24)) {
+      dirn = abs(heading) > .5 ? sign(heading) : R() < .68 ? -dirn : dirn     // never let the course double back on itself
+      k = dirn * (C.pipe ? .009 + .011 * R() : .0045 + .0105 * R()) * C.curv
+      if (kind > .82) { k *= 1.35; len = (40 + R() * 30) | 0 }
+      heading -= k * len / 2
+    }
+    for (let i = 0; i < len && z + i < N; i++) { const e = sin(PI * i / len); kap[z + i] = k * e * e }
+    z += len + ((R() * (C.pipe ? 4 : 14)) | 0)
+  }
+  for (let i = C.len - 40; i < N; i++) kap[i] *= max(0, (C.len - 10 - i) / 30)   // straight run-in to the finish
+
+  // slope: always downhill, with gentle benches and steep drops
+  z = 0
+  let from = .04
+  while (z < N) {
+    const len = (36 + R() * 64) | 0
+    const to = (.03 + .09 * R() * R() + (R() < .18 ? .06 : 0)) * C.steep
+    for (let i = 0; i < len && z + i < N; i++) { const e = min(1, i / 22); gr[z + i] = from + (to - from) * e * e * (3 - 2 * e) }
+    from = to; z += len
+  }
+  // centre line in world space (positive kap = right-hand bend)
+  for (let i = 0; i < N; i++) {
+    th[i + 1] = th[i] - kap[i]
+    px[i + 1] = px[i] + sin(th[i]); pz[i + 1] = pz[i] + cos(th[i]); py[i + 1] = py[i] - gr[i]
+  }
+
+  // powder strips: stay on them to grow
+  for (let i = 0; i < 34; i++) snW[i] = 4.4 * min(1, (34 - i) / 5)
+  z = 34
+  let sd = R() < .5 ? -1 : 1
+  while (z < N) {
+    if (R() < C.gap) { z += (12 + R() * 16) | 0; continue }
+    const len = (26 + R() * 16) | 0
+    sd = R() < .75 ? -sd : sd
+    const mid = sd * (2 + 2.6 * R()), wid = ROAD * C.snow * (.85 + .3 * R())
+    for (let i = 0; i < len - 5 && z + i < N; i++) {
+      const taper = min(1, (i + 2) / 5, (len - 5 - i) / 5)
+      snC[z + i] = mid + .7 * sin((z + i) * .24)
+      snW[z + i] = wid * taper * (.94 + .05 * sin((z + i) * 1.7))
+    }
+    z += len
+  }
+  if (C.pipe) snW.fill(0)      // the halfpipe is snow all over, so it has no powder strips
+}
+
+function populate(L) {
+  const C = COURSES[L]
+  items = []; trees = []; total = 0
+  let seed = L * 3331 + 7, n = 0
+  const R = () => rnd(seed++)
+  const built = new Set()
+  for (let z = 34; z < C.len - 20; z += C.sp * (.75 + .5 * R())) {
+    n++
+    const pick = R()
+    let k = pick < .21 ? SKIER : pick < .29 ? ELF : pick < .45 ? SNOWMAN : pick < .60 ? CAR : pick < .69 ? ROCK : pick < .81 ? DEER : pick < .88 ? BEAR : pick < .95 ? BOOST : RAMP
+    if (z < 90 && (k === ROCK || k === CAR)) k = SNOWMAN                              // gentle start
+    if (C.pipe) k = pick < .24 ? SKIER : pick < .31 ? ELF : pick < .42 ? SNOWMAN : pick < .56 ? DEER : pick < .64 ? BEAR : pick < .71 ? ROCK : pick < .82 ? TANK : pick < .95 ? BOOST : RAMP
+    if (z < 90 && (k === BEAR || k === TANK)) k = DEER
+    if ((k === RAMP || k === BOOST) && abs(kap[z | 0]) > (C.pipe ? .012 : .004)) k = SKIER   // none of those mid-turn
+    let X = !C.pipe && R() < .35 ? clamp(snC[z | 0], -6.4, 6.4) : (R() - .5) * 12.8
+    if (k === RAMP || k === BOOST) X *= .6
+    items.push({ z, x: X, k, i: n, n: (R() * 6) | 0, dir: R() < .5 ? -1 : 1 })
+    if (n % 3 && !C.pipe) {
+      const sd = R() < .5 ? -1 : 1, big = R() < .14 && z > 200, shop = R() < .5
+      items.push({ z: z + 1.5, x: sd * (big ? 19 : 15.5), k: big ? LODGE : shop ? SHOP : HOUSE, n: (R() * 6) | 0, i: n })
+      for (let j = -3; j <= 3; j++) built.add(sd * (((z + 1.5) / 3 | 0) + j + 5000))
+    }
+  }
+  for (const o of items) if (PTS[o.k] && o.k !== BOOST) total++
+  items.push({ z: C.len, x: 0, k: FINISH })
+  items.sort((p, q) => p.z - q.z)
+  first = spawned = 0
+
+  // pines: the ones standing in the deep snow beside the road are obstacles until the ball is big enough to flatten them
+  for (let i = 4; i < (N - 60) / 3; i++) for (const sd of [-1, 1]) {
+    const z = i * 3 + rnd(i * 9 + sd) * 2
+    if (C.pipe) { if (rnd(i * 13 + sd) < .75) trees.push({ z, x: sd * (19 + rnd(i * 3 + sd) * 14), sc: 1.1 + rnd(i * 5 + sd) * 1.3 }); continue }   // pines line the rim
+    if (!built.has(sd * (i + 5000)) && rnd(i * 13 + sd) < .7) trees.push({ z, x: sd * (11.5 + rnd(i * 3 + sd) * 9.5), sc: 1 + rnd(i * 5 + sd) * .9, front: true })
+    if (rnd(i * 17 + sd) < .8) trees.push({ z, x: sd * (23.5 + rnd(i * 7 + sd) * 9), sc: 1.2 + rnd(i * 11 + sd) * 1.4 })
+    if (rnd(i * 19 + sd) < .45) trees.push({ z, x: sd * (33 + rnd(i * 23 + sd) * 18), sc: 1.4 + rnd(i * 29 + sd) * 1.6 })
+  }
+  treeFirst = treeBack = 0
+}
+
+// world position of a point z metres down the course and `lat` metres right of the centre line
+function pos(z, lat, out) {
+  const i = clamp(floor(z), 0, N - 1), f = z - i, t = th[i] + (th[i + 1] - th[i]) * clamp(f, 0, 1)
+  return out.set(px[i] + (px[i + 1] - px[i]) * f - cos(t) * lat, py[i] + (py[i + 1] - py[i]) * f, pz[i] + (pz[i + 1] - pz[i]) * f + sin(t) * lat)
+}
+const headingAt = z => { const i = clamp(floor(z), 0, N - 1); return th[i] + (th[i + 1] - th[i]) * clamp(z - i, 0, 1) }
+// how far the hillside rises above the road at a given distance from the centre line
+function bank(lat, z) {
+  const a = abs(lat), n = sin(z * .07 + sign(lat) * 2) * .8 + sin(z * .19 + sign(lat)) * .5
+  if (pipe) return a <= PIPE_FLAT ? 0 : a <= PIPE_LIP ? ((a - PIPE_FLAT) / (PIPE_LIP - PIPE_FLAT)) ** 2 * PIPE_HIGH : PIPE_HIGH + (a - PIPE_LIP) * .25 + n * min(1, (a - PIPE_LIP) / 5)
+  if (a <= 12) return 0
+  if (a <= 22) return (a - 12) * .12 + n * (a - 12) / 10 * .5
+  if (a <= 34) return 1.2 + (a - 22) * .6 + n * (.5 + (a - 22) / 8)
+  return 8.4 + (a - 34) * .7 + n * 2.5
+}
+
+// ───────────────────────── renderer & scene ─────────────────────────
+const SKY = 0xcfe2f7
+const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' })
+const scene = new THREE.Scene()
+scene.fog = new THREE.Fog(SKY, 60, 260)
+const camera = new THREE.PerspectiveCamera(70, 1, .5, 4000)
+scene.add(new THREE.HemisphereLight(0xffffff, 0x7f93c9, .78))
+const SUN = new THREE.Vector3(-.42, .42, .8).normalize()
+const sunLight = new THREE.DirectionalLight(0xfff1d6, .85)
+sunLight.position.copy(SUN); scene.add(sunLight)
+function resize() {
+  renderer.setPixelRatio(min(devicePixelRatio, 2))
+  renderer.setSize(innerWidth, innerHeight, false)
+  camera.aspect = innerWidth / innerHeight
+}
+onresize = resize; resize()
+
+// one flat-shaded, vertex-coloured material draws almost everything
+const flat = new THREE.MeshPhongMaterial({ vertexColors: true, flatShading: true, shininess: 0, side: THREE.DoubleSide })
+const solid = {}
+const solidMat = col => solid[col] ??= new THREE.MeshPhongMaterial({ color: col, flatShading: true, shininess: 0, side: THREE.DoubleSide })
+const tris = a => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(a, 3)); return g }
+const BASE = {
+  box: new THREE.BoxGeometry(1, 1, 1).toNonIndexed(),
+  cone: new THREE.ConeGeometry(.5, 1, 6).toNonIndexed(),
+  cyl: new THREE.CylinderGeometry(.5, .5, 1, 7).toNonIndexed(),
+  ico: new THREE.IcosahedronGeometry(.5, 0),
+  // gable roof: ridge runs front to back, base at y = 0
+  roof: tris([-.5,0,-.5, 0,1,-.5, .5,0,-.5,  -.5,0,.5, .5,0,.5, 0,1,.5,  -.5,0,-.5, -.5,0,.5, 0,1,.5,  -.5,0,-.5, 0,1,.5, 0,1,-.5,  .5,0,-.5, 0,1,-.5, 0,1,.5,  .5,0,-.5, 0,1,.5, .5,0,.5]),
+  // launch ramp: low at the back (-z), high at the front
+  ramp: tris([-.5,0,-.5, .5,0,-.5, .5,1,.5,  -.5,0,-.5, .5,1,.5, -.5,1,.5,  -.5,0,.5, -.5,1,.5, .5,1,.5,  -.5,0,.5, .5,1,.5, .5,0,.5,  -.5,0,-.5, -.5,1,.5, -.5,0,.5,  .5,0,-.5, .5,0,.5, .5,1,.5])
+}
+// a part is [shape, sizeX, sizeY, sizeZ, x, y, z, colour, turnY]; merge() bakes a list of parts into one mesh
+const mtx = new THREE.Matrix4(), quat = new THREE.Quaternion(), vec = new THREE.Vector3(), vec2 = new THREE.Vector3(), col = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0)
+function merge(parts) {
+  const P = [], C = []
+  for (const [shape, sx, sy, sz, x, y, z, c, ry = 0] of parts) {
+    const src = BASE[shape].attributes.position
+    mtx.compose(vec.set(x, y, z), quat.setFromAxisAngle(UP, ry), vec2.set(sx, sy, sz)); col.set(c)
+    for (let i = 0; i < src.count; i++) { vec.fromBufferAttribute(src, i).applyMatrix4(mtx); P.push(vec.x, vec.y, vec.z); C.push(col.r, col.g, col.b) }
+  }
+  const g = tris(P); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); return g
+}
+
+// sky dome, sun and far mountains travel with the camera
+const backdrop = new THREE.Group(); scene.add(backdrop)
+{
+  const g = new THREE.SphereGeometry(3000, 24, 14), p = g.attributes.position, c = []
+  const top = new THREE.Color('#123f9c'), mid = new THREE.Color('#5d9be6'), low = new THREE.Color(SKY)
+  for (let i = 0; i < p.count; i++) {
+    const t = clamp(p.getY(i) / 3000, 0, 1)
+    col.copy(low).lerp(mid, clamp(t * 4, 0, 1)).lerp(top, clamp((t - .25) * 1.5, 0, 1)); c.push(col.r, col.g, col.b)
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3))
+  backdrop.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false })))
+
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256
+  const cx = cv.getContext('2d'), rg = cx.createRadialGradient(128, 128, 0, 128, 128, 128)
+  rg.addColorStop(0, '#fff'); rg.addColorStop(.12, '#fff'); rg.addColorStop(.2, '#fffbe0cc'); rg.addColorStop(.5, '#ffffff33'); rg.addColorStop(1, '#ffffff00')
+  cx.fillStyle = rg; cx.fillRect(0, 0, 256, 256)
+  const sun = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), fog: false, depthWrite: false, transparent: true }))
+  sun.scale.setScalar(1300); sun.position.copy(SUN).multiplyScalar(2600); backdrop.add(sun)
+
+  // jagged alpine ridge: each peak is a low-poly cone fading from haze at the foot to snow at the top
+  const P = [], C = [], haze = new THREE.Color(SKY), rockC = new THREE.Color('#6f8fd0'), snowC = new THREE.Color('#ffffff')
+  for (let i = 0; i < 46; i++) {
+    const a = i / 46 * PI * 2 + rnd(i) * .1, far = 1700 + rnd(i + 9) * 700, hgt = 190 + rnd(i + 20) * 330, wid = 260 + rnd(i + 31) * 300
+    const src = new THREE.ConeGeometry(1, 1, 5 + (i % 3), 3).toNonIndexed().attributes.position
+    mtx.compose(vec.set(sin(a) * far, hgt / 2 - 90, cos(a) * far), quat.setFromAxisAngle(UP, rnd(i + 40) * 6), vec2.set(wid, hgt, wid))
+    const start = P.length
+    for (let j = 0; j < src.count; j++) {
+      const t = src.getY(j) + .5
+      vec.fromBufferAttribute(src, j)
+      if (t > .1 && t < .9) { const k = floor(vec.x * 50) + floor(vec.z * 50) * 7 + floor(t * 9) * 3; vec.x *= 1 + (rnd(i * 31 + k) - .5) * .5; vec.z *= 1 + (rnd(i * 37 + k) - .5) * .5 }
+      vec.applyMatrix4(mtx); P.push(vec.x, vec.y, vec.z)
+      col.copy(haze).lerp(rockC, clamp(t * 2.4, 0, 1)).lerp(snowC, clamp((t - .42) * 3, 0, 1)); C.push(col.r, col.g, col.b)
+    }
+    // this material is unlit, so shade each facet by how squarely it faces the sun
+    for (let j = start; j < P.length; j += 9) {
+      vec.set(P[j + 3] - P[j], P[j + 4] - P[j + 1], P[j + 5] - P[j + 2]).cross(vec2.set(P[j + 6] - P[j], P[j + 7] - P[j + 1], P[j + 8] - P[j + 2])).normalize()
+      const lit = .72 + .28 * abs(vec.dot(SUN))
+      for (let q = 0; q < 9; q++) C[j + q] = min(1, C[j + q] * lit + (1 - lit) * .55 * [.81, .89, .97][q % 3])
+    }
+  }
+  const mg = tris(P); mg.setAttribute('color', new THREE.Float32BufferAttribute(C, 3))
+  backdrop.add(new THREE.Mesh(mg, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide })))
+}
+
+// falling snow
+const flakes = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ color: 0xffffff, size: 2.5, sizeAttenuation: false, transparent: true, opacity: .85, fog: false, depthWrite: false }))
+{
+  const a = []; for (let i = 0; i < 500; i++) a.push(rnd(i) * 60 - 30, rnd(i + 600) * 30, rnd(i + 1300) * 60 - 30)
+  flakes.geometry.setAttribute('position', new THREE.Float32BufferAttribute(a, 3)); flakes.frustumCulled = false; scene.add(flakes)
+}
+
+// ───────────────────────── course meshes ─────────────────────────
+let ground, powder, forest, gates
+const TREE_PARTS = [['cyl', .5, 1.4, .5, 0, .7, 0, '#5b3a2e'], ['cone', 3.4, 2.6, 3.4, 0, 2.4, 0, '#1f6a5a'], ['cone', 2.7, 2.3, 2.7, 0, 3.7, 0, '#2a8068'], ['cone', 2.75, .9, 2.75, 0, 3.15, 0, '#f4fbff'], ['cone', 1.9, 2, 1.9, 0, 5, 0, '#f4fbff']]
+const treeGeo = merge(TREE_PARTS)
+function buildWorld() {
+  for (const m of [ground, powder, forest, gates]) if (m) { scene.remove(m); if (m !== forest) m.geometry.dispose(); else m.dispose?.() }
+  gates = null
+  // hillside and road: a ribbon of flat facets following the centre line
+  const LAT = pipe ? [-58, -34, -22, -17, -15, -13, -11, -9, -7, -5, -2.5, 0, 2.5, 5, 7, 9, 11, 13, 15, 17, 22, 34, 58] : [-58, -34, -22, -17, -12, -8, -7.4, 7.4, 8, 12, 17, 22, 34, 58]
+  const P = [], C = [], a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), d = new THREE.Vector3()
+  const push = (p, q, r, shade, tone) => { P.push(p.x, p.y, p.z, q.x, q.y, q.z, r.x, r.y, r.z); col.set(shade).multiplyScalar(tone); for (let i = 0; i < 3; i++) C.push(col.r, col.g, col.b) }
+  for (let z = -80; z < N - 2; z += 2) for (let j = 0; j < LAT.length - 1; j++) {
+    const l = LAT[j], m = LAT[j + 1], row = (z / 2) | 0
+    pos(z, l, a).y += bank(l, z); pos(z, m, b).y += bank(m, z); pos(z + 2, l, c).y += bank(l, z + 2); pos(z + 2, m, d).y += bank(m, z + 2)
+    const mid = abs(l + m) / 2
+    const road = pipe ? mid < PIPE_FLAT : j === 6, line = pipe ? mid > 15 && mid < PIPE_LIP : j === 5 || j === 7
+    const wall = pipe && mid < 15 ? ['#e3eeff', '#d2e3fb', '#bfd5f6', '#abc5ef', '#98b6e8'][floor((mid - PIPE_FLAT) / 2)] : '#f2f7ff'
+    const shade = road ? (pipe ? (row % 4 < 2 ? '#f4f9ff' : '#e6f0ff') : row % 2 ? '#48536f' : '#434d68') : line ? (pipe ? '#5f7fc0' : '#b8c6e0') : wall
+    const flatTone = road || line || (pipe && mid < 15)
+    push(a, c, b, shade, flatTone ? (pipe && row % 4 < 2 ? .96 : 1) : .93 + .07 * rnd(row * 14 + j)); push(b, c, d, shade, flatTone ? (pipe && row % 4 < 2 ? .96 : 1) : .93 + .07 * rnd(row * 14 + j + 7))
+  }
+  let g = tris(P); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3))
+  ground = new THREE.Mesh(g, flat); ground.frustumCulled = false; scene.add(ground)
+
+  // fresh powder lying on the road
+  P.length = C.length = 0
+  for (let i = 0; i < N - 1; i++) {
+    if (!(snW[i] > .05 && snW[i + 1] > .05)) continue
+    for (const [inset, lift, shade] of [[0, .05, '#bcdcf7'], [.35, .11, '#ffffff']]) {
+      const w0 = max(.05, snW[i] - inset), w1 = max(.05, snW[i + 1] - inset)
+      pos(i, snC[i] - w0, a).y += lift; pos(i, snC[i] + w0, b).y += lift; pos(i + 1, snC[i + 1] - w1, c).y += lift; pos(i + 1, snC[i + 1] + w1, d).y += lift
+      const tone = inset ? .95 + .05 * rnd(i) : 1
+      push(a, c, b, shade, tone); push(b, c, d, shade, tone)
+    }
+  }
+  g = tris(P); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3))
+  powder = new THREE.Mesh(g, flat); powder.frustumCulled = false; scene.add(powder)
+
+  // halfpipe: red and blue gate poles along both lips make the walls and the turns easy to read
+  if (pipe) {
+    const parts = []
+    for (let z = 0; z < N - 10; z += 10) for (const sd of [-1, 1]) {
+      pos(z, sd * 16.4, a); const y = a.y + bank(16.4, z), shade = (z / 10 + (sd > 0)) % 2 ? '#ff4b5c' : '#2f6fd0'
+      parts.push(['box', .28, 2.6, .28, a.x, y + 1.3, a.z, shade], ['box', .1, .7, 1.1, a.x, y + 2.2, a.z, shade, headingAt(z)])
+    }
+    gates = new THREE.Mesh(merge(parts), flat); gates.frustumCulled = false; scene.add(gates)
+  }
+  // pines, all drawn in one call
+  forest = new THREE.InstancedMesh(treeGeo, flat, trees.length); forest.frustumCulled = false
+  trees.sort((p, q) => p.z - q.z)
+  trees.forEach((t, i) => {
+    pos(t.z, t.x, vec).y += bank(t.x, t.z) - .2
+    mtx.compose(vec, quat.setFromAxisAngle(UP, rnd(i) * 6), vec2.setScalar(t.sc)); forest.setMatrixAt(i, mtx); t.i = i
+  })
+  scene.add(forest)
+}
+
+// ───────────────────────── obstacles ─────────────────────────
+function partsFor(o) {
+  const C = colors[o.n ?? 0], snow = '#f6fbff', dark = '#231a3d', glow = '#ffe58a'
+  switch (o.k) {
+    case SKIER: case ELF: {
+      const elf = o.k === ELF, coat = elf ? '#12a866' : C, skin = ['#ffc18b', '#bc7757', '#ffddac'][o.i % 3]
+      return [['box', .22, .8, .24, -.16, .45, 0, '#271e41'], ['box', .22, .8, .24, .16, .45, 0, '#271e41'], ['box', .66, .75, .36, 0, 1.2, 0, coat],
+        ['box', .17, .62, .2, -.44, 1.2, 0, coat], ['box', .17, .62, .2, .44, 1.2, 0, coat], ['box', .4, .4, .4, 0, 1.78, 0, skin],
+        elf ? ['cone', .5, .6, .5, 0, 2.25, 0, '#db244b'] : ['box', .46, .2, .46, 0, 2.06, 0, '#ff9e26'], ['ico', .2, .2, .2, 0, elf ? 2.6 : 2.24, 0, '#fff'],
+        ['box', .13, .05, 1.9, -.16, .03, 0, '#ff9e26'], ['box', .13, .05, 1.9, .16, .03, 0, '#ff9e26']]
+    }
+    case SNOWMAN: return [['ico', 1.5, 1.4, 1.5, 0, .65, 0, '#e9f3ff'], ['ico', 1.1, 1.05, 1.1, 0, 1.6, 0, '#f4faff'], ['ico', .78, .78, .78, 0, 2.35, 0, '#ffffff'],
+      ['cyl', .7, .13, .7, 0, 2.02, 0, C], ['box', .34, .12, .12, 0, 2.35, -.42, '#ff8a2a', PI / 2], ['box', .09, .09, .06, -.14, 2.5, -.36, dark], ['box', .09, .09, .06, .14, 2.5, -.36, dark],
+      ['cyl', .62, .08, .62, 0, 2.74, 0, dark], ['cyl', .4, .45, .4, 0, 2.98, 0, dark]]
+    case CAR: {
+      const van = o.i % 2 === 0, h = van ? 1.5 : .75
+      return [['box', 1.95, .75, 4.3, 0, .8, 0, C], ['box', 1.8, h, van ? 3.2 : 2.3, 0, 1.17 + h / 2, van ? .3 : .1, van ? C : '#213757'], ['box', 1.86, .16, van ? 3.3 : 2.4, 0, 1.25 + h, van ? .3 : .1, snow],
+        ['box', 1.5, van ? .5 : .45, .1, 0, 1.55, van ? -1.32 : -1.07, '#9edffd'],
+        ['box', .32, .78, .78, -.95, .39, 1.35, '#191b34'], ['box', .32, .78, .78, .95, .39, 1.35, '#191b34'], ['box', .32, .78, .78, -.95, .39, -1.35, '#191b34'], ['box', .32, .78, .78, .95, .39, -1.35, '#191b34'],
+        ['box', .45, .22, .1, -.65, .9, -2.16, '#ff4b4b'], ['box', .45, .22, .1, .65, .9, -2.16, '#ff4b4b'], ['box', 2.05, .2, .3, 0, .5, -2.1, '#c7d6ea']]
+    }
+    case SLED: return [['box', .95, .5, 2.4, 0, .58, 0, C], ['box', .75, .3, 1.1, 0, .98, -.45, dark], ['box', .85, .55, .1, 0, 1.15, .62, '#9edffd'], ['box', 1, .08, .08, 0, 1.25, .45, dark],
+      ['box', .18, .08, 1.3, -.5, .06, .95, dark], ['box', .18, .08, 1.3, .5, .06, .95, dark], ['box', .75, .34, 1.4, 0, .2, -.7, '#191b34'],
+      ['box', .6, .75, .42, 0, 1.5, -.35, colors[(o.n + 3) % 6]], ['box', .16, .5, .5, -.4, 1.45, 0, colors[(o.n + 3) % 6]], ['box', .16, .5, .5, .4, 1.45, 0, colors[(o.n + 3) % 6]], ['ico', .5, .5, .5, 0, 2.12, -.3, '#f4f7fb'], ['box', .44, .14, .1, 0, 2.14, -.07, dark]]
+    case TANK: { const hull = '#6f86ad', camo = '#eef3fa', track = '#2a2d44'
+      return [['box', .85, 1.05, 5.6, -1.25, .52, 0, track], ['box', .85, 1.05, 5.6, 1.25, .52, 0, track], ['box', 2.5, .9, 5.1, 0, 1.15, 0, hull], ['box', 1.1, .92, 1.3, .6, 1.15, 1.2, camo], ['box', 1.3, .92, 1.1, -.5, 1.15, -1.5, camo],
+        ['box', 2, .85, 2.3, 0, 2, -.3, '#8499bd'], ['box', .9, .87, 1, -.5, 2, -.6, camo], ['box', .3, .3, 3, 0, 2.05, 2.3, '#7f8aa3'], ['box', .42, .42, .5, 0, 2.05, 3.7, track], ['box', 1.7, .14, 1.9, 0, 2.5, -.4, snow],
+        ['box', .07, 1.3, .07, -.8, 3.1, -1.2, dark], ['box', .06, .42, .7, -.8, 3.5, -.85, '#ff4b4b'], ['box', .5, .25, .12, -.7, 1.3, -2.6, '#ff4b4b'], ['box', .5, .25, .12, .7, 1.3, -2.6, '#ff4b4b']] }
+    case DEER: { const fur = '#a9744a', leg = '#84573a', horn = '#eadfc4'
+      return [['box', .6, .7, 1.5, 0, 1.3, 0, fur], ['box', .5, .2, 1.2, 0, .98, 0, '#f2e6d2'], ['box', .16, 1, .16, -.2, .5, .55, leg], ['box', .16, 1, .16, .2, .5, .55, leg], ['box', .16, 1, .16, -.2, .5, -.55, leg], ['box', .16, 1, .16, .2, .5, -.55, leg],
+        ['box', .32, .85, .34, 0, 1.9, .72, fur], ['box', .36, .38, .62, 0, 2.38, .95, '#b98658'], ['box', .18, .15, .1, 0, 2.3, 1.29, '#231a3d'], ['box', .1, .22, .08, -.24, 2.6, .78, fur], ['box', .1, .22, .08, .24, 2.6, .78, fur],
+        ['box', .07, .7, .07, -.14, 2.9, .72, horn], ['box', .07, .7, .07, .14, 2.9, .72, horn], ['box', .34, .07, .07, -.3, 3.05, .72, horn], ['box', .34, .07, .07, .3, 3.05, .72, horn], ['box', .07, .3, .07, -.44, 3.2, .72, horn], ['box', .07, .3, .07, .44, 3.2, .72, horn],
+        ['box', .2, .26, .12, 0, 1.55, -.8, '#ffffff']] }
+    case BEAR: { const fur = '#5e3d29', deep = '#4a2f20'
+      return [['box', 1.6, 1.45, 2.4, 0, 1.3, 0, fur], ['box', 1.3, .14, 1.7, 0, 2.08, -.1, snow], ['box', .5, .75, .55, -.52, .38, .8, deep], ['box', .5, .75, .55, .52, .38, .8, deep], ['box', .5, .75, .55, -.52, .38, -.8, deep], ['box', .5, .75, .55, .52, .38, -.8, deep],
+        ['box', 1.05, .95, .95, 0, 1.95, 1.45, fur], ['box', .52, .42, .42, 0, 1.78, 2.05, '#c9a27a'], ['box', .2, .16, .1, 0, 1.9, 2.28, dark], ['box', .1, .1, .06, -.25, 2.12, 1.94, dark], ['box', .1, .1, .06, .25, 2.12, 1.94, dark],
+        ['box', .28, .28, .16, -.42, 2.5, 1.35, deep], ['box', .28, .28, .16, .42, 2.5, 1.35, deep], ['box', .3, .3, .2, 0, 1.6, -1.25, deep]] }
+    case ROCK: return [['ico', 2.9, 2.3, 2.6, 0, .9, 0, '#4b4f6b'], ['ico', 1.8, 1.6, 1.8, .8, .55, .6, '#6d7391'], ['ico', 1.5, 1.2, 1.4, -.9, .45, -.5, '#5a5f7c'], ['ico', 1.9, .8, 1.8, 0, 1.85, 0, snow]]
+    case RAMP: return [['ramp', 4.4, 1.7, 5.4, 0, 0, 0, '#9a6a3c'], ['ramp', 3.4, 1.74, 5.2, 0, .03, 0, snow], ['box', 4.6, .16, .5, 0, .08, -2.7, '#ffd23f'], ['box', .3, 1.9, .3, -2.2, .95, 2.6, '#5b3a2e'], ['box', .3, 1.9, .3, 2.2, .95, 2.6, '#5b3a2e']]
+    case BOOST: return [['box', 3.6, .1, 5.4, 0, .07, 0, '#ff7a2a'], ['box', 2.6, .14, .7, 0, .09, -1.7, '#ffe468'], ['box', 2.6, .14, .7, 0, .09, 0, '#ffe468'], ['box', 2.6, .14, .7, 0, .09, 1.7, '#ffe468']]
+    case HOUSE: return [['box', 6, 3.8, 6, 0, 1.9, 0, C], ['roof', 7.2, 2.9, 6.9, 0, 3.8, 0, snow], ['roof', 6.2, 2.4, 7.1, 0, 3.7, 0, '#3a2a4a'], ['box', .9, 2, .9, 1.7, 5.6, 1.2, '#82394a'], ['box', 1.1, .3, 1.1, 1.7, 6.7, 1.2, snow],
+      ['box', .14, 2.1, 1.2, 3.04, 1.05, 0, '#6b3a2e'], ['box', .12, 1.2, 1.2, 3.04, 2.2, -1.9, glow], ['box', .12, 1.2, 1.2, 3.04, 2.2, 1.9, glow],
+      ['box', 1.2, 1.2, .12, -1.5, 2.2, -3.04, glow], ['box', 1.2, 1.2, .12, 1.5, 2.2, -3.04, glow], ['box', 1.2, 1.2, .12, -1.5, 2.2, 3.04, glow], ['box', 1.2, 1.2, .12, 1.5, 2.2, 3.04, glow], ['box', 1, 1, .12, 0, 4.6, -3.04, glow]]
+    case SHOP: return [['box', 6.4, 3.5, 6, 0, 1.75, 0, C], ['box', 7, .55, 6.6, 0, 3.78, 0, snow], ['box', .4, 1.1, 5, 3.4, 3.2, 0, dark], ['box', .14, .6, 4.2, 3.62, 3.2, 0, glow],
+      ['box', 1.5, .22, 6, 3.9, 2.45, 0, '#ffffff'], ['box', 1.52, .24, 1.2, 3.9, 2.45, -1.8, C], ['box', 1.52, .24, 1.2, 3.9, 2.45, 1.8, C],
+      ['box', .12, 1.5, 1.7, 3.24, 1.3, -1.8, glow], ['box', .12, 1.5, 1.7, 3.24, 1.3, 1.8, glow], ['box', .14, 2, 1, 3.24, 1, 0, '#6b3a2e'], ['box', 2, 1.4, .12, 0, 1.6, -3.04, glow], ['box', 2, 1.4, .12, 0, 1.6, 3.04, glow]]
+    case LODGE: return [['box', 10, 4.6, 9, 0, 2.3, 0, '#8a5634'], ['roof', 12.4, 6.4, 10.4, 0, 4.6, 0, snow], ['roof', 10.4, 5.4, 10.8, 0, 4.4, 0, '#5b3424'], ['box', 1.2, 3, 1.2, 3, 8.4, 2, '#6d4a4a'], ['box', 1.5, .4, 1.5, 3, 10, 2, snow],
+      ['box', 1, .35, 8, 5.4, 3.1, 0, '#5b3424'], ['box', .2, .9, 8, 5.9, 3.6, 0, '#5b3424'],
+      ...[-3, -1, 1, 3].flatMap(q => [['box', .12, 1.3, 1.3, 5.04, 1.4, q, glow], ['box', 1.3, 1.3, .12, q * 1.1, 1.6, -4.54, glow], ['box', 1.3, 1.3, .12, q * 1.1, 1.6, 4.54, glow]]),
+      ['box', 1.6, 1.6, .12, 0, 6.4, -4.54, glow], ['box', 1.6, 1.6, .12, 0, 6.4, 4.54, glow], ['box', 2.6, .5, .3, 0, 4.9, -4.7, C]]
+    case FINISH: {
+      const a = [['cyl', .5, 9.5, .5, -10, 4.75, 0, dark], ['cyl', .5, 9.5, .5, 10, 4.75, 0, dark], ['ico', 1.2, 1.2, 1.2, -10, 9.8, 0, '#ffd23f'], ['ico', 1.2, 1.2, 1.2, 10, 9.8, 0, '#ffd23f']]
+      for (let i = 0; i < 16; i++) for (let j = 0; j < 2; j++) a.push(['box', 1.25, 1.1, .3, -9.375 + i * 1.25, 7.4 + j * 1.1, 0, (i + j) % 2 ? '#ffffff' : dark])
+      return a
+    }
+  }
+}
+const geoCache = {}
+function addMesh(o) {
+  const key = o.k + ':' + (o.k === SKIER || o.k === ELF ? o.i % 6 + ':' + o.i % 3 : o.k === CAR ? o.n + ':' + o.i % 2 : o.n)
+  const m = new THREE.Mesh(geoCache[key] ??= merge(partsFor(o)), flat)
+  pos(o.z, o.x, m.position).y += bank(o.x, o.z) - (abs(o.x) > 11 ? .25 : 0)
+  m.rotation.y = headingAt(o.z) + (o.x < -11 ? PI : 0)      // buildings turn their shop front to the road
+  if (o.k === CAR && o.i % 3 === 0) m.rotation.y += PI
+  o.mesh = m; scene.add(m); live.push(o)
+}
+function syncItems() {
+  const view = scene.fog.far + 30
+  while (spawned < items.length && items[spawned].z < dist + view) { const o = items[spawned++]; if (!o.hit) addMesh(o) }
+  for (let i = live.length - 1; i >= 0; i--) { const o = live[i]; if (o.hit || o.z < dist - 30 - 10 * ds) { scene.remove(o.mesh); o.mesh = null; live.splice(i, 1) } }
+}
+
+function makeRivals() {
+  for (const q of rivals) scene.remove(q.mesh)
+  rivals = []; place = 1
+  if (!pipe) return
+  for (let i = 0; i < 5; i++) {      // five riders with a head start; the fastest starts furthest ahead
+    const q = { z: 40 + i * 30, x: 0, sp: 25 + i * 1.6, ph: i * 1.7, n: i, out: false, cool: 0 }
+    q.mesh = new THREE.Mesh(geoCache['rival' + i] ??= merge(partsFor({ k: SLED, n: i })), flat); scene.add(q.mesh); rivals.push(q)
+  }
+  place = 6
+}
+
+// ───────────────────────── debris ─────────────────────────
+// Smashed things break into their parts, which tumble away down the hill.
+const debris = [], spare = []
+function fling(shape, sx, sy, sz, at, colr, power, life = 1.5) {
+  if (debris.length > 230) { const old = debris.shift(); scene.remove(old.m); spare.push(old.m) }
+  const m = spare.pop() || new THREE.Mesh()
+  m.geometry = BASE[shape]; m.material = solidMat(colr); m.scale.set(sx, sy, sz); m.position.copy(at)
+  m.rotation.set(random() * 6, random() * 6, random() * 6)
+  const t = headingAt(dist), fwd = speed * (.45 + random() * .75), out = (random() - .5) * 16 * power
+  scene.add(m)
+  debris.push({ m, vx: sin(t) * fwd - cos(t) * out, vy: (3 + random() * 11) * power - gr[min(N - 1, dist | 0)] * fwd, vz: cos(t) * fwd + sin(t) * out,
+    ax: (random() - .5) * 12, ay: (random() - .5) * 12, az: (random() - .5) * 12, life, full: life, sx, sy, sz })
+}
+function shatter(parts, origin, turn, scale, power) {
+  for (const [shape, sx, sy, sz, lx, ly, lz, colr] of parts) {
+    vec.set(lx * scale, ly * scale, lz * scale).applyAxisAngle(UP, turn).add(origin)
+    const big = max(sx, sy, sz) * scale
+    if (big > 3.2) {        // walls and roofs split into planks and slabs
+      for (let i = 0, n = min(7, 2 + (big / 2 | 0)); i < n; i++) {
+        vec2.copy(vec).add(new THREE.Vector3((random() - .5) * sx, (random() - .5) * sy * .6, (random() - .5) * sz).multiplyScalar(scale * .8))
+        fling('box', .3 + random() * .5, .25 + random() * .4, 1.4 + random() * big * .45, vec2, colr, power)
+      }
+    } else fling(shape === 'roof' || shape === 'ramp' ? 'box' : shape, sx * scale, sy * scale, sz * scale, vec, colr, power)
+  }
+}
+function puff(n, spread, power = 1) {      // spray of snow chunks from the ball
+  for (let i = 0; i < n; i++) {
+    ballPos.y += RADIUS * s * .3; vec.copy(ballPos); ballPos.y -= RADIUS * s * .3
+    vec.x += (random() - .5) * spread; vec.z += (random() - .5) * spread
+    const sz = (.12 + random() * .3) * (1 + s * .25)
+    fling('ico', sz, sz, sz, vec, random() < .3 ? '#cfe6ff' : '#ffffff', power * .55, .7)
+  }
+}
+
+// ───────────────────────── ball ─────────────────────────
+const ballPos = new THREE.Vector3(), lookAt = new THREE.Vector3(), camPos = new THREE.Vector3()
+const ball = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshPhongMaterial({ color: 0xf7fbff, flatShading: true, shininess: 12, specular: 0x334466 }))
+ball.add(new THREE.LineSegments(new THREE.EdgesGeometry(ball.geometry), new THREE.LineBasicMaterial({ color: 0x9cc9f2 })))
+scene.add(ball)
+const shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 20), new THREE.MeshBasicMaterial({ color: 0x0d1c45, transparent: true, opacity: .32, depthWrite: false }))
+shadow.rotation.x = -PI / 2; scene.add(shadow)
+let stuck = []
+function stick(colr) {      // bits of whatever was smashed stay packed into the snowball
+  if (stuck.length > 26) ball.remove(stuck.shift())
+  const m = new THREE.Mesh(BASE.box, solidMat(colr)), a = random() * 6.3, e = (random() - .5) * 2.6
+  m.position.set(cos(a) * cos(e), sin(e), sin(a) * cos(e)).multiplyScalar(.95)
+  m.scale.set(.12 + random() * .14, .08 + random() * .1, .22 + random() * .3); m.lookAt(0, 0, 0)
+  ball.add(m); stuck.push(m)
+}
+
+// ───────────────────────── sound ─────────────────────────
+// Everything is shaped noise: a rolling rumble that follows speed and size, and bursts for impacts.
+let master, hiss, rollGain, rollBand, lowGain, whistle, whistleGain
+function unlock() {
+  try {
+    if (!audio) {
+      audio = new (window.AudioContext || window.webkitAudioContext)()
+      master = audio.createGain(); master.gain.value = mute ? 0 : .8; master.connect(audio.destination)
+      hiss = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate)
+      const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = random() * 2 - 1
+      // rolling: one looping noise source feeding a mid "crunch" band and a low rumble
+      const src = audio.createBufferSource(); src.buffer = hiss; src.loop = true
+      rollBand = audio.createBiquadFilter(); rollBand.type = 'bandpass'; rollBand.frequency.value = 450; rollBand.Q.value = .8
+      rollGain = audio.createGain(); rollGain.gain.value = 0
+      const low = audio.createBiquadFilter(); low.type = 'lowpass'; low.frequency.value = 110
+      lowGain = audio.createGain(); lowGain.gain.value = 0
+      src.connect(rollBand).connect(rollGain).connect(master); src.connect(low).connect(lowGain).connect(master); src.start()
+      // falling whistle while airborne
+      whistle = audio.createOscillator(); whistle.frequency.value = 1200
+      whistleGain = audio.createGain(); whistleGain.gain.value = 0
+      whistle.connect(whistleGain).connect(master); whistle.start()
+    }
+    audio.resume()
+  } catch {}
+}
+// a burst of filtered noise: type/freq/q shape the colour, `len` is the decay in seconds
+function burst(type, freq, q, vol, len, delay = 0, sweep = 0) {
+  if (!audio || mute) return
+  const src = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain(), at = audio.currentTime + delay
+  src.buffer = hiss; src.loop = true
+  f.type = type; f.frequency.setValueAtTime(freq, at); f.Q.value = q
+  if (sweep) f.frequency.exponentialRampToValueAtTime(sweep, at + len)
+  g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + .006); g.gain.exponentialRampToValueAtTime(.0008, at + len)
+  src.connect(f).connect(g).connect(master); src.start(at, random() * 1.5); src.stop(at + len + .05)
+}
+function thump(freq, vol, len) {      // the weight behind a hit
+  if (!audio || mute) return
+  const o = audio.createOscillator(), g = audio.createGain(), at = audio.currentTime
+  o.frequency.setValueAtTime(freq, at); o.frequency.exponentialRampToValueAtTime(freq * .45, at + len)
+  g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(.0008, at + len)
+  o.connect(g).connect(master); o.start(at); o.stop(at + len + .02)
+}
+const sfx = {
+  click: () => burst('bandpass', 1800, 2, .12, .04),
+  go: () => { burst('lowpass', 500, .7, .3, .5); thump(80, .3, .35) },
+  snow: () => { burst('lowpass', 1300, .5, .3, .16); thump(120, .14, .1) },                                  // snowmen, skiers
+  soft: () => { burst('lowpass', 700, .6, .32, .14); thump(95, .22, .14) },                                  // animals
+  wood: big => { const n = big ? 6 : 3                                                                         // trees and buildings splinter
+    burst('lowpass', big ? 900 : 1500, .6, big ? .55 : .35, big ? .55 : .3); thump(big ? 55 : 75, big ? .5 : .3, big ? .5 : .28)
+    for (let i = 0; i < n; i++) burst('bandpass', 900 + random() * 1800, 5, .22, .05, .02 + random() * (big ? .32 : .16)) },
+  metal: () => { burst('bandpass', 2300, 6, .28, .3); burst('bandpass', 3700, 9, .14, .22, .03); burst('lowpass', 700, .7, .4, .22); thump(70, .35, .25) },
+  stone: () => { burst('lowpass', 420, .8, .5, .3); burst('bandpass', 1400, 3, .15, .08); thump(60, .4, .3) },
+  bonk: () => { burst('lowpass', 260, 1, .6, .35); thump(48, .6, .4) },
+  land: () => { burst('lowpass', 380, .7, .55, .45); thump(50, .6, .45) },
+  whoosh: () => burst('bandpass', 350, 1.4, .35, .7, 0, 3200),
+  grow: () => { burst('bandpass', 500, 1.5, .2, .5, 0, 1600); thump(140, .15, .3) },
+  melt: () => { burst('lowpass', 1800, .6, .4, 1.1, 0, 120); thump(70, .3, .8) },
+  win: () => { burst('bandpass', 700, 1.2, .3, 1.2, 0, 4500); thump(65, .4, .6); burst('lowpass', 500, .7, .35, .5, .25) }
+}
+const HIT_SOUND = { [SKIER]: 'snow', [ELF]: 'snow', [SNOWMAN]: 'snow', [CAR]: 'metal', [ROCK]: 'stone', [HOUSE]: 'wood', [SHOP]: 'wood', [LODGE]: 'wood', [TREE]: 'wood', [DEER]: 'soft', [BEAR]: 'soft', [SLED]: 'metal', [TANK]: 'metal' }
+function rollSound() {      // called every frame: louder and deeper as the ball gets faster and bigger
+  if (!audio) return
+  const on = state === 'play' && !air, now = audio.currentTime
+  rollGain.gain.setTargetAtTime(on ? clamp(speed / 34, .15, 1) * (.1 + .012 * s) : 0, now, .05)
+  lowGain.gain.setTargetAtTime(on ? clamp(speed / 34, .15, 1) * (.25 + .07 * s) : 0, now, .05)
+  rollBand.frequency.setTargetAtTime((wet || deep > .5 ? 620 : 440) / (1 + .09 * s), now, .1)
+  const falling = state === 'play' && air > 0
+  whistleGain.gain.setTargetAtTime(falling ? .025 : 0, now, .04)
+  if (falling) whistle.frequency.setTargetAtTime(1100 + clamp(vz, -12, 12) * 70, now, .05)
+}
+$('sound').onclick = () => {
+  unlock(); mute = !mute
+  if (master) master.gain.value = mute ? 0 : .8
+  $('wave').setAttribute('d', mute ? 'M16 9L22 15M22 9L16 15' : 'M16 8Q20 12 16 16M19 5Q26 12 19 19')
+  sfx.click()
+}
+
+// ───────────────────────── HUD & screens ─────────────────────────
+const metres = v => (v * RADIUS * 2).toFixed(1) + ' M'
+const rank = v => v < 1.15 ? 'SNOWBALL' : v < 2 ? 'BOULDER' : v < 3.5 ? 'GIANT' : v < 6 ? 'COLOSSUS' : 'AVALANCHE'
+const ordinal = n => n + (['', 'ST', 'ND', 'RD'][n] || 'TH')
+const starRow = n => '★'.repeat(n) + '☆'.repeat(3 - n)
+function hud() {
+  const C = COURSES[level]
+  if (state === 'home') { $('scorelab').textContent = 'BEST'; $('score').textContent = (save.best[level] || 0).toLocaleString(); $('combo').textContent = ''; return }
+  $('scorelab').textContent = 'SCORE'; $('score').textContent = score.toLocaleString()
+  $('combo').textContent = combo > 1 ? '×' + combo + ' COMBO' : ''
+  $('progtext').textContent = C.n + '  ' + min(C.len, floor(dist)) + ' / ' + C.len + ' M'
+  $('place').textContent = pipe ? ordinal(place) + ' OF ' + (rivals.length + 1) : ''
+  $('fill').style.width = clamp(dist / C.len, 0, 1) * 100 + '%'
+  // the size bar fills toward the next thing the ball can flatten
+  const goal = UNLOCKS.find(q => q[0] > s), from = goal ? ([...UNLOCKS].reverse().find(q => q[0] <= s)?.[0] ?? .25) : 3.5, to = goal ? goal[0] : pipe ? PIPE_MAX : MAX_SIZE
+  $('sizelab').textContent = rank(s) + '  ⌀ ' + metres(s)
+  $('sizefill').style.width = clamp((s - from) / (to - from), 0, 1) * 100 + '%'
+  $('sizefill').style.background = wet ? '#57f29a' : deep > .15 ? '#8fd8ff' : '#ff8a5c'
+  $('next').textContent = goal ? 'NEXT: ' + goal[1] + ' AT ' + metres(goal[0]) : s >= (pipe ? PIPE_MAX : MAX_SIZE) ? 'MAXIMUM SIZE' : 'SMASHES EVERYTHING'
+  $('speed').textContent = Math.round(speed * 3.6)
+  $('speedlab').textContent = air > 0 ? 'AIRBORNE' : deep > .5 ? 'DEEP SNOW' : boost > 0 ? 'BOOST' : 'KM/H'
+}
+function picker() {
+  const locked = level >= save.open
+  $('course').innerHTML = 'COURSE ' + (level + 1) + ' / 9<b>' + (locked ? '🔒 ' : '') + COURSES[level].n + '</b>' +
+    (locked ? 'FINISH COURSE ' + level + ' FIRST' : '<span class="stars">' + starRow(save.stars[level] || 0) + '</span> · ' + COURSES[level].len + ' M' + (COURSES[level].pipe ? ' · RACE' : ''))
+  $('prev').disabled = level === 0; $('nextc').disabled = level === 8
+  $('tip').textContent = tipText('home')
+  $('go').disabled = locked
+}
+function choose(L) {
+  level = clamp(L, 0, 8)
+  pipe = !!COURSES[level].pipe; edge = pipe ? 16.5 : 21; UNLOCKS = pipe ? UNLOCK_PIPE : UNLOCK_ROAD
+  for (const o of live) scene.remove(o.mesh)
+  for (const d of debris) scene.remove(d.m)
+  for (const m of stuck) ball.remove(m)
+  live = []; debris.length = 0; stuck = []
+  buildTrack(level); populate(level); buildWorld(); makeRivals()
+  dist = x = v = air = vz = boost = roll = 0; s = START_SIZE; speed = 12
+  ball.quaternion.identity()
+  picker(); hud()
+}
+const tipText = m => m === 'win' ? '' : pipe ? 'RACE FIVE SNOWMOBILES TO THE BOTTOM · STEER INTO THE TURNS TO STAY IN THE PIPE' : m === 'over' ? 'STAY ON THE WHITE POWDER TO GROW' : 'HOLD LEFT OR RIGHT TO STEER · POWDER GROWS FAST, DEEP SNOW GROWS SLOW'
+function mode(m) {
+  state = m; side = 0; finger = null; keys = {}
+  const menu = m !== 'play'
+  $('hud').hidden = m === 'home'; $('prog').hidden = m === 'home'
+  $('pause').hidden = menu; $('veil').hidden = !menu; $('menu').hidden = !menu
+  $('logo').hidden = m !== 'home'; $('pick').hidden = m !== 'home'
+  $('report').hidden = m === 'home' || m === 'play'
+  $('courses').hidden = m === 'home' || m === 'play'
+  $('info').textContent = ''; $('arrows').hidden = true
+  $('go').disabled = false
+  $('go').textContent = m === 'pause' ? 'RESUME ▶' : m === 'over' ? 'TRY AGAIN ▶' : m === 'win' ? (level < 8 ? 'NEXT COURSE ▶' : 'ROLL AGAIN ▶') : 'ROLL OUT ▶'
+  $('tip').textContent = tipText(m)
+  const line = score.toLocaleString() + ' POINTS · ⌀ ' + metres(s)
+  if (m === 'pause') $('report').innerHTML = '<h1>PAUSED</h1>' + COURSES[level].n + '<br>' + line
+  if (m === 'over') $('report').innerHTML = '<em>' + COURSES[level].n + ' · ' + floor(dist) + ' M</em><h1>' + (pipe ? 'WIPED OUT!' : 'MELTED!') + '</h1>' + line + '<br>BIGGEST ⌀ ' + metres(peak)
+  if (m === 'home') picker()
+  hud()
+}
+function start() {
+  unlock()
+  if (state === 'home' && level >= save.open) return
+  if (state !== 'pause') {
+    if (state === 'win' && level < 8) level++
+    choose(level)
+    score = combo = chain = notice = shake = smashed = tier = 0
+    peak = s; wet = true; toldDeep = false; $('feed').innerHTML = ''
+  }
+  mode('play'); sfx.go()
+  if (!dist) tell(pipe ? 'RACE!  CATCH THE SNOWMOBILES' : 'WHITE GROWS · GRAY MELTS', 2.4)
+}
+function finish() {
+  const got = pipe ? (place === 1 ? 3 : place <= 3 ? 2 : 1) : 1 + (smashed >= total * .3) + (smashed >= total * .55)
+  save.stars[level] = max(save.stars[level] || 0, got)
+  save.best[level] = max(save.best[level] || 0, score)
+  save.open = max(save.open, min(9, level + 2))
+  store()
+  mode('win')
+  $('report').innerHTML = '<em>' + COURSES[level].n + '</em><h1>' + (pipe ? ordinal(place) + ' PLACE!' : 'COURSE CLEAR!') + '</h1><div class="stars">' + starRow(got) + '</div>' + score.toLocaleString() + ' POINTS' +
+    '<br>FINAL ⌀ ' + metres(s) + ' · ' + rank(s) + (pipe ? '<br>WIN THE RACE FOR THREE STARS' : '<br>SMASHED ' + smashed + ' OF ' + total) + '<br><em>BEST ' + save.best[level].toLocaleString() + '</em>'
+  sfx.win()
+}
+function tell(text, d) { $('info').textContent = text; notice = d }
+function feed(name, gain) {
+  const f = $('feed'), e = document.createElement('div')
+  e.textContent = name; const b = document.createElement('b'); b.textContent = '+' + gain.toLocaleString(); e.append(b)
+  f.append(e); e.onanimationend = () => e.remove()
+  while (f.children.length > 6) f.firstChild.remove()
+}
+function flashScreen(colr, strength) {
+  const f = $('flash'); f.style.transition = 'none'; f.style.background = colr; f.style.opacity = strength
+  requestAnimationFrame(() => { f.style.transition = 'opacity .3s'; f.style.opacity = 0 })
+}
+
+// ───────────────────────── input ─────────────────────────
+const view = $('view')
+$('go').onclick = start
+$('pause').onclick = () => mode('pause')
+$('courses').onclick = () => { choose(level); mode('home') }
+$('prev').onclick = () => { choose(level - 1); sfx.click() }
+$('nextc').onclick = () => { choose(level + 1); sfx.click() }
+view.onpointerdown = e => { if (state !== 'play' || finger !== null) return; finger = e.pointerId; view.setPointerCapture(finger); side = e.clientX < innerWidth / 2 ? -1 : 1 }
+view.onpointermove = e => { if (finger === e.pointerId) side = e.clientX < innerWidth / 2 ? -1 : 1 }
+view.onlostpointercapture = view.onpointercancel = view.onpointerup = e => { if (e.pointerId === finger) { side = 0; finger = null } }
+onkeydown = e => {
+  if (e.repeat) return
+  if (e.code === 'Space' || e.code === 'Escape' || e.code === 'Enter') { e.preventDefault(); if (state === 'play') mode('pause'); else start() }
+  else if (state === 'home' && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) choose(level + (e.code === 'ArrowLeft' ? -1 : 1))
+  else keys[e.code] = true
+}
+onkeyup = e => keys[e.code] = false
+onblur = () => { if (state === 'play') mode('pause') }
+
+// ───────────────────────── game rules ─────────────────────────
+function reward(k, name) {
+  combo = min(8, combo + 1); chain = 1.8
+  const gain = PTS[k] * combo
+  score += gain; s = min(pipe ? PIPE_MAX : MAX_SIZE, s + GROW[k] * (s >= CAR_SIZE ? 1.25 : 1) / (.7 + .35 * s)); pulse = 1      // big balls gain less per smash
+  feed(name, gain)
+  sfx[HIT_SOUND[k]](k === LODGE)
+}
+function smash(o) {
+  o.hit = true; smashed++
+  reward(o.k, o.k === SHOP ? stores[o.n] : o.k === CAR && o.i % 2 === 0 ? 'SNOW VAN' : NAME[o.k])
+  if (o.k >= CAR && o.k !== SNOWMAN) { shake = max(shake, o.k === LODGE ? .5 : .22); flashScreen('#fff3b0', o.k === LODGE ? .3 : .12) }
+  if (o.mesh) shatter(partsFor(o), o.mesh.position, o.mesh.rotation.y, 1, o.k === LODGE ? 1.5 : 1)
+  if (o.k !== SKIER && o.k !== ELF && o.k !== DEER && o.k !== BEAR) stick(o.k === ROCK ? '#4b4f6b' : o.k === LODGE ? '#8a5634' : o.k === SNOWMAN ? '#ff8a2a' : colors[o.n])
+  puff(6, 2)
+}
+function bonk(o) {
+  o.bonk = true
+  s *= .82; speed *= .5; combo = 0; shake = .4
+  if (o.mesh) { o.mesh.rotation.z = .25; o.mesh.rotation.x = .2 }
+  flashScreen('#ff465a', .3)
+  tell((o.k === TANK ? 'SNOW TANK!' : 'TOO SMALL!') + '  NEED ⌀ ' + metres(REQ[o.k]), 1.3)
+  sfx.bonk(); puff(22, 2, 1.6)
+}
+function stomp() {      // landing from a ramp flattens everything nearby
+  const rb = RADIUS * s, reach = 3 + rb
+  let any = false
+  for (let j = first; j < items.length; j++) {
+    const o = items[j], d = o.z - dist
+    if (d > 10 + rb) break
+    if (o.hit || o.bonk || !PTS[o.k] || o.k === BOOST || d < -2 || abs(o.x - x) > reach + HALF[o.k] || s + .8 < REQ[o.k]) continue
+    smash(o); any = true
+  }
+  score += 200; shake = max(shake, .35)
+  if (!any) feed('STOMP', 200)
+  sfx.land(); puff(26, 3 + rb, 1.5)
+}
+function update(dt) {
+  const C = COURSES[level], zi = min(N - 1, floor(dist)), bend = kap[zi], grade = gr[zi], rb = RADIUS * s
+  const dir = side || (+!!(keys.ArrowRight || keys.KeyD) - !!(keys.ArrowLeft || keys.KeyA))
+
+  // steeper slope and a heavier ball both mean more speed
+  boost = max(0, boost - dt)
+  deep = pipe ? 0 : clamp((abs(x) - ROAD) / 3, 0, 1)     // 0 on the road, 1 out in the deep snow
+  const target = (min(pipe ? 46 : 36, (pipe ? 19 : 11) + grade * 95 + s + level * .4) + (boost > 0 ? 9 : 0)) * (1 - (1 - DEEP_DRAG) * deep)
+  speed += (target - speed) * (1 - exp(-dt * (boost > 0 ? 3 : target < speed ? 1.8 : .9)))
+  // bends throw the ball to the outside: steer into them
+  const drift = air > 0 || pipe ? 0 : clamp(-bend * speed * speed * .8, -8.5, 8.5)
+  const before = x
+  if (pipe) {
+    // halfpipe: steering and bends carry the ball up the walls, gravity pulls it back to the floor
+    const a = abs(x), wall = a > PIPE_FLAT ? 2.75 * (a - PIPE_FLAT) * sign(x) : 0
+    v += (dir * 30 - wall - (air > 0 ? 0 : bend * speed * speed)) * dt
+    v *= exp(-dt * 2)
+    x += v * dt
+    if (abs(x) > edge) {      // shot over the lip: thrown back in, slower and a little smaller
+      x = sign(x) * edge; v *= -.4; speed *= .85; s -= .03; shake = max(shake, .25)
+      if (notice < .2) tell('OVER THE LIP!  STEER INTO THE TURN', .9)
+      sfx.stone(); puff(8, 2, 1.4)
+    }
+  } else {
+    v += (dir * 11.5 - v) * (1 - exp(-dt * (dir ? 9 : 14)))
+    x = clamp(x + (v + drift) * dt, -edge, edge)
+  }
+  if (!pipe && abs(x) > edge - .05 && abs(drift) > 2.5 && sign(x) === sign(drift)) {      // ploughing along the tree line
+    s -= dt * .22; speed -= dt * 7; shake = max(shake, .1)
+    if (notice < .2) tell('STEER INTO THE TURN!', .5)
+    if (random() < .5) puff(1, 1, 1.4)
+  }
+
+  const dz = speed * dt
+  dist += dz
+  if (air > 0) { air += vz * dt; vz -= 22 * dt; if (air <= 0) { air = vz = 0; stomp() } }
+
+  // roll the ball: forward spin plus a little sideways spin when steering
+  const t = headingAt(dist)
+  ball.quaternion.premultiply(quat.setFromAxisAngle(vec.set(cos(t), 0, -sin(t)), dz / rb))
+  ball.quaternion.premultiply(quat.setFromAxisAngle(vec.set(sin(t), 0, cos(t)), (x - before) / rb))
+
+  // grow on powder, melt on bare road
+  const mid = snC[zi], wid = snW[zi]
+  const fast = s >= CAR_SIZE ? FAST_GROW : 1
+  wet = pipe || (wid > 0 && abs(x - mid) < wid + rb * .5)
+  if (!air) s = min(pipe ? PIPE_MAX : MAX_SIZE, s + dz * (pipe ? .0012 * fast : wet ? .0075 * fast : deep > .15 ? DEEP_GROW * deep * fast : -(.0065 + .001 * s)))
+  if (deep > .9 && !toldDeep) { toldDeep = true; tell('DEEP SNOW · SLOW GOING', 1.6) }
+  peak = max(peak, s)
+  while (tier < UNLOCKS.length && s >= UNLOCKS[tier][0]) { tell(UNLOCKS[tier][2] || 'BIG ENOUGH FOR ' + UNLOCKS[tier][1] + '!', 1.8); sfx.grow(); tier++ }
+
+  shake = max(0, shake - dt)
+  chain -= dt; if (chain < 0) combo = 0
+  if ((notice -= dt) < 0) $('info').textContent = s < .45 ? 'FIND POWDER!' : ''
+
+  while (first < items.length && items[first].z < dist - 6) first++
+  // deer bound across the road, bears amble along it
+  for (let j = first; j < items.length && items[j].z < dist + 80; j++) {
+    const o = items[j]
+    if (o.k !== DEER && o.k !== BEAR || o.hit || o.bonk) continue
+    o.x += o.dir * (o.k === DEER ? 5.5 : 1.4) * dt
+    if (abs(o.x) > (pipe ? 7 : 9)) o.dir = -sign(o.x)
+  }
+  for (let j = first; j < items.length; j++) {
+    const o = items[j], d = o.z - dist
+    if (d > 6 + rb) break
+    if (o.hit || o.bonk || o.k === FINISH || air > 1) continue
+    const depth = o.k === HOUSE || o.k === SHOP ? 3 : o.k === LODGE ? 4.5 : 0      // buildings are hit at their near wall
+    if (d > 1.2 + rb * .7 + depth || d < -1.6 - depth || abs(o.x - x) > HALF[o.k] + rb * .85) continue
+    if (o.k === RAMP) { o.bonk = true; air = .01; vz = 7 + speed * .22; tell('BIG AIR!', .9); sfx.whoosh(); continue }
+    if (o.k === BOOST) { o.bonk = true; boost = 2.2; score += 100; feed('SPEED BOOST', 100); tell('SPEED BOOST!', .9); sfx.whoosh(); continue }
+    if (s >= REQ[o.k]) smash(o); else bonk(o)
+  }
+  // halfpipe race: rival snowmobiles weave down the pipe; ram them once the ball is big enough
+  if (pipe) {
+    place = 1
+    for (const q of rivals) {
+      if (q.out) continue
+      const gap = q.z - dist
+      q.z += q.sp * (gap > 110 ? .86 : gap < -50 ? 1.1 : 1) * dt                    // the pack never gets hopelessly far ahead or behind
+      q.x = clamp(6.5 * sin(q.z * .035 + q.ph) - kap[min(N - 1, q.z | 0)] * q.sp * q.sp * .35, -11, 11)
+      q.cool -= dt
+      if (q.z > dist) place++
+      if (air > 1 || q.cool > 0 || abs(q.z - dist) > 1.6 + rb * .7 || abs(q.x - x) > HALF[SLED] + rb * .85) continue
+      if (s >= REQ[SLED]) {
+        q.out = true; smashed++; place = max(1, place - (q.z > dist)); shake = max(shake, .3); flashScreen('#fff3b0', .15)
+        reward(SLED, 'SNOWMOBILE'); shatter(partsFor({ k: SLED, n: q.n }), q.mesh.position, q.mesh.rotation.y, 1, 1.2); stick(colors[q.n]); scene.remove(q.mesh)
+      } else {
+        q.cool = 1.2; s *= .85; speed *= .6; combo = 0; shake = .35
+        flashScreen('#ff465a', .3); tell('SNOWMOBILE!  NEED ⌀ ' + metres(REQ[SLED]), 1.2); sfx.bonk(); puff(16, 2, 1.5)
+      }
+    }
+  }
+  // front-row pines go down once the ball is big enough to reach and break them
+  while (treeFirst < trees.length && trees[treeFirst].z < dist - 4) treeFirst++
+  if (air < 1) for (let j = treeFirst; j < trees.length; j++) {
+    const q = trees[j], d = q.z - dist
+    if (d > 2 + rb) break
+    if (!q.front || q.hit || d < -1.6 || abs(q.x - x) > .5 * q.sc + rb * .85) continue
+    q.hit = true
+    if (s < REQ[TREE]) {      // a small ball bounces off the trunk
+      s *= .85; speed *= .5; combo = 0; shake = .35
+      flashScreen('#ff465a', .25); tell('TREE!  NEED ⌀ ' + metres(REQ[TREE]), 1.2); sfx.bonk(); puff(16, 2, 1.4)
+      continue
+    }
+    forest.getMatrixAt(q.i, mtx); vec.setFromMatrixPosition(mtx); shatter(TREE_PARTS, vec.clone(), 0, q.sc, 1)
+    forest.setMatrixAt(q.i, mtx.makeScale(0, 0, 0)); forest.instanceMatrix.needsUpdate = true
+    reward(TREE, 'TREE')
+  }
+
+  if ((wet || deep > .5) && !air && random() < (deep > .5 ? .9 : .55)) puff(1, rb, deep > .5 ? 1.2 : .8)
+  if (score > (save.best[level] || 0)) save.best[level] = score
+
+  // heads-up for the bend about a second ahead
+  const ahead = kap[min(N - 1, floor(dist + speed * 1.1))], show = abs(ahead) > .0065 && abs(bend) < abs(ahead)
+  $('arrows').hidden = !show; if (show) $('arrows').textContent = ahead < 0 ? '◀ ◀ ◀' : '▶ ▶ ▶'
+
+  if (s < .25) { store(); mode('over'); sfx.melt() }
+  else if (dist >= C.len) finish()
+  else hud()
+}
+
+// ───────────────────────── main loop ─────────────────────────
+function frame(now) {
+  const dt = min(.055, (now - last) / 1000 || 0)
+  last = now; time += dt
+  if (state === 'play') update(dt)
+  ds += (s - ds) * (1 - exp(-dt * 5))
+  draw(dt)
+  requestAnimationFrame(frame)
+}
+function draw(dt) {
+  syncItems()
+  const r = RADIUS * ds
+  pulse = max(0, pulse - dt * 5)
+  pos(dist, x, ballPos).y += bank(x, dist)
+  ball.position.copy(ballPos); ball.position.y += r + air; ball.scale.setScalar(r * (1 + .1 * pulse))      // swells for a moment on every smash
+  shadow.position.copy(ballPos); shadow.position.y += .14; shadow.scale.setScalar(r * 1.05 / (1 + air * .12))
+
+  for (const o of live) if ((o.k === DEER || o.k === BEAR) && !o.bonk) {
+    pos(o.z, o.x, o.mesh.position).y += bank(o.x, o.z)
+    o.mesh.rotation.y = headingAt(o.z) - o.dir * PI / 2
+    if (o.k === DEER) { const hop = abs(sin(time * 9 + o.i)); o.mesh.position.y += hop * .55; o.mesh.rotation.x = (hop - .5) * -.25 }
+    else o.mesh.rotation.z = sin(time * 5 + o.i) * .06
+  }
+  for (const q of rivals) if (!q.out) {
+    pos(q.z, q.x, q.mesh.position).y += bank(q.x, q.z)
+    q.mesh.rotation.y = headingAt(q.z) + cos(q.z * .035 + q.ph) * .25
+    q.mesh.visible = q.z > dist - 60 && q.z < dist + scene.fog.far + 30
+  }
+  if (state !== 'play') dt *= state === 'home' ? 0 : .25      // debris hangs in slow motion behind menus
+  for (let i = debris.length - 1; i >= 0; i--) {
+    const d = debris[i], m = d.m
+    if ((d.life -= dt) <= 0) { scene.remove(m); spare.push(m); debris.splice(i, 1); continue }
+    d.vy -= 24 * dt; m.position.x += d.vx * dt; m.position.y += d.vy * dt; m.position.z += d.vz * dt
+    m.rotation.x += d.ax * dt; m.rotation.y += d.ay * dt; m.rotation.z += d.az * dt
+    const k = min(1, d.life / .3); m.scale.set(d.sx * k, d.sy * k, d.sz * k)
+  }
+
+  // pines the ball has already passed would stand between it and the camera, so they are cleared away
+  while (treeBack < trees.length && trees[treeBack].z < dist - 1) {
+    const q = trees[treeBack++]
+    if (!q.hit && abs(q.x - x * .95) < 4.5 + r * 1.3) { q.hit = true; forest.setMatrixAt(q.i, mtx.makeScale(0, 0, 0)); forest.instanceMatrix.needsUpdate = true }
+  }
+  // chase camera: backs away more slowly than the ball grows, so a bigger ball fills more of the screen
+  const back = 7.2 + 2.9 * r, up = 2.9 + 2.15 * r, tall = camera.aspect < 1
+  pos(dist - back, x * .9, camPos); camPos.y += up + air * .45 + bank(x * .9, dist - back) + deep * 1.5
+  if (shake > 0) { camPos.x += (random() - .5) * shake * 1.6; camPos.y += (random() - .5) * shake * 1.6 }
+  pos(dist + 12 + 5 * r, x * .75, lookAt); lookAt.y += r * .5 + bank(x * .75, dist)
+  camera.position.copy(camPos); camera.lookAt(lookAt)
+  roll += (clamp(v * .006 + kap[min(N - 1, floor(dist))] * 4, -.12, .12) - roll) * (1 - exp(-dt * 6 - .02))
+  camera.rotateZ(roll)
+  const fov = (tall ? 76 : 58) + (boost > 0 ? 9 : 0) + clamp((speed - 20) * .35, 0, 6)
+  camera.fov += (fov - camera.fov) * .08; camera.updateProjectionMatrix()
+  scene.fog.near = 55 + 22 * r; scene.fog.far = 240 + 70 * r
+
+  backdrop.position.copy(camPos)
+  const fp = flakes.geometry.attributes.position, fall = 5 * (state === 'home' ? .016 : dt)
+  for (let i = 0; i < fp.count; i++) { let y = fp.getY(i) - fall * (1 + (i % 5) * .2); if (y < 0) y += 30; fp.setY(i, y) }
+  fp.needsUpdate = true
+  flakes.position.set(lookAt.x, ballPos.y - 6, lookAt.z)
+  rollSound()
+  renderer.render(scene, camera)
+}
+choose(level); mode('home'); requestAnimationFrame(frame)
+</script>
+</body>
+</html>

@@ -124,6 +124,15 @@ button:disabled{opacity:.4}
     <div id="tip"></div>
   </div>
 </main>
+<div id="fatal" hidden style="position:fixed;left:8%;right:8%;top:48%;text-align:center;font-size:18px;line-height:1.4;color:#fff"></div>
+<script>
+// if the game cannot start (no 3D graphics, or the 3D library did not load), say so instead of showing a blank screen
+addEventListener('error', e => {
+  if (window.gameRunning) return
+  const box = document.getElementById('fatal'); box.hidden = false
+  box.textContent = 'SNOW RUSH COULD NOT START ON THIS DEVICE. ' + (window.THREE ? 'IT NEEDS 3D GRAPHICS (WEBGL), WHICH THIS BROWSER HAS TURNED OFF OR DOES NOT SUPPORT.' : 'THE 3D LIBRARY DID NOT LOAD. CHECK YOUR CONNECTION AND RELOAD.') + ' [' + (e.message || 'load error') + ']'
+}, true)
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 // ───────────────────────── helpers ─────────────────────────
@@ -1063,6 +1072,7 @@ function draw(dt) {
   renderer.render(scene, camera)
 }
 choose(level); mode('home'); requestAnimationFrame(frame)
+window.gameRunning = true
 </script>
 </body>
 </html>

@@ -256,7 +256,10 @@ function buildTrack(L) {
       if (kind === 'cliff') {             // the ground drops H metres in two; a powder landing pad waits on one side below
         const H = 14 + R() * 24; gr[z0] += H / 2; gr[z0 + 1] += H / 2; calm(z0 - 25, z0 + 80, .15); cliffs.push({ z: z0, H, side: R() < .5 ? -1 : 1 })
       } else if (kind === 'gap') {        // a crevasse: the ground falls away 30 m and comes back L metres later
-        const L = 8 + 2 * ((R() * 3) | 0); gr[z0] += 30; gr[z0 + L] -= 30; calm(z0 - 25, z0 + L + 25, .1); crevs.push({ z: z0, L })
+        // Knife Ridge sizes each gap to the speed the ball arrives at: too wide to roll across, but clearable from the ramp or a boost pad
+        const arrive = 13 + clamp(gr[z0 - 10], 0, .2) * 95 + COURSES.indexOf(C) * .4
+        const L = C.ridges ? clamp(2 * Math.round(arrive * .46), 14, 26) : 8 + 2 * ((R() * 3) | 0)
+        gr[z0] += 30; gr[z0 + L] -= 30; calm(z0 - 25, z0 + L + 25, .1); crevs.push({ z: z0, L })
       } else {                            // a knife ridge: both sides fall away, fading in and out over 12 m
         const L = min(slot - 50, 80 + R() * 50); calm(z0 - 10, z0 + L + 10, .5)
         for (let q = z0 - 12; q < z0 + L + 12 && q < N; q++) rid[q] = min(1, (q - z0 + 12) / 12, (z0 + L + 12 - q) / 12)
@@ -301,7 +304,7 @@ function populate(L) {
   let seed = L * 3331 + 7, n = 0
   const R = () => rnd(seed++)
   const built = new Set()
-  const blocked = z => cliffs.some(c => z > c.z - 10 && z < c.z + 22) || crevs.some(g => z > g.z - 8 && z < g.z + g.L + 8)
+  const blocked = z => cliffs.some(c => z > c.z - 10 && z < c.z + 22) || crevs.some(g => z > g.z - 8 && z < g.z + g.L + 14)
   for (let z = 34; z < C.len - 20; z += C.sp * (.75 + .5 * R())) {
     n++
     const pick = R()
@@ -325,10 +328,11 @@ function populate(L) {
       for (let j = -3; j <= 3; j++) built.add(sd * (((z + 1.5) / 3 | 0) + j + 5000))
     }
   }
-  // every crevasse gets a row of speed boosts on the approach and launch ramps right across the trail at its edge
-  for (const g of crevs) for (const lat of [-4.4, 0, 4.4]) {
-    items.push({ z: g.z - 36, x: lat * .9, k: BOOST, i: ++n, n: 0, dir: 1 })
-    items.push({ z: g.z - 3.4, x: lat, k: RAMP, i: ++n, n: 0, dir: 1 })
+  // every crevasse gets a row of speed boosts on the approach and a launch ramp at its edge
+  for (const g of crevs) {
+    for (const lat of [-4.4, 0, 4.4]) items.push({ z: g.z - 36, x: lat * .9, k: BOOST, i: ++n, n: 0, dir: 1 })
+    // Knife Ridge: a single ramp, somewhere different across the trail on every run. Avalanche Chase keeps three, wall to wall.
+    for (const lat of C.ridges ? [(random() * 2 - 1) * 4.2] : [-4.4, 0, 4.4]) items.push({ z: g.z - 3.4, x: lat, k: RAMP, i: ++n, n: 0, dir: 1 })
   }
   if (C.chase) for (const z of [C.len - 270, C.len - 140]) items.push({ z, x: 0, k: YETI, i: ++n, n: 0, dir: 1 })
   for (const o of items) if (PTS[o.k] && o.k !== BOOST) total++
@@ -356,7 +360,7 @@ function pos(z, lat, out) {
 const headingAt = z => { const i = clamp(floor(z), 0, N - 1); return th[i] + (th[i + 1] - th[i]) * clamp(z - i, 0, 1) }
 // how far the hillside rises above the road at a given distance from the centre line
 const groundAt = z => { const i = clamp(floor(z), 0, N - 1); return py[i] + (py[i + 1] - py[i]) * clamp(z - i, 0, 1) }
-const firm = z => max(groundAt(z), min(groundAt(z - 16), groundAt(z + 16)))      // ground height, ignoring crevasses (the camera uses this)
+const firm = z => max(groundAt(z), min(groundAt(z - 28), groundAt(z + 28)))      // ground height, ignoring crevasses (the camera uses this)
 function bank(lat, z) {      // on a knife ridge the sides fall away instead of rising
   const h = bankBase(lat, z), a = abs(lat), k = rid ? rid[clamp(z | 0, 0, N - 1)] : 0
   return k > 0 && a > 6.5 ? h * (1 - k) - (a - 6.5) * 1.7 * k : h
@@ -1431,7 +1435,7 @@ function update(dt) {
         flashScreen('#ff465a', .3); tell('FELL SHORT!  CROSS GAPS AT SPEED', 1.4); sfx.bonk(); puff(18, 2, 1.5)
       } else stomp()
     }
-  } else if (fell > 1.5 + dz * .25) { air = fell; vz = speed * .1; airTime = 0; airMax = air; sfx.whoosh() }      // rolled off a cliff or into a gap
+  } else if (fell > 1.5 + dz * .25) { air = fell; vz = speed * .14; airTime = 0; airMax = air; sfx.whoosh() }      // rolled off a cliff or into a gap
   for (const f of cliffs) if (f.z - dist > 0 && f.z - dist <= speed * 1.3 && f.z - dist + dz > speed * 1.3) tell('CLIFF!  LAND ON THE POWDER', 1.4)
   for (const f of crevs) if (f.z - dist > 0 && f.z - dist <= speed * 1.5 && f.z - dist + dz > speed * 1.5) tell('CREVASSE!  KEEP YOUR SPEED', 1.4)
 

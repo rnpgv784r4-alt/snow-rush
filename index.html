@@ -331,6 +331,11 @@ function populate(L) {
       for (let j = -3; j <= 3; j++) built.add(sd * (((z + 1.5) / 3 | 0) + j + 5000))
     }
   }
+  // every crevasse gets a row of speed boosts on the approach and launch ramps right across the trail at its edge
+  for (const g of crevs) for (const lat of [-4.4, 0, 4.4]) {
+    items.push({ z: g.z - 36, x: lat * .9, k: BOOST, i: ++n, n: 0, dir: 1 })
+    items.push({ z: g.z - 3.4, x: lat, k: RAMP, i: ++n, n: 0, dir: 1 })
+  }
   if (C.chase) for (const z of [C.len - 270, C.len - 140]) items.push({ z, x: 0, k: YETI, i: ++n, n: 0, dir: 1 })
   for (const o of items) if (PTS[o.k] && o.k !== BOOST) total++
   items.push({ z: C.len, x: 0, k: FINISH })

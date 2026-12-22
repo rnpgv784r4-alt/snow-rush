@@ -381,8 +381,7 @@ const SUN = new THREE.Vector3(-.42, .42, .8).normalize()
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches      // fewer particles, no shake or speed lines
 // each course can have its own sky, haze and light; courses without an entry use `base`
 const THEMES = {
-  base: { top: '#0f3fa8', mid: '#4f93ea', low: '#d3e3f6', fog: '#d6e5f7', key: '#ffecce', keyI: .98, fill: '#eef4ff', ground: '#93a8de', fillI: .72, far: '#8ea6d8', near: '#2f4a9a' },
-  4:    { top: '#0f3fa8', mid: '#4f93ea', low: '#d6e6fa', fog: '#d9e7f8', key: '#fff0d2', keyI: 1.0, fill: '#eef4ff', ground: '#93a8de', fillI: .72, far: '#8ea6d8', near: '#2f4a9a' }      // Village Dash: golden late afternoon
+  base: { top: '#06409f', mid: '#0a5ad8', low: '#98ccfd', fog: '#a6d2fd', key: '#ffecce', keyI: .98, fill: '#eef4ff', ground: '#93a8de', fillI: .72, far: '#8ea6d8', near: '#2f4a9a' },
 }
 const sunLight = new THREE.DirectionalLight(0xffe6c2, .95)      // warm key light
 sunLight.position.copy(SUN); scene.add(sunLight)
@@ -471,21 +470,28 @@ function noise3(x, y, z) {
 }
 // The backdrop is a painting wrapped around the camera: it costs one draw call and no lighting, however detailed it is.
 // paintPanorama() paints a stand-in in code; setPanoramaImage() swaps in real artwork when there is some.
-const PANO_W = 2048, PANO_H = 512, HORIZON = .62            // the horizon sits 62% of the way down the picture
+const PANO_W = 2048, PANO_H = 1024, HORIZON = .628, PANO_REPEAT = 4      // the horizon sits 62.8% of the way down; the picture spans a quarter of the horizon
 const panoCanvas = paint(PANO_W, PANO_H, () => {}), panoTex = new THREE.CanvasTexture(panoCanvas)
-panoTex.wrapS = THREE.MirroredRepeatWrapping; panoTex.repeat.x = 2      // the picture covers half the horizon and mirrors behind you, so its edges always join
+panoTex.wrapS = THREE.MirroredRepeatWrapping; panoTex.repeat.x = PANO_REPEAT      // each copy mirrors its neighbour, so the edges always join
+const panoArt = new Image(); panoArt.onload = () => paintPanorama(THEMES[level] || THEMES.base); panoArt.src = 'panorama.jpg'      // the painted mountain backdrop; until it loads a stand-in is painted in code
 function paintPanorama(T) {
   const W = PANO_W, H = PANO_H, g = panoCanvas.getContext('2d'), y0 = H * HORIZON
   const rgba = (hex, a) => { col.set(hex); return `rgba(${col.r * 255 | 0},${col.g * 255 | 0},${col.b * 255 | 0},${a})` }
   const mix = (a, b, k) => '#' + col.set(a).lerp(new THREE.Color(b), k).getHexString()
   const wave = (x, f, seed) => noise3(x / W * f + 3, seed * 1.7, seed)
   g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, W, H)
+  if (panoArt.complete && panoArt.naturalWidth) {      // real artwork: drawn across the top, with haze carried on down below it
+    const tall = W * panoArt.naturalHeight / panoArt.naturalWidth
+    g.fillStyle = T.fog; g.fillRect(0, 0, W, H); g.drawImage(panoArt, 0, 0, W, tall)
+    const gr2 = g.createLinearGradient(0, tall - 70, 0, tall); gr2.addColorStop(0, rgba(T.fog, 0)); gr2.addColorStop(1, rgba(T.fog, 1)); g.fillStyle = gr2; g.fillRect(0, tall - 70, W, 72)
+    return finishPanorama()
+  }
   // sky, matched to the dome above it
   let gr = g.createLinearGradient(0, 0, 0, y0); gr.addColorStop(0, mix(T.mid, T.top, .24)); gr.addColorStop(.3, T.mid); gr.addColorStop(1, T.low); g.fillStyle = gr; g.fillRect(0, 0, W, H)
   const blob = (x, y, r, a) => { const rg = g.createRadialGradient(x, y - r * .25, 0, x, y, r); rg.addColorStop(0, `rgba(255,255,255,${a})`); rg.addColorStop(.55, `rgba(255,255,255,${a * .45})`); rg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = rg; g.fillRect(x - r, y - r, r * 2, r * 2) }
   for (let i = 0; i < 9; i++) { const cx = rnd(i + 3) * W, cy = y0 * (.12 + rnd(i + 30) * .4), sc = 26 + rnd(i + 60) * 40; for (let k = 0; k < 6; k++) blob(cx + (k - 2.5) * sc * .75, cy + (rnd(i * 9 + k) - .5) * sc * .35, sc * (.6 + rnd(i * 7 + k) * .6), .7) }
   // three ranges, far to near. Each: a ridge line, lit and shaded snow faces hanging from every peak, rock ribs, then haze over its feet
-  for (const L of [{ amp: 400, lift: 16, f: 4, body: .62, seed: 1 }, { amp: 270, lift: 6, f: 7, body: .8, seed: 5 }, { amp: 150, lift: -4, f: 12, body: .95, seed: 9 }]) {
+  for (const L of [{ amp: 620, lift: 16, f: 2, body: .62, seed: 1 }, { amp: 430, lift: 6, f: 3.5, body: .8, seed: 5 }, { amp: 240, lift: -4, f: 6, body: .95, seed: 9 }]) {
     const n = 769, xs = [], ys = [], rock = mix(T.fog, T.near, L.body)
     for (let i = 0; i < n; i++) {
       const x = i / (n - 1) * W; let h = 0, a = 1, f = L.f, tot = 0
@@ -548,9 +554,9 @@ backdrop.add(skyDome)
   const sun = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), fog: false, depthWrite: false, transparent: true }))
   sun.scale.setScalar(1500); sun.position.copy(SUN).multiplyScalar(2600); backdrop.add(sun)
 }
-const PANO_R = 2600, PANO_TALL = PI * PANO_R * PANO_H / PANO_W      // half the horizon is PANO_W pixels wide, so this keeps the picture's proportions
+const PANO_R = 2600, PANO_TALL = 2 * PI * PANO_R / PANO_REPEAT * PANO_H / PANO_W * .88      // a little flatter than the picture's true proportions, so the summits stay in view under the HUD
 const pano = new THREE.Mesh(new THREE.CylinderGeometry(PANO_R, PANO_R, PANO_TALL, 48, 1, true), new THREE.MeshBasicMaterial({ map: panoTex, side: THREE.BackSide, fog: false, transparent: true, depthWrite: false }))
-pano.renderOrder = -1; pano.position.y = PANO_TALL * (HORIZON - .5) - 30; backdrop.add(pano)
+pano.renderOrder = -1; pano.position.y = PANO_TALL * (HORIZON - .5) - 60; backdrop.add(pano)
 function applyTheme(L) {
   const T = THEMES[L] || THEMES.base
   scene.fog.color.set(T.fog)

@@ -179,7 +179,7 @@ const SKIER = 0, ELF = 1, CAR = 2, HOUSE = 3, SHOP = 4, SNOWMAN = 5, RAMP = 6, R
 const NAME = ['SKIER', 'ELF', 'CAR', 'HOUSE', 'SHOP', 'SNOWMAN', '', 'ROCK', 'SKI LODGE', '', 'SPEED BOOST', 'TREE', 'DEER', 'BEAR', 'SNOWMOBILE', 'SNOW TANK', 'MOUNTAIN GOAT', 'TENT', 'SKI LIFT', 'YETI', 'GUMDROP', 'LOLLIPOP', 'TORII GATE', '', 'PRESENT', 'NUTCRACKER', 'WIND-UP TOY', 'CITY BUS', 'FIRE HYDRANT', 'ROADWORKS', 'MOON ROVER', 'SATELLITE', 'FLYING SAUCER', 'ICE CRYSTALS', 'GONDOLA', 'PENGUIN', 'SEAL', 'LOBSTER POTS', 'FISHING BOAT', 'MINE CART', 'BAT', 'STALAGMITE', 'WOOLLY MAMMOTH', 'SABRE-TOOTH CAT', 'BONE ARCH', 'PAINTED ROCK']
 const HALF = [.5, .5, 1.1, 3.5, 3.5, .7, 2.2, 1.3, 5.5, 0, 1.8, .5, .7, 1, .7, 1.7, .6, 1.3, 1.2, 1.6, 1.1, .7, 1.9, 2, .8, .6, .7, 1.5, .5, 1.3, .9, 1.6, 1.7, 1.2, 1.3, .7, 1, 1.2, 2.3, 1.3, .9, 1.1, 2.2, 1, 2.2, 1.4]      // half width in metres
 const CAR_SIZE = 1.2, FAST_GROW = 1.4   // once the ball is as wide as a car it grows this much faster
-const REQ  = [0, 0, CAR_SIZE, CAR_SIZE, CAR_SIZE, 0, 0, 1.6, 3.5, 0, 0, 1.3, 0, 1.6, 1.0, 2.0, 0, 0, 2.5, 3.0, 0, 0, 1.6, 0, 0, 1.3, 0, 2.4, 0, 1.4, 0, 1.3, 2.2, 0, 2.4, 0, 1.2, 0, 2.4, 1.4, 0, 1.6, 3, 1.6, 2, 1.5]   // ball size needed to smash it
+const REQ  = [0, 0, CAR_SIZE, CAR_SIZE, CAR_SIZE, 0, 0, 1.6, 3.5, 0, 0, 1.3, 0, 1.6, 1.0, 2.0, 0, 0, 2.5, 3.0, 0, 0, 1.6, 0, 0, 1.3, 0, 2.4, 0, 1.4, 0, 1.3, 2.2, 0, 2.4, 0, 1.2, 0, 2.4, 1.4, 0, 1.6, 2.8, 1.3, 1.8, 1.3]   // ball size needed to smash it
 const PTS  = [100, 250, 500, 850, 1200, 300, 0, 400, 3000, 0, 100, 50, 350, 900, 600, 1500, 400, 300, 2000, 5000, 200, 300, 800, 0, 250, 600, 350, 1500, 200, 400, 400, 700, 1500, 500, 900, 300, 500, 350, 1500, 800, 300, 500, 2500, 900, 800, 500]
 const GROW = [.02, .03, .07, .12, .14, .14, 0, .06, .35, 0, 0, .015, .04, .1, .08, .2, .04, .05, .25, .4, .04, .04, .12, 0, .04, .07, .04, .2, .03, .06, .05, .08, .16, .1, .1, .04, .07, .06, .2, .1, .03, .08, .3, .1, .1, .07]     // size gained by smashing it
 const UNLOCK_ROAD = [[CAR_SIZE, 'CARS & HOUSES', 'CAR-SIZED!  GROWING FASTER'], [1.3, 'TREES'], [1.6, 'ROCKS & BEARS'], [3.5, 'LODGES']]
@@ -349,7 +349,7 @@ function populate(L) {
     if (C.world === 'space') { k = pick < .26 ? CRYSTAL : pick < .4 ? ROVER : pick < .52 ? SAT : pick < .61 ? UFO : pick < .7 ? ROCK : pick < .86 ? BOOST : RAMP; if (z < 90 && (k === SAT || k === UFO)) k = CRYSTAL }
     if (C.world === 'harbor') { k = pick < .22 ? PENGUIN : pick < .34 ? SEAL : pick < .5 ? CRATE : pick < .6 ? BOAT : pick < .68 ? SNOWMAN : pick < .74 ? SKIER : pick < .8 ? ROCK : pick < .92 ? BOOST : RAMP; if (z < 90 && (k === BOAT || k === SEAL)) k = PENGUIN }
     if (C.world === 'cavern') { k = pick < .24 ? CRYSTAL : pick < .38 ? STALAG : pick < .52 ? MINECART : pick < .66 ? BAT : pick < .74 ? ROCK : pick < .8 ? SKIER : pick < .92 ? BOOST : RAMP; if (z < 90 && (k === STALAG || k === MINECART)) k = CRYSTAL }
-    if (C.world === 'iceage') { k = pick < .12 ? MAMMOTH : pick < .24 ? SABRE : pick < .34 ? BONES : pick < .48 ? CAVEROCK : pick < .58 ? SNOWMAN : pick < .68 ? DEER : pick < .74 ? BEAR : pick < .78 ? ROCK : pick < .9 ? BOOST : RAMP; if (z < 90 && ![SNOWMAN, DEER, BOOST, RAMP].includes(k)) k = SNOWMAN }
+    if (C.world === 'iceage') { k = pick < .09 ? MAMMOTH : pick < .18 ? SABRE : pick < .26 ? BONES : pick < .38 ? CAVEROCK : pick < .54 ? SNOWMAN : pick < .68 ? DEER : pick < .74 ? BEAR : pick < .78 ? ROCK : pick < .9 ? BOOST : RAMP; if (z < 90 && ![SNOWMAN, DEER, BOOST, RAMP].includes(k)) k = SNOWMAN }
     if (z < 90 && (k === TORII || k === NUTCRACKER)) k = C.world === 'candy' ? GUMDROP : PRESENT
     if (C.mtn) {
       if (blocked(z)) continue
@@ -1842,7 +1842,7 @@ function update(dt) {
   for (let j = first; j < items.length && items[j].z < dist + 80; j++) {
     const o = items[j]
     if (o.hit || o.bonk) continue
-    if (o.k === YETI || o.k === SABRE) { o.x += clamp(x - o.x, -1, 1) * (o.k === SABRE ? 1.8 : 2.5) * dt; continue }      // the yeti steps into your path
+    if (o.k === YETI || o.k === SABRE) { o.x += clamp(x - o.x, -1, 1) * (o.k === SABRE ? 1.1 : 2.5) * dt; continue }      // the yeti steps into your path
     if (o.k !== DEER && o.k !== BEAR && o.k !== GOAT && o.k !== TOY && o.k !== ROVER && o.k !== UFO && o.k !== PENGUIN && o.k !== BAT && o.k !== MAMMOTH) continue
     o.x += o.dir * (o.k === DEER ? 5.5 : o.k === GOAT ? 3.5 : o.k === UFO ? 4.5 : o.k === BAT ? 5 : o.k === MAMMOTH ? .9 : o.k === TOY || o.k === ROVER ? 2 : o.k === PENGUIN ? 2.6 : 1.4) * dt
     if (abs(o.x) > (pipe ? 7 : mtn ? (rid[min(N - 1, o.z | 0)] > .3 ? 4 : 5.5) : 9)) o.dir = -sign(o.x)

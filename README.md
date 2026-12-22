@@ -1,9 +1,10 @@
 # Snow Rush: Avalanche
 
 A 3D low-poly downhill game that runs in any modern browser, on phone or desktop.
-Steer a rolling snowball down nine winding alpine courses, grow it on fresh powder, and smash
+Steer a rolling snowball down twelve winding alpine courses, grow it on fresh powder, and smash
 snowmen, trees, cars, houses and ski lodges for combo points. Course 2 is a halfpipe race
-against five snowmobiles.
+against five snowmobiles, and three mountain courses add cliff jumps, crevasses, knife ridges and an
+avalanche to outrun.
 
 ## Play
 

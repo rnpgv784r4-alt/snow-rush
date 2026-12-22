@@ -669,7 +669,6 @@ function buildWorld() {
     for (const m of [chunk.green, chunk.snow]) { m.frustumCulled = false; scene.add(m) }
     forest.push(chunk)
   })
-  scene.add(forest)
 }
 
 // ───────────────────────── obstacles ─────────────────────────
@@ -1574,6 +1573,6 @@ function draw(dt) {
 choose(level); mode('home'); requestAnimationFrame(frame)
 window.gameRunning = true
 </script>
-<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW · NEW ART</div>
+<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW</div>
 </body>
 </html>

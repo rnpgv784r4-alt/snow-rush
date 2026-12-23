@@ -470,7 +470,7 @@ function populate(L) {
   for (const o of items) if (PTS[o.k] && o.k !== BOOST) total++
   if (C.world !== 'shop') items.push({ z: C.len, x: 0, k: FINISH })      // the workshop ends when Santa is beaten, not at a line
   items.sort((p, q) => p.z - q.z)
-  if (loaderReady) { const want = new Set(items.map(o => modelId(o))); if (C.world === 'pole' || C.world === 'shop') want.add('reindeer'); if (C.world === 'shop') { want.add('santa'); want.add('robot') }      // fetch this course's characters now, so none of them starts out as a flat picture
+  if (loaderReady) { const want = new Set(items.map(o => modelId(o))); if (C.world === 'pole' || C.world === 'shop') want.add('reindeer'); if (C.world === 'pole' || C.world === 'shop') want.add('sleigh'); if (C.world === 'shop') { want.add('santa'); want.add('robot') }      // fetch this course's characters now, so none of them starts out as a flat picture
     for (const id of want) if (id && MODELS[id] && !MODELS[id].asked) fetchModel(id) }
   first = spawned = 0
 
@@ -1307,7 +1307,7 @@ function toyFor(o) {
 const MODELS = { bear: { scale: 2 }, deer: { scale: 2.1 }, goat: { scale: 2 }, yeti: { scale: 2.5 }, reindeer: { scale: 2.6 },
   snowman: { scale: 2.5 }, toypenguin: { scale: 3.1 }, hpenguin: { scale: 3.1 }, seal: { scale: 2.5 }, mammoth: { scale: 1.9 }, sabre: { scale: 2.5 }, ski0: { scale: 1.9 }, ski1: { scale: 1.9 }, ski2: { scale: 1.9 }, elf: { scale: 1.55, clip: 'walk' },
   duck: { scale: 4 }, ragdoll: { scale: 1.8 }, teddy: { scale: 1.7 }, jack: { scale: 1.9 }, horse: { scale: 2.4 }, rover: { scale: 1.7 }, bat: { scale: 2.6 }, santa: { scale: 11 }, robot: { scale: 8.7 },
-  bus: { scale: 2.02 }, tent: { scale: 1.12 }, tent1: { scale: 1.12 }, sled0: { scale: 1.18 }, sled1: { scale: 1.85 }, car0: { scale: 1.85 }, car1: { scale: 1.59 }, car2: { scale: 1.46 }, car3: { scale: 2.38 }, car4: { scale: 1.72 }, tank: { scale: 2.81 } }
+  bus: { scale: 2.02 }, tent: { scale: 1.12 }, tent1: { scale: 1.12 }, sled0: { scale: 1.18 }, sled1: { scale: 1.85 }, car0: { scale: 1.85 }, car1: { scale: 1.59 }, car2: { scale: 1.46 }, car3: { scale: 2.38 }, car4: { scale: 1.72 }, tank: { scale: 2.81 }, sleigh: { scale: 2.4, clip: 'fly' } }
 const TOY_MODEL = { 'n-duck': 'duck', 'n-bear': 'teddy', 'n-jack': 'jack', 'n-horse': 'horse', doll: 'ragdoll', penguin: 'toypenguin' }
 const KIND_MODEL = { [BEAR]: 'bear', [DEER]: 'deer', [GOAT]: 'goat', [YETI]: 'yeti', [SNOWMAN]: 'snowman', [PENGUIN]: 'hpenguin', [SEAL]: 'seal', [MAMMOTH]: 'mammoth', [SABRE]: 'sabre', [ELF]: 'elf', [ROVER]: 'rover', [BAT]: 'bat', [TANK]: 'tank', [BUS]: 'bus', [TENT]: 'tent' }
 const modelId = o => typeof o.k === 'string' ? (o.k === 'fly' ? 'reindeer' : o.k) : o.k === SKIER ? 'ski' + o.i % 3 : o.k === CAR ? 'car' + o.i % 5 : o.k === SLED ? 'sled' + o.i % 2 : o.k === TENT && o.i % 2 ? 'tent1' : o.k === TOY ? TOY_MODEL[TOY_NAMES[o.i % TOY_NAMES.length]] : KIND_MODEL[o.k]
@@ -1448,6 +1448,7 @@ const SLEIGH_PARTS = [['box', 3, 1.3, 4.6, 0, 1.15, 0, '#c8323c'], ['box', 3.1, 
 const lampGeo = merge([['cyl', .26, 5.6, .26, 0, 2.8, 0, '#f4f4f8'], ...[0, 1, 2, 3].map(i => ['cyl', .29, .5, .29, 0, .9 + i * 1.3, 0, '#d8343f']), ['cyl', .6, .4, .6, 0, .2, 0, '#2c3a66'],
   ['box', 1.7, .16, .16, .8, 5.6, 0, '#2c3a66'], ['box', .7, .8, .7, 1.5, 5.1, 0, '#ffe9a8'], ['box', .9, .16, .9, 1.5, 5.56, 0, '#2c3a66'], ['box', .5, .12, .5, 1.5, 4.66, 0, '#2c3a66']])
 const reindeerGeo = merge(REINDEER_PARTS), flyers = [...Array(4)].map(() => { const m = new THREE.Mesh(reindeerGeo, flat); m.visible = false; scene.add(m); return m })
+let sleigh3d = null
 const sleigh = new THREE.Mesh(merge(SLEIGH_PARTS.filter(q => q[0] !== 'puff')), flat); sleigh.add(new THREE.Mesh(mergeSoft(SLEIGH_PARTS.filter(q => q[0] === 'puff')), snowMat)); sleigh.visible = false; scene.add(sleigh)
 const laneMark = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 60).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: .4, depthWrite: false })); laneMark.visible = false; scene.add(laneMark)      // warns which lane the reindeer are diving down
 
@@ -2130,6 +2131,7 @@ function wrapBowl() {      // one lap done: back to the start of the ring, which
 function bowlBoss(B, dt, rb, C) {
   if (B.done) { if ((B.end -= dt) <= 0 && state === 'play') finish(); return }
   if (!B.scooped && dist > bowl.z0 - 45) { B.scooped = true; air = .01; vz = 17; airTime = airMax = 0; cliffJump = false; flashScreen('#ffffff', .5); tell('SCOOPED!', 1.6); sfx.whoosh(); applyTheme('bowl') }      // Santa's sleigh snatches the ball off the belt
+  pos(dist + 78, bowl.inS * 24, B.p ??= new THREE.Vector3()); B.p.y = bowl.y + bowlBank(24)      // where Santa stands: known before he appears, so nothing ever draws him without it
   if (!B.on) { if (dist > bowl.z0 + 4) { B.on = true; B.t = 3.2; B.state = 'idle'; B.n = 0; B.fz = 0; B.nextFly = clock + 8; tell('THE SNOW BOWL', 2.4); sfx.roar(); shake = .5 } return }
   if (dist >= C.len + 2) wrapBowl()
   B.z = dist + 30; B.x = 0; pos(dist + 78, bowl.inS * 24, B.p ??= new THREE.Vector3()); B.p.y = bowl.y + bowlBank(24)      // he stomps round the middle of the bowl, always ahead of the ball and facing it
@@ -2274,6 +2276,7 @@ function update(dt) {
       j.shut = true; bossPose(j.mesh, 'jaw-shut', 38.4); shake = max(shake, .5); thump(45, .7, .4); burst('bandpass', 1200, 4, .4, .12)
       for (const o of live) if (!o.hit && abs(o.x) < 9 && abs(o.z - j.z) < 7 && PTS[o.k] && o.k !== BOOST && o.k !== RAMP) { o.hit = true; breakUp(o, 1) }      // toys caught in the jaws are splinters
       if (lowSide || abs(x) > 8.6 || air > .6 || boost > 0) { if (!lowSide) { score += 500; feed('THROUGH THE JAWS', 500) } continue }
+      if (s >= 3) { score += 1500; feed('SMASHED THE JAWS', 1500); tell('THROUGH THE TEETH!', 1.4); shards(j.mesh, 1.6); j.mesh.visible = false; speed *= .85; shake = max(shake, .7); sfx.smash?.(); continue }      // a big enough ball goes straight through the teeth
       s *= .74; speed *= .4; combo = 0; flashScreen('#ff465a', .35); tell('CHOMP!  BOOST OR JUMP THROUGH', 1.4); sfx.bonk(); puff(22, 3, 1.6) }
     for (const f of fires) { if (f.hit || lowSide || air > 1.6 || abs(dist - f.z) > 1.3 + rb * .4 || x * f.sd < -.6 - rb * .5) continue
       f.hit = true; s *= .86; combo = 0; flashScreen('#ff7a1f', .35); tell('FIRE!', 1.1); sfx.melt(); pos(dist, x, vec).y += rb; cloud(vec, 6, rb, 4, 1.4 + rb) }
@@ -2454,6 +2457,7 @@ function update(dt) {
 
 // ───────────────────────── main loop ─────────────────────────
 function frame(now) {
+  requestAnimationFrame(frame)      // asked for first: whatever goes wrong in one frame, the next still comes
   const raw = (now - last) / 1000 || 0
   if (state === 'play' && raw < .2) {      // more than a second's worth of frames slower than 40 a second: step the resolution down
     slow = raw > .025 ? slow + 1 : max(0, slow - .25)
@@ -2464,7 +2468,6 @@ function frame(now) {
   if (state === 'play') update(dt)
   ds += (s - ds) * (1 - exp(-dt * 5))
   draw(dt)
-  requestAnimationFrame(frame)
 }
 function draw(dt) {
   if (snowfield) { snowfield.visible = dish.visible = rim.visible = !!(bosses[1] && bosses[1].scooped) }      // the bowl and the snowfields round it appear only as the ball reaches them
@@ -2542,6 +2545,11 @@ function draw(dt) {
   laneMark.visible = flock.length > 0 && flock[flock.length - 1].z > dist + 4 && state === 'play'
   if (laneMark.visible) { pos(dist + 34, flock[0].lane, laneMark.position).y += .22; laneMark.rotation.y = headingAt(dist + 34); laneMark.material.opacity = .34 + .16 * sin(time * 12) }
   sleigh.visible = santa.on && state !== 'home'
+  { const B1 = bowl && bosses[1], carry = !!B1 && B1.scooped && !B1.on && state !== 'home'      // the real sleigh: it dives down the road at the North Pole, and carries the ball off to the Snow Bowl
+    if ((sleigh.visible || carry) && !sleigh3d) { sleigh3d = modelFor({ k: 'sleigh' }); if (sleigh3d) { sleigh3d.visible = false; scene.add(sleigh3d) } }
+    if (sleigh3d) { sleigh3d.visible = sleigh.visible || carry; sleigh3d.userData.mixer?.setTime(time)
+      if (carry) { sleigh3d.position.copy(ball.position); sleigh3d.position.y += 1.5; sleigh3d.rotation.set(-.12, headingAt(dist), 0); sleigh3d.translateZ(-4) }
+      else if (sleigh.visible) { pos(santa.z, santa.x, sleigh3d.position).y += .25 + .15 * sin(time * 5); sleigh3d.rotation.set(0, headingAt(santa.z) + PI + cos(clock * 1.15 + santa.ph) * .25, cos(clock * 1.15 + santa.ph) * -.12); sleigh.visible = false } } }
   if (sleigh.visible) { pos(santa.z, santa.x, sleigh.position).y += .25 + .15 * sin(time * 5); sleigh.scale.setScalar(1.3); sleigh.rotation.set(0, headingAt(santa.z) + PI + cos(clock * 1.15 + santa.ph) * .25, cos(clock * 1.15 + santa.ph) * -.12) }
   for (const l of lifts) if (l.cars && l.z > dist - 25 && l.z < dist + 260) l.cars.forEach((m, i) => { m.visible = !l.gone[i]; if (m.visible) { pos(l.z, liftX(l, i), m.position); m.rotation.z = sin(clock * 3 + i * 2) * .05 } })
   if (coinMesh) { coins.forEach((q, i) => { if (q.z < dist - 20 || q.z > dist + 230) return      // coins spin on the spot; a collected one shrinks to nothing

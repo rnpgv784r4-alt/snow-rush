@@ -67,6 +67,8 @@ button:disabled{opacity:.4}
 #logo img{width:min(88vw,50vh);height:auto;filter:drop-shadow(0 10px 14px rgba(13,23,48,.55))}
 #report{position:absolute;top:max(13%,calc(env(safe-area-inset-top,0px) + 88px));left:50%;transform:translateX(-50%);width:min(340px,88%);text-align:center;background:var(--panel);border-top:4px solid var(--gold);padding:18px 14px;line-height:1.5;font-size:17px}
 #report h1{font-size:38px;margin:0;line-height:1.05}
+#report{overflow-y:auto;-webkit-overflow-scrolling:touch;pointer-events:auto;overscroll-behavior:contain}
+#report.tight{line-height:1.28;padding:10px 12px}#report.tight h1 img{max-height:64px}#report.tight .stars{font-size:24px;line-height:1.1}#report.tight #reportboard{margin-top:6px;padding-top:5px}
 #report h1 img{display:block;margin:2px auto 4px;max-width:100%;max-height:96px;width:auto;height:auto}      /* painted headings keep their own proportions inside the space the lettering had */
 #info img{display:block;margin:0 auto;max-width:min(100%,360px);max-height:clamp(64px,12vh,120px);width:auto;height:auto}
 #report .stars{font-size:34px;color:var(--gold);letter-spacing:6px;font-family:sans-serif}
@@ -1807,6 +1809,7 @@ function mode(m) {
   $('courses').hidden = m === 'home' || m === 'play'; $('share2').hidden = m === 'home' || m === 'play'      // a labelled share button beside COURSES on the pause and result screens
   $('info').textContent = ''; $('arrows').hidden = true
   $('go').disabled = false
+  requestAnimationFrame(fitReport)
   $('go').textContent = m === 'pause' ? 'RESUME ▶︎' : m === 'over' ? 'TRY AGAIN ▶︎' : m === 'win' ? (nextCourse() !== null ? 'NEXT COURSE ▶︎' : 'ROLL AGAIN ▶︎') : 'ROLL OUT ▶︎'
   $('tip').textContent = tipText(m)
   const line = score.toLocaleString() + ' POINTS · ⌀ ' + metres(s)
@@ -1838,8 +1841,8 @@ function finish() {
   store()
   mode('win')
   $('report').innerHTML = '<em>' + COURSES[level].n + '</em><h1>' + heading(pipe ? ordinal(place) + ' PLACE!' : world === 'shop' ? 'WORKSHOP WRECKED!' : 'COURSE CLEAR!') + '</h1><div class="stars">' + starRow(got) + '</div>' + score.toLocaleString() + ' POINTS' +
-    '<br>FINAL ⌀ ' + metres(s) + ' · ' + rank(s) + (pipe ? '<br>WIN THE RACE FOR THREE STARS' : '<br>SMASHED ' + smashed + ' OF ' + total) + '<br><em>BEST ' + save.best[level].toLocaleString() + '</em><span id="dailyend">' + dailyLine(level, 'div') + '</span>'
-  endBoard()
+    '<br>⌀ ' + metres(s) + ' ' + rank(s) + (pipe ? '<br>WIN THE RACE FOR THREE STARS' : ' · SMASHED ' + smashed + ' / ' + total) + '<br><em>BEST ' + save.best[level].toLocaleString() + '</em><span id="dailyend">' + dailyLine(level, 'div') + '</span>'
+  endBoard(); fitReport()
   sfx.win()
 }
 // Headings that have painted artwork. The pictures are fetched in the background as soon as the page opens;
@@ -1921,12 +1924,19 @@ function boardRows(L, n) {
   return rows.map((q, i) => '<div class="row' + (q.name.toUpperCase() === save.name ? ' me' : '') + '"><span>' + (i + 1) + '</span><span>' + esc(q.name) + '</span><span>' + (+q.score).toLocaleString() + '</span></div>').join('')
 }
 const nameForm = () => '<form class="nameform"><input maxlength="12" placeholder="YOUR NAME" aria-label="Your name for the high score list" autocomplete="nickname" autocapitalize="characters" value="' + esc(save.name) + '"><button>POST</button></form><div class="note">2–12 LETTERS OR NUMBERS · EVERYONE CAN SEE IT</div>'
+function fitReport() {      // a result card never runs under the buttons: it stops above them and scrolls inside if it has to
+  const r = $('report'); if (r.hidden) return
+  r.style.maxHeight = ''; const room = $('menu').getBoundingClientRect().top - r.getBoundingClientRect().top - 10
+  r.classList.toggle('tight', r.scrollHeight > room); if (room > 120) r.style.maxHeight = room + 'px'
+}
+addEventListener('resize', fitReport)
 function showBoard(askName) {
   const home = $('board'), end = $('reportboard')
   home.hidden = state !== 'home' || !boardUp
   if (!home.hidden && !home.querySelector('form')) home.innerHTML = '<h2>TOP SCORES · ' + esc(COURSES[level].n) + '</h2>' + boardRows(level, 5) +
     (askName ? nameForm() : save.name ? '<button class="linkbtn" id="rename">PLAYING AS ' + esc(save.name) + ' · CHANGE NAME</button>' : '')
-  if (end && boardUp && !end.querySelector('form')) end.innerHTML = '<h2>TOP SCORES</h2>' + boardRows(level, 5) + (askName ? nameForm() : '')
+  if (end && boardUp && !end.querySelector('form')) end.innerHTML = (askName ? nameForm() : '') + '<h2>TOP SCORES</h2>' + boardRows(level, askName ? 3 : 5)      // the name box comes first, where it can always be reached
+  fitReport()
 }
 async function postScore() {
   if (!save.name || score <= (save.sent[level] || 0)) return

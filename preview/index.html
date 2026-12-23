@@ -223,6 +223,7 @@ let level = 0, dist = 0, x = 0, v = 0, speed = 0
 let pipe = false, edge = 21, rivals = [], place = 1      // halfpipe race state; edge = how far out the ball can go
 let rid, cliffs = [], crevs = []                         // mountain features: ridge strength per metre, cliff and crevasse lists
 const CEILING = 4.6                                      // Crystal Cavern: how high the ball can jump before it hits the roof
+let jaws = [], fires = [], hazardGroup = null, toldJaws = false      // Santa's Workshop: nutcracker jaws across the belt, and elves with flamethrowers
 let railMesh = null, floorRamps = [], rampGroup = null, lowSide = 0, backUp = false      // the factory floor below the belt: which side the ball is down on, and the ramps that throw it back up
 let coins = [], coinMesh = null, rush = 0, goldMult = 1      // gold coins, the triple-points spell they earn, and the multiplier for the smash in hand
 let onBelt = ''
@@ -434,6 +435,18 @@ function populate(L) {
       const first = (R() * 3) | 0, two = z > C.len * .14 && R() < .75
       for (const lane of two ? [first, (first + 1 + ((R() * 2) | 0)) % 3] : [first]) mallets.push({ z, x: LANES[lane], snow: (k + lane) % 2 === 1, down: false, done: false })
       items = items.filter(o => abs(o.x) > 11 || abs(o.z - z) > 7) }
+    // nutcracker jaws: they snap shut as the ball arrives. Only a boost or a jump gets through. One lane has a boost pad, another a ramp.
+    jaws = []; fires = []
+    for (let z = 300, k = 0; z < C.len - 90; z += 235 + R() * 50, k++) { if (inZone(z) || inZone(z + 30) || inZone(z - 50)) continue
+      jaws.push({ z, shut: false }); mallets = mallets.filter(m => abs(m.z - z) > 45 && !(m.z > z - 75 && m.z < z))
+      items = items.filter(o => abs(o.x) > 11 || o.z < z - 60 || o.z > z + 8 || (o.k !== BOOST && o.k !== RAMP && (o.z < z - 14 || o.z > z - 2)))
+      const a0 = (R() * 3) | 0, b0 = (a0 + 1 + ((R() * 2) | 0)) % 3
+      items.push({ z: z - 40, x: LANES[a0], k: BOOST, i: ++n, n: 0, dir: 1 }, { z: z - 9, x: LANES[b0], k: RAMP, i: ++n, n: 0, dir: 1 }) }
+    // flamethrower elves: the jet covers half the belt. Toys standing in it are alight and burn a ball that smashes them.
+    for (let z = 215, k = 0; z < C.len - 90; z += 150 + R() * 60, k++) { if (inZone(z) || jaws.some(j => abs(j.z - z) < 55)) continue
+      const sd = k % 2 ? 1 : -1; fires.push({ z, sd, hit: false }); mallets = mallets.filter(m => abs(m.z - z) > 14)
+      items = items.filter(o => abs(o.x) > 11 || abs(o.z - z) > 5 || (o.k !== BOOST && o.k !== RAMP))
+      for (const o of items) if (abs(o.x) < 9 && o.x * sd > -.5 && o.z > z - 3 && o.z < z + 9 && [TOY, PRESENT, NUTCRACKER].includes(o.k)) o.burn = true }
   }
   if (C.chase) for (const z of [C.len - 270, C.len - 140]) items.push({ z, x: 0, k: YETI, i: ++n, n: 0, dir: 1 })
   for (const o of items) if (PTS[o.k] && o.k !== BOOST) total++
@@ -593,7 +606,7 @@ const liftX = (l, i) => l.dir * (((l.ph + i * LIFT_SPAN / 3 + clock * LIFT_SPEED
 const tarMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, color: 0x2c2430 })
 const waterMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, color: 0x1f8fb4 })
 // Painted figures for the workshop: each pose is one upright card, sized by its height, sharing the picture cache
-const BOSS_ART = {"santa-idle": 0.634, "santa-up": 0.581, "santa-throw": 0.898, "santa-dizzy": 1.031, "coal": 1.151, "doors": 0.993, "robot-idle": 0.607, "robot-up": 0.797, "robot-slam": 0.798, "robot-dizzy": 0.817, "elf-up": 0.483, "elf-down": 0.747, "snow-up": 0.517, "snow-down": 0.742}, bossGeos = {}, bossMats = {}
+const BOSS_ART = {"santa-idle": 0.634, "santa-up": 0.581, "santa-throw": 0.898, "santa-dizzy": 1.031, "coal": 1.151, "doors": 0.993, "robot-idle": 0.607, "robot-up": 0.797, "robot-slam": 0.798, "robot-dizzy": 0.817, "elf-up": 0.483, "elf-down": 0.747, "snow-up": 0.517, "snow-down": 0.742, "flame": 0.725, "jet": 3.109, "bench0": 0.892, "bench1": 0.897, "bench2": 0.967, "bench3": 0.95, "bench4": 0.967, "bench5": 1.014, "felf-aim": 0.789, "felf-fire": 1.033, "jaw-open": 0.748, "jaw-shut": 0.88}, bossGeos = {}, bossMats = {}
 function bossPose(mesh, name, tall) {
   const w = tall * BOSS_ART[name] / 2, key = name + tall
   mesh.geometry = bossGeos[key] ??= (() => { const g = tris([-w, 0, 0, w, 0, 0, w, tall, 0, -w, 0, 0, w, tall, 0, -w, tall, 0]); g.setAttribute('uv', new THREE.Float32BufferAttribute([1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 1], 2)); return g })()
@@ -601,6 +614,7 @@ function bossPose(mesh, name, tall) {
 }
 const boss3d = new THREE.Mesh(); boss3d.visible = false; boss3d.frustumCulled = false; scene.add(boss3d)
 const doors = new THREE.Mesh(); doors.visible = false; doors.frustumCulled = false; scene.add(doors)
+const burn3d = [...Array(8)].map(() => { const m = new THREE.Mesh(); m.visible = false; scene.add(m); return m })      // little flames on toys that are alight
 const coal3d = [0, 1, 2].map(() => { const m = new THREE.Mesh(); m.visible = false; scene.add(m); return m })
 const laneWarn = [0, 1, 2].map(() => { const m = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 1).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: .4, depthWrite: false })); m.visible = false; scene.add(m); return m })      // which lanes a boss is about to hit
 const coinGeo = (() => { const g = tris([-1.1, -1.1, 0, 1.1, -1.1, 0, 1.1, 1.1, 0, -1.1, -1.1, 0, 1.1, 1.1, 0, -1.1, 1.1, 0]); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1], 2)); return g })()
@@ -918,6 +932,7 @@ function buildWorld() {
   // Santa's Workshop: arrows painted on each conveyor belt, the mallet crews, and the doors at the far end
   if (beltMesh) { scene.remove(beltMesh); beltMesh.geometry.dispose(); beltMesh = null }
   if (rampGroup) { scene.remove(rampGroup); rampGroup = null }
+  if (hazardGroup) { scene.remove(hazardGroup); hazardGroup = null }
   if (railMesh) { scene.remove(railMesh); railMesh.geometry.dispose(); railMesh = null }
   if (malletGroup) { scene.remove(malletGroup); malletGroup = null }
   doors.visible = world === 'shop'; boss3d.visible = false
@@ -937,6 +952,11 @@ function buildWorld() {
       pos(z, sd * 7.9, c); pos(z + 2, sd * 7.9, d); pos(z, lat, a); pos(z + 2, lat, b); for (const q of [a, b]) q.y += .55; for (const q of [c, d]) q.y += .07; quad(a, b, c, d, [.7, .54, .16]) }      // inner face of the rail
     const rg = tris(RP); rg.setAttribute('color', new THREE.Float32BufferAttribute(RC, 3)); railMesh = new THREE.Mesh(rg, railMat); railMesh.frustumCulled = false; scene.add(railMesh)
     setTimeout(() => { if (state === 'play' && world === 'shop' && dist < 120) tell('SMASH THE TOYS!', 2) }, 2600)      // the second call-out follows the first
+    hazardGroup = new THREE.Group(); scene.add(hazardGroup); toldJaws = false
+    for (const j of jaws) { j.mesh = new THREE.Mesh(); bossPose(j.mesh, 'jaw-open', 15); pos(j.z + 1.5, 0, j.mesh.position).y -= 2.2; j.mesh.rotation.y = headingAt(j.z); hazardGroup.add(j.mesh) }
+    for (const f of fires) { const h = headingAt(f.z)
+      f.elf = new THREE.Mesh(); bossPose(f.elf, 'felf-fire', 4.4); pos(f.z, f.sd * 7.6, f.elf.position); f.elf.rotation.y = h; f.elf.scale.x = f.sd > 0 ? 1 : -1; hazardGroup.add(f.elf)
+      f.jet = new THREE.Mesh(); bossPose(f.jet, 'jet', 2.7); pos(f.z + .2, f.sd * 3, f.jet.position).y += .5; f.jet.rotation.y = h; f.jet.scale.x = f.sd > 0 ? -1 : 1; hazardGroup.add(f.jet) }
     floorRamps = []; for (let z = 230; z < COURSES[level].len - 120; z += 110) floorRamps.push(z)
     rampGroup = new THREE.Group(); scene.add(rampGroup)
     const rampGeo = geoCache.floorRamp ??= merge(partsFor({ k: RAMP, n: 0, i: 0 }).filter(q => q[0] !== 'puff'))
@@ -1242,9 +1262,10 @@ function repaint() {      // a picture has just arrived: anything already standi
 function addMesh(o) {
   const key = o.k + ':' + (o.k === SKIER || o.k === ELF ? o.i % 6 + ':' + o.i % 3 : o.k === CAR ? o.n + ':' + o.i % 2 : o.n)
   const g = geoCache[key] ??= (() => { const parts = partsFor(o), soft = parts.filter(q => q[0] === 'puff'); return { hard: merge(parts.filter(q => q[0] !== 'puff')), soft: soft.length ? mergeSoft(soft) : null } })()
-  const m = (o.k === TOY || CARD_OF[o.k] ? toyFor(o) : paintedFor(o)) || new THREE.Mesh(g.hard, flat); if (m.material === flat && g.soft) m.add(new THREE.Mesh(g.soft, snowMat))
+  const bench = world === 'shop' && abs(o.x) > 11 && !o.gold && new THREE.Mesh(); if (bench) bossPose(bench, 'bench' + (o.i + o.n) % 6, o.k === LODGE ? 6.4 : 5.2)      // on the factory floor: elves at their workbenches, facing up the line
+  const m = bench || (o.k === TOY || CARD_OF[o.k] ? toyFor(o) : paintedFor(o)) || new THREE.Mesh(g.hard, flat); if (m.material === flat && g.soft) m.add(new THREE.Mesh(g.soft, snowMat))
   pos(o.z, o.x, m.position).y += bank(o.x, o.z) - (abs(o.x) > 11 ? .25 : 0)
-  m.rotation.y = headingAt(o.z) + (o.x < -11 ? PI : 0)      // buildings turn their shop front to the road
+  m.rotation.y = headingAt(o.z) + (o.x < -11 && !bench ? PI : 0)      // buildings turn their shop front to the road
   if (o.k === CAR && o.i % 3 === 0) m.rotation.y += PI
   o.mesh = m; scene.add(m); live.push(o)
 }
@@ -1719,7 +1740,7 @@ function choose(L) {
   picker(); hud()
   $('board').innerHTML = ''; loadBoard(level)
 }
-const tipText = m => m === 'win' ? '' : world === 'shop' ? 'SNOW AND TOYS MAKE YOU GROW · DODGE THE RED PANELS · RAM THE BOSSES AT BOOST SPEED' : world === 'fair' ? 'SMASH FIREWORK CRATES FOR A ROCKET BOOST · FLATTEN THE FAIR' : world === 'iceage' ? 'SABRE-TOOTH CATS STALK YOU · TAR PITS STOP YOU DEAD · MAMMOTHS NEED A HUGE BALL' : world === 'cavern' ? 'LOW CEILING · A BOOSTED RAMP JUMP HITS THE ICICLES · SMASH CRYSTALS TO GROW' : world === 'harbor' ? 'OPEN WATER SHRINKS THE BALL · STEER ROUND IT OR JUMP IT' : world === 'ridge' ? 'TIME THE SKI LIFTS · RAMP OR BOOST OVER THE GAPS' : world === 'space' ? 'LOW GRAVITY · RAMPS SEND YOU FLYING · FINISH ON THE LAKE' : world === 'city' ? 'GROW ON THE MOUNTAIN · THEN FLATTEN DOWNTOWN' : world === 'candy' ? 'MOLTEN CARAMEL MELTS ANY BALL · STEER ROUND IT OR JUMP IT' : world === 'pole' ? 'REINDEER AND SANTA CANNOT BE SMASHED · DODGE THEM' : COURSES[level].chase ? 'OUTRUN THE AVALANCHE · EVERY HIT LETS IT CATCH UP' : mtn ? 'LAND CLIFF JUMPS ON THE POWDER · CROSS CREVASSES AT SPEED' : pipe ? 'RACE FIVE SNOWMOBILES TO THE BOTTOM · STEER INTO THE TURNS TO STAY IN THE PIPE' : m === 'over' ? 'STAY ON THE WHITE POWDER TO GROW' : 'HOLD LEFT OR RIGHT TO STEER · POWDER GROWS FAST, DEEP SNOW GROWS SLOW'
+const tipText = m => m === 'win' ? '' : world === 'shop' ? 'BOOST OR JUMP THROUGH THE JAWS · STEER ROUND THE FLAMES · RAM THE BOSSES AT BOOST SPEED' : world === 'fair' ? 'SMASH FIREWORK CRATES FOR A ROCKET BOOST · FLATTEN THE FAIR' : world === 'iceage' ? 'SABRE-TOOTH CATS STALK YOU · TAR PITS STOP YOU DEAD · MAMMOTHS NEED A HUGE BALL' : world === 'cavern' ? 'LOW CEILING · A BOOSTED RAMP JUMP HITS THE ICICLES · SMASH CRYSTALS TO GROW' : world === 'harbor' ? 'OPEN WATER SHRINKS THE BALL · STEER ROUND IT OR JUMP IT' : world === 'ridge' ? 'TIME THE SKI LIFTS · RAMP OR BOOST OVER THE GAPS' : world === 'space' ? 'LOW GRAVITY · RAMPS SEND YOU FLYING · FINISH ON THE LAKE' : world === 'city' ? 'GROW ON THE MOUNTAIN · THEN FLATTEN DOWNTOWN' : world === 'candy' ? 'MOLTEN CARAMEL MELTS ANY BALL · STEER ROUND IT OR JUMP IT' : world === 'pole' ? 'REINDEER AND SANTA CANNOT BE SMASHED · DODGE THEM' : COURSES[level].chase ? 'OUTRUN THE AVALANCHE · EVERY HIT LETS IT CATCH UP' : mtn ? 'LAND CLIFF JUMPS ON THE POWDER · CROSS CREVASSES AT SPEED' : pipe ? 'RACE FIVE SNOWMOBILES TO THE BOTTOM · STEER INTO THE TURNS TO STAY IN THE PIPE' : m === 'over' ? 'STAY ON THE WHITE POWDER TO GROW' : 'HOLD LEFT OR RIGHT TO STEER · POWDER GROWS FAST, DEEP SNOW GROWS SLOW'
 function mode(m) {
   state = m; side = 0; finger = null; keys = {}
   const menu = m !== 'play'
@@ -1771,7 +1792,7 @@ const HEADING = { 'PAUSED': 'paused', 'MELTED!': 'melted', 'COURSE CLEAR!': 'cle
   '1ST PLACE!': 'place1', '2ND PLACE!': 'place2', '3RD PLACE!': 'place3', '4TH PLACE!': 'place4', '5TH PLACE!': 'place5', '6TH PLACE!': 'place6',
   'WHITE GROWS · GRAY MELTS': 'whitegrows', 'CLIFFS AHEAD · LAND ON POWDER': 'cliffs', 'STAY ON THE RIDGE!': 'ridge', 'OUTRUN THE AVALANCHE!': 'avalanche', 'RACE!  CATCH THE SNOWMOBILES': 'race',
   'DODGE THE REINDEER AND SANTA!': 'reindeer', 'WATCH FOR LAVA!': 'lava', 'WATCH THE SKI LIFTS!': 'skilifts', 'MIND THE OPEN WATER!': 'openwater', 'INTO THE CAVERN!': 'cavern',
-  'WELCOME TO THE ICE AGE!': 'iceage', 'GOLD RUSH!  3X POINTS': 'goldrush', 'SMASH THE TOYS!': 'smashtoys', 'SNOW AND TOYS MAKE YOU GROW': 'snowtoys', 'BOSS: TIN ROBOT!': 'bossrobot', 'FINAL BOSS: SANTA!': 'bosssanta', 'WORKSHOP WRECKED!': 'wrecked', 'GROW BIG · FLATTEN DOWNTOWN!': 'downtown', 'ALL THE FUN OF THE FAIR!': 'fair', 'LOW GRAVITY!  HOLD ON': 'lowgravity' }
+  'WELCOME TO THE ICE AGE!': 'iceage', 'GOLD RUSH!  3X POINTS': 'goldrush', 'SMASH THE TOYS!': 'smashtoys', 'FACTORY FLOOR!': 'factoryfloor', 'BACK ON THE BELT!': 'backbelt', 'FIRE!': 'fire', 'WATCH THE JAWS!': 'jaws', 'SNOW AND TOYS MAKE YOU GROW': 'snowtoys', 'BOSS: TIN ROBOT!': 'bossrobot', 'FINAL BOSS: SANTA!': 'bosssanta', 'WORKSHOP WRECKED!': 'wrecked', 'GROW BIG · FLATTEN DOWNTOWN!': 'downtown', 'ALL THE FUN OF THE FAIR!': 'fair', 'LOW GRAVITY!  HOLD ON': 'lowgravity' }
 const headingArt = {}
 for (const text in HEADING) { const img = headingArt[text] = new Image(); img.decoding = 'async'; img.src = 'hd-' + HEADING[text] + '.png' }
 const plain = text => text.replace(/ +/g, ' ')
@@ -1908,7 +1929,8 @@ function smash(o) {
   if (o.k === FIREWORK) { boost = 2.2; flashScreen(['#ff6fa3', '#ffe058', '#63cdbd', '#5fa8e8'][o.i % 4], .35); tell('FIREWORKS!  WHOOSH', 1); sfx.whoosh() }      // a crate of rockets goes off under the ball
   if ((o.k === SKIER || o.k === ELF) && random() < .35) sfx.scream()
   if (o.gold) { goldMult = 3; flashScreen('#ffd24a', .35); sfx.coin() }
-  reward(o.k, o.gold ? 'GOLD HOUSE ×3' : world === 'city' && o.z > townAt && o.k === HOUSE ? (o.n % 2 ? 'FIRE STATION' : 'APARTMENTS') : world === 'city' && o.z > townAt && o.k === LODGE ? 'OFFICE TOWER' : world === 'city' && o.k === CAR && o.n % 2 === 0 ? 'TAXI' : world === 'fair' && o.k === LODGE ? (o.n % 2 ? 'CAROUSEL' : 'CIRCUS TENT') : world === 'fair' && o.k === HOUSE ? (o.n % 2 ? 'TICKET BOOTH' : 'COCOA STALL') : o.k === HOUSE && world === 'candy' ? 'GINGERBREAD HOUSE' : o.k === HOUSE && world === 'pole' ? (o.n % 2 ? 'ELF HOME' : 'ELF WORKSHOP') : o.k === LODGE && world === 'candy' ? 'PAGODA' : o.k === LODGE && world === 'pole' ? "SANTA'S HALL" : o.k === SNOWMAN && world === 'candy' ? 'MOCHI' : o.k === HOUSE && mtn ? 'CABIN' : o.k === SHOP ? stores[o.n] : o.k === CAR && o.i % 2 === 0 ? 'SNOW VAN' : NAME[o.k])
+  if (o.burn) { s *= .9; combo = 0; flashScreen('#ff7a1f', .3); tell('HOT TOY!  IT WAS ON FIRE', 1.1) }
+  reward(o.k, o.gold ? 'GOLD HOUSE ×3' : world === 'shop' && abs(o.x) > 11 ? 'ELF WORKBENCH' : world === 'city' && o.z > townAt && o.k === HOUSE ? (o.n % 2 ? 'FIRE STATION' : 'APARTMENTS') : world === 'city' && o.z > townAt && o.k === LODGE ? 'OFFICE TOWER' : world === 'city' && o.k === CAR && o.n % 2 === 0 ? 'TAXI' : world === 'fair' && o.k === LODGE ? (o.n % 2 ? 'CAROUSEL' : 'CIRCUS TENT') : world === 'fair' && o.k === HOUSE ? (o.n % 2 ? 'TICKET BOOTH' : 'COCOA STALL') : o.k === HOUSE && world === 'candy' ? 'GINGERBREAD HOUSE' : o.k === HOUSE && world === 'pole' ? (o.n % 2 ? 'ELF HOME' : 'ELF WORKSHOP') : o.k === LODGE && world === 'candy' ? 'PAGODA' : o.k === LODGE && world === 'pole' ? "SANTA'S HALL" : o.k === SNOWMAN && world === 'candy' ? 'MOCHI' : o.k === HOUSE && mtn ? 'CABIN' : o.k === SHOP ? stores[o.n] : o.k === CAR && o.i % 2 === 0 ? 'SNOW VAN' : NAME[o.k])
   if (o.k >= CAR && o.k !== SNOWMAN) { shake = max(shake, o.k === LODGE ? .5 : .22); flashScreen('#fff3b0', o.k === LODGE ? .3 : .12) }
   if (o.mesh) {
     if (o.k === CAR) tumble(o); else shatter(partsFor(o), o.mesh.position, o.mesh.rotation.y, 1, o.k === LODGE ? 1.5 : 1)
@@ -2025,9 +2047,9 @@ function update(dt) {
       if (air <= 0) { if (abs(x) < 8.4) { backUp = false; lowSide = 0 } else { air = .01; vz = 9 } } }
     else if (air <= 0) {
       if (lowSide) { if (abs(x) < 9.8) x = lowSide * 9.8
-        if (arena || floorRamps.some(z => dist > z && dist < z + 5)) { backUp = true; air = .01; vz = 13; airTime = airMax = 0; cliffJump = false; sfx.whoosh(); tell('BACK ON THE BELT!', 1.1) } }
+        if (arena || floorRamps.some(z => dist > z && dist < z + 5)) { backUp = true; air = .01; vz = 13; airTime = airMax = 0; cliffJump = false; sfx.whoosh(); tell('BACK ON THE BELT!', 1.3) } }
       else if (arena) x = clamp(x, -8.1, 8.1)      // the rails are up during a boss fight
-      else if (abs(x) > 9) { lowSide = sign(x); tell('FACTORY FLOOR!  SMASH THE WORKBENCHES', 1.4); sfx.land() }
+      else if (abs(x) > 9) { lowSide = sign(x); tell('FACTORY FLOOR!', 1.6); sfx.land() }
     }
     const belt = !lowSide && air <= 0 && belts.find(l => dist > l.z && dist < l.z + l.len)
     if (belt) { if (belt.type === 'R') x += 3.4 * dt; else if (belt.type === 'L') x -= 3.4 * dt; else if (belt.type === 'F') speed += 9 * dt; else speed -= speed * .55 * dt }
@@ -2038,6 +2060,15 @@ function update(dt) {
       if (dist > m.z + 6 || air > 1.2 || abs(x - m.x) > 1.7 + rb * .6) continue
       if (s >= 3.4) { m.done = true; m.mesh.visible = m.pad.visible = false; smashed++; reward(ELF, m.snow ? 'MALLET SNOWMAN' : 'MALLET ELF'); pos(m.z + 2.8, m.x, vec).y += 1.5; shatter(partsFor({ k: m.snow ? SNOWMAN : ELF, n: 0, i: 0 }), vec, headingAt(m.z), 1.4, 1.2) }
       else { s *= .8; speed *= .55; combo = 0; shake = .5; flashScreen('#ff465a', .3); tell('WHACK!  DODGE THE MALLETS', 1.2); sfx.bonk(); puff(16, 2, 1.5) } }
+    for (const j of jaws) { if (j.shut) continue
+      if (!toldJaws && dist > j.z - 85 && !lowSide) { toldJaws = true; tell('WATCH THE JAWS!', 2) }
+      if (dist < j.z - 1.5) continue
+      j.shut = true; bossPose(j.mesh, 'jaw-shut', 12.6); shake = max(shake, .5); thump(45, .7, .4); burst('bandpass', 1200, 4, .4, .12)
+      for (const o of live) if (!o.hit && abs(o.x) < 9 && abs(o.z - j.z) < 7 && PTS[o.k] && o.k !== BOOST && o.k !== RAMP) { o.hit = true; shatter(partsFor(o), o.mesh.position, o.mesh.rotation.y, 1, 1) }      // toys caught in the jaws are splinters
+      if (lowSide || abs(x) > 8.6 || air > .6 || boost > 0) { if (!lowSide) { score += 500; feed('THROUGH THE JAWS', 500) } continue }
+      s *= .74; speed *= .4; combo = 0; flashScreen('#ff465a', .35); tell('CHOMP!  BOOST OR JUMP THROUGH', 1.4); sfx.bonk(); puff(22, 3, 1.6) }
+    for (const f of fires) { if (f.hit || lowSide || air > 1.6 || abs(dist - f.z) > 1.3 + rb * .4 || x * f.sd < -.6 - rb * .5) continue
+      f.hit = true; s *= .86; combo = 0; flashScreen('#ff7a1f', .35); tell('FIRE!', 1.1); sfx.melt(); pos(dist, x, vec).y += rb; cloud(vec, 6, rb, 4, 1.4 + rb) }
     // the bosses: each backs away down the belt, attacking the lanes; ram him at boost speed three times
     for (const B of bosses) { if (B.done) continue
       if (!B.on) { if (dist > B.z0) { B.on = true; B.z = dist + 34; B.t = 2.4; B.state = 'idle'; tell(B.santa ? 'FINAL BOSS: SANTA!' : 'BOSS: TIN ROBOT!', 2.6); sfx.whoosh(); shake = .4 } continue }
@@ -2291,11 +2322,14 @@ function draw(dt) {
       if (B.done) boss3d.position.y -= (2 - B.fall) * 3 }
     laneWarn.forEach((m, i) => { m.visible = !!B && !B.done && B.state === 'wind' && B.lanes[i] && state === 'play'
       if (m.visible) { const len = max(6, B.z - dist - 1); pos(dist + 1 + len / 2, LANES[i], m.position).y += .2; m.rotation.y = headingAt(dist + len / 2); m.scale.z = len; m.material.opacity = .3 + .2 * sin(time * 14) } })
+    for (const f of fires) if (f.jet && f.z > dist - 20 && f.z < dist + 220) { f.jet.scale.y = .85 + .25 * sin(time * 23 + f.z); f.jet.scale.x = (f.sd > 0 ? -1 : 1) * (.94 + .08 * sin(time * 17 + f.z)) }
+    { let n = 0; for (const o of live) if (o.burn && !o.hit && o.mesh && n < burn3d.length) { const m = burn3d[n++]; m.visible = true; bossPose(m, 'flame', 2.2); m.position.copy(o.mesh.position); m.position.y += 1.6; m.rotation.y = o.mesh.rotation.y; m.scale.y = .85 + .3 * sin(time * 19 + o.z) }
+      for (; n < burn3d.length; n++) burn3d[n].visible = false }
     coal3d.forEach((m, i) => { const q = coals[i]; m.visible = !!q && !q.hit; if (m.visible) { bossPose(m, 'coal', 2.4); pos(q.z, q.x, m.position); m.rotation.set(0, headingAt(q.z), time * 5 + i) } })
     for (const m of mallets) if (!m.done && m.z > dist - 20 && m.z < dist + 200) { m.pad.material.opacity = m.down ? .12 : m.z - dist < 45 ? .35 + .25 * sin(time * 12) : .25
       if (!m.down) m.mesh.rotation.z = sin(time * 6 + m.z) * (m.z - dist < 30 ? .09 : .03) }      // winding up
     if (doors.visible && dist > COURSES[level].len - 9) { doors.visible = false; pos(COURSES[level].len - 3, 0, vec).y += 3; shatter(partsFor({ k: CRATE, n: 0, i: 0 }), vec, 0, 3, 2); sfx.wood?.(true) }
-  } else { boss3d.visible = false; for (const m of [...laneWarn, ...coal3d]) m.visible = false }
+  } else { boss3d.visible = false; for (const m of [...laneWarn, ...coal3d, ...burn3d]) m.visible = false }
   if (lavaMat.map) lavaMat.map.offset.y = time * .04      // the caramel creeps
   auroras.forEach((a, i) => { if (a.visible) a.material.opacity = .34 + .2 * sin(time * .5 + i * 2) })
   avalanche.visible = !!COURSES[level].chase && state !== 'home'

@@ -92,9 +92,10 @@ button:disabled{opacity:.4}
 #a2hs{display:flex;align-items:center;gap:8px;max-width:min(360px,90%);background:#0d1730cc;border:1px solid #f6c445aa;border-radius:6px;padding:5px 6px 5px 10px;font-size:12px;line-height:1.25;text-align:left;pointer-events:auto}#a2hs[hidden]{display:none}
 #a2hs button{min-width:28px;width:28px;height:28px;border:0;background:none;font-size:14px}
 #course i{display:block;font-style:normal;color:var(--gold);font-size:13px}#report .daily{color:var(--gold)}#report .daily img{display:block;margin:8px auto 1px;height:24px;width:auto}
-#go,#courses{font-family:'Kanit','Arial Black',Impact,sans-serif;font-weight:900;font-style:italic;letter-spacing:0;white-space:nowrap}      /* bold slanted lettering to sit with the logo */
+#row2{display:flex;gap:10px;justify-content:center}#share2{display:inline-block}#share2[hidden]{display:none}
+#go,#courses,#share2{font-family:'Kanit','Arial Black',Impact,sans-serif;font-weight:900;font-style:italic;letter-spacing:0;white-space:nowrap}      /* bold slanted lettering to sit with the logo */
 #go{background:var(--gold);color:var(--ink);border:0;font-size:25px;width:min(270px,70vw);height:60px;text-shadow:none;box-shadow:0 5px 0 #b46a1c}
-#courses{height:38px;padding:0 18px;font-size:15px}
+#courses,#share2{height:38px;padding:0 18px;font-size:15px}
 #tip{font-size:15px;text-align:center;padding:0 8%}
 @media(max-height:640px){#board{display:none}}
 @media(max-height:520px){#logo{top:2%}#logo img{width:auto;height:34vh}#menu{flex-direction:row;justify-content:center;flex-wrap:wrap;bottom:3%}#tip{display:none}#report{top:58px;padding:8px;line-height:1.25}#report h1{font-size:30px}#go{height:46px;width:200px}}
@@ -133,7 +134,7 @@ button:disabled{opacity:.4}
   <div id="menu">
     <div id="pick"><button id="prev" aria-label="Previous course">◀︎</button><div id="course"></div><button id="nextc" aria-label="Next course">▶︎</button></div>
     <button id="go">ROLL OUT ▶︎</button>
-    <button id="courses" hidden>COURSES</button>
+    <div id="row2"><button id="courses" hidden>COURSES</button><button id="share2" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="margin-right:6px;vertical-align:-2px"><path d="M12 15V3M7.5 7.5 12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>SHARE</button></div>
     <div id="tip"></div>
     <div id="a2hs" hidden><span id="a2hstext"></span><button id="a2hsok" aria-label="Dismiss this tip">✕</button></div>
   </div>
@@ -1347,15 +1348,33 @@ const laneMark = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 60).rotateX(-PI / 2
 // ───────────────────────── debris ─────────────────────────
 // Smashed things break into their parts, which tumble away down the hill.
 const debris = [], spare = []
-function fling(shape, sx, sy, sz, at, colr, power, life = 1.5, whole) {      // `whole`: throw an entire ready-made mesh (a car body) instead of one shape
+function fling(shape, sx, sy, sz, at, colr, power, life = 1.5, whole, mat) {      // `whole`: throw an entire ready-made mesh (a car body) instead of one shape
   if (debris.length > 230) { const old = debris.shift(); scene.remove(old.m); spare.push(old.m) }
   const m = spare.pop() || new THREE.Mesh()
-  m.geometry = whole || BASE[shape]; m.material = whole ? flat : solidMat(colr); m.scale.set(sx, sy, sz); m.position.copy(at)
+  m.geometry = whole || BASE[shape]; m.material = mat || (whole ? flat : solidMat(colr)); m.scale.set(sx, sy, sz); m.position.copy(at)
   m.rotation.set(random() * 6, random() * 6, random() * 6)
   const t = headingAt(dist), fwd = speed * (.45 + random() * .75), out = (random() - .5) * 16 * power
   scene.add(m)
   debris.push({ m, vx: sin(t) * fwd - cos(t) * out, vy: (3 + random() * 11) * power - clamp(gr[min(N - 1, dist | 0)], 0, .2) * fwd, vz: cos(t) * fwd + sin(t) * out,
     ax: (random() - .5) * 12, ay: (random() - .5) * 12, az: (random() - .5) * 12, life, full: life, sx, sy, sz })
+}
+// Painted things break into pieces of their own picture: the image is cut into a grid of shards that tumble away.
+const shardGeos = {}, SH_C = 3, SH_R = 4
+function shards(mesh, power) {
+  const g = mesh.geometry; if (!g.boundingBox) g.computeBoundingBox()
+  const bb = g.boundingBox, W = (bb.max.x - bb.min.x) * abs(mesh.scale.x), H = bb.max.y - bb.min.y, flip = mesh.scale.x < 0 ? -1 : 1
+  for (let c = 0; c < SH_C; c++) for (let r = 0; r < SH_R; r++) {
+    const geo = shardGeos[c + ',' + r] ??= (() => { const u0 = 1 - c / SH_C, u1 = 1 - (c + 1) / SH_C, v0 = r / SH_R, v1 = (r + 1) / SH_R
+      const q = tris([-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, -.5, 0, .5, .5, 0, -.5, .5, 0]); q.setAttribute('uv', new THREE.Float32BufferAttribute([u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1], 2)); return q })()
+    vec2.set(flip * (-W / 2 + (c + .5) * W / SH_C), bb.min.y + (r + .5) * H / SH_R, 0).applyAxisAngle(UP, mesh.rotation.y).add(mesh.position)
+    fling('box', flip * W / SH_C, H / SH_R, 1, vec2, 0, power, 1.6, geo, mesh.material)
+    const d = debris[debris.length - 1]; d.m.rotation.set(0, mesh.rotation.y, 0); d.ax *= .5; d.az *= .5 }      // starts as the picture, then comes apart
+}
+function breakUp(o, power) {
+  const m = o.mesh, painted = m && m.material !== flat && m.material.map
+  if (painted) shards(m, power)
+  if (!painted || m.children.length) shatter(partsFor(o), m.position, m.rotation.y, 1, power)      // buildings also throw the solid pieces of their core
+  else puff(10, 2, 1.2)
 }
 function shatter(parts, origin, turn, scale, power) {
   for (const [shape, sx, sy, sz, lx, ly, lz, colr] of parts) {
@@ -1751,7 +1770,7 @@ function mode(m) {
   $('pause').hidden = menu; $('share').hidden = !menu; $('veil').hidden = !menu; $('menu').hidden = !menu      // the share button shows whenever the game is not running
   $('logo').hidden = m !== 'home'; $('pick').hidden = m !== 'home'
   $('report').hidden = m === 'home' || m === 'play'
-  $('courses').hidden = m === 'home' || m === 'play'
+  $('courses').hidden = m === 'home' || m === 'play'; $('share2').hidden = m === 'home' || m === 'play'      // a labelled share button beside COURSES on the pause and result screens
   $('info').textContent = ''; $('arrows').hidden = true
   $('go').disabled = false
   $('go').textContent = m === 'pause' ? 'RESUME ▶︎' : m === 'over' ? 'TRY AGAIN ▶︎' : m === 'win' ? (nextCourse() !== null ? 'NEXT COURSE ▶︎' : 'ROLL AGAIN ▶︎') : 'ROLL OUT ▶︎'
@@ -1831,6 +1850,7 @@ function homeScreenTip() {      // once, for people playing in a browser tab
   $('a2hstext').textContent = ios ? 'FULL SCREEN: TAP SAFARI\'S SHARE BUTTON, THEN "ADD TO HOME SCREEN"' : 'FULL SCREEN: BROWSER MENU, THEN "ADD TO HOME SCREEN"'
   $('a2hs').hidden = false
 }
+$('share2').onclick = () => $('share').onclick()
 $('a2hsok').onclick = () => { $('a2hs').hidden = true; save.a2hs = 1; store(); sfx.click() }
 // Today's best score on each course, from the same scores service. Nothing is shown for a course nobody has scored on today.
 let daily = {}, dailyAt = 0
@@ -1936,7 +1956,7 @@ function smash(o) {
   reward(o.k, o.gold ? 'GOLD HOUSE ×3' : world === 'shop' && abs(o.x) > 11 ? 'ELF WORKBENCH' : world === 'city' && o.z > townAt && o.k === HOUSE ? (o.n % 2 ? 'FIRE STATION' : 'APARTMENTS') : world === 'city' && o.z > townAt && o.k === LODGE ? 'OFFICE TOWER' : world === 'city' && o.k === CAR && o.n % 2 === 0 ? 'TAXI' : world === 'fair' && o.k === LODGE ? (o.n % 2 ? 'CAROUSEL' : 'CIRCUS TENT') : world === 'fair' && o.k === HOUSE ? (o.n % 2 ? 'TICKET BOOTH' : 'COCOA STALL') : o.k === HOUSE && world === 'candy' ? 'GINGERBREAD HOUSE' : o.k === HOUSE && world === 'pole' ? (o.n % 2 ? 'ELF HOME' : 'ELF WORKSHOP') : o.k === LODGE && world === 'candy' ? 'PAGODA' : o.k === LODGE && world === 'pole' ? "SANTA'S HALL" : o.k === SNOWMAN && world === 'candy' ? 'MOCHI' : o.k === HOUSE && mtn ? 'CABIN' : o.k === SHOP ? stores[o.n] : o.k === CAR && o.i % 2 === 0 ? 'SNOW VAN' : NAME[o.k])
   if (o.k >= CAR && o.k !== SNOWMAN) { shake = max(shake, o.k === LODGE ? .5 : .22); flashScreen('#fff3b0', o.k === LODGE ? .3 : .12) }
   if (o.mesh) {
-    if (o.k === CAR) tumble(o); else shatter(partsFor(o), o.mesh.position, o.mesh.rotation.y, 1, o.k === LODGE ? 1.5 : 1)
+    if (o.k === CAR) tumble(o); else breakUp(o, o.k === LODGE ? 1.5 : 1)
     vec.copy(o.mesh.position); vec.y += 1 + HALF[o.k] * .5
     cloud(vec, 8 + (HALF[o.k] * 4 | 0), 1 + HALF[o.k], 3 + HALF[o.k], 1.6 + HALF[o.k] * .9)      // a soft burst of powder, bigger for bigger things
   }
@@ -2067,7 +2087,7 @@ function update(dt) {
       if (!toldJaws && dist > j.z - 85 && !lowSide) { toldJaws = true; tell('WATCH THE JAWS!', 2) }
       if (dist < j.z - 1.5) continue
       j.shut = true; bossPose(j.mesh, 'jaw-shut', 38.4); shake = max(shake, .5); thump(45, .7, .4); burst('bandpass', 1200, 4, .4, .12)
-      for (const o of live) if (!o.hit && abs(o.x) < 9 && abs(o.z - j.z) < 7 && PTS[o.k] && o.k !== BOOST && o.k !== RAMP) { o.hit = true; shatter(partsFor(o), o.mesh.position, o.mesh.rotation.y, 1, 1) }      // toys caught in the jaws are splinters
+      for (const o of live) if (!o.hit && abs(o.x) < 9 && abs(o.z - j.z) < 7 && PTS[o.k] && o.k !== BOOST && o.k !== RAMP) { o.hit = true; breakUp(o, 1) }      // toys caught in the jaws are splinters
       if (lowSide || abs(x) > 8.6 || air > .6 || boost > 0) { if (!lowSide) { score += 500; feed('THROUGH THE JAWS', 500) } continue }
       s *= .74; speed *= .4; combo = 0; flashScreen('#ff465a', .35); tell('CHOMP!  BOOST OR JUMP THROUGH', 1.4); sfx.bonk(); puff(22, 3, 1.6) }
     for (const f of fires) { if (f.hit || lowSide || air > 1.6 || abs(dist - f.z) > 1.3 + rb * .4 || x * f.sd < -.6 - rb * .5) continue

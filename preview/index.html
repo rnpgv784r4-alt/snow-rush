@@ -1239,16 +1239,16 @@ function paintedFor(o) {
       if (top === 'point') { const k = 1.06; P.push(ax * k, He, az * k, bx * k, He, bz * k, 0, Hr, 0); U.push(0, ve, 1, ve, .5, 1) } }      // every face of a pointed roof carries the painted roof
     if (top === 'gable') for (const sx of [1, -1]) { P.push(sx * f, He, sx * f, sx * f, He, -sx * f, sx * f, Hr, 0); U.push(0, ve, 1, ve, .5, 1) }      // the two gable ends
     const g = tris(P); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); return g })()
-  const core = paintGeos[key + 'core'] ??= (() => { const P = [], C = [], quad = (p, q, r, s2, col) => { P.push(...p, ...q, ...r, ...p, ...r, ...s2); for (let n = 0; n < 6; n++) C.push(...col) }
-    const edge = gold ? [.8, .6, .12] : [.82, .88, 1], under = gold ? [.54, .37, .05] : [.35, .23, .16]
-    if (top === 'gable') { const xo = f + .5, zo = f + .55, th = .42, rise = (Hr - He) / f, ye = He - .55 * rise + .12, yr = Hr + .12      // two slabs of snow, thick at the edges, overhanging the walls
-      for (const sz of [1, -1]) { const a = [-xo, yr + th, 0], b = [xo, yr + th, 0], c = [xo, ye + th, sz * zo], d = [-xo, ye + th, sz * zo], a2 = [-xo, yr, 0], b2 = [xo, yr, 0], c2 = [xo, ye, sz * zo], d2 = [-xo, ye, sz * zo]
-        quad(a, b, c, d, snowTop); quad(d, c, c2, d2, edge); quad(b, b2, c2, c, edge); quad(a, d, d2, a2, edge); quad(a2, d2, c2, b2, under) } }
-    else if (top === 'flat') { const xo = f * 1.04, y0 = He, y1 = He + H * .035, col = lid ? [new THREE.Color(lid).r, new THREE.Color(lid).g, new THREE.Color(lid).b] : snowTop      // a flat roof under a slab of snow
-      quad([-xo, y1, -xo], [-xo, y1, xo], [xo, y1, xo], [xo, y1, -xo], col); for (const [ax, az, bx, bz] of [[xo, xo, xo, -xo], [xo, -xo, -xo, -xo], [-xo, -xo, -xo, xo], [-xo, xo, xo, xo]]) quad([ax, y0, az], [bx, y0, bz], [bx, y1, bz], [ax, y1, az], edge) }
-    else { const r = .55; quad([-r, Hr - .1, -r], [-r, Hr - .1, r], [r, Hr - .1, r], [r, Hr - .1, -r], snowTop) }      // a pointed roof keeps its painted faces; just a dab of snow at the tip
-    const g = tris(P); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals(); return g })()
-  const m = new THREE.Mesh(geo, mat); m.add(new THREE.Mesh(core, gold || (top === 'flat' && lid) ? flat : snowMat))      // snow on the roof is the same soft, bright snow as on the first course's chalets
+  // Snow packed on the roof: overlapping rounded drifts, the same soft snow as on the first course's chalets, heaped along each slope and over the eaves.
+  const core = paintGeos[key + 'core'] ??= (() => { const S = [], w = '#ffffff', drift = (sx, sy, sz, x, y, z) => S.push(['puff', sx, sy, sz, x, y, z, w])
+    if (top === 'gable') { for (const sz of [1, -1]) for (let n = 0; n < 4; n++) { const q = (n + .6) / 4, wob = n % 2 ? .25 : -.2      // four drifts down each slope, the lowest bulging out past the wall
+        drift(W * (1.08 + .05 * n), 1 + .12 * n, f * .62, wob, Hr + (He - Hr) * q + .1, sz * (f + .35) * q) }
+      drift(W * 1.1, 1.15, f * .7, 0, Hr + .12, 0); for (const sx of [1, -1]) drift(1.3, .9, W * .5, sx * (f + .15), He + .25, 0) }      // a rounded cap along the ridge, and a lip over each gable
+    else if (top === 'flat') { drift(W * 1.12, H * .05 + .9, W * 1.12, 0, He + .15, 0)      // a deep blanket, with mounds piled on it
+      for (const [qx, qz, sc] of [[-.26, .22, .55], [.24, -.2, .62], [.2, .28, .4], [-.22, -.26, .46]]) drift(W * sc, 1.1 + sc, W * sc, qx * W, He + .45, qz * W) }
+    else { drift(W * .5, 1.1, W * .5, 0, Hr - .25, 0); for (const [qx, qz] of [[1, 1], [1, -1], [-1, -1], [-1, 1]]) drift(W * .42, .8, W * .42, qx * f * .8, He + .2, qz * f * .8) }      // a cap on the point and a drift on each corner of the eaves
+    return mergeSoft(S) })()
+  const m = new THREE.Mesh(geo, mat); m.add(new THREE.Mesh(core, snowMat))
   return m
 }
 // the solid core of each painted building: width as a share of the picture, where the walls stop, and what sits on top

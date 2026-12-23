@@ -1308,9 +1308,9 @@ function toyFor(o) {
 const MODELS = { bear: { scale: 2 }, deer: { scale: 2.1 }, goat: { scale: 2 }, yeti: { scale: 2.5 }, reindeer: { scale: 2.6 },
   snowman: { scale: 2.5 }, toypenguin: { scale: 3.1 }, hpenguin: { scale: 3.1 }, seal: { scale: 2.5 }, mammoth: { scale: 1.9 }, sabre: { scale: 2.5 }, ski0: { scale: 1.9 }, ski1: { scale: 1.9 }, ski2: { scale: 1.9 }, elf: { scale: 1.55, clip: 'walk' },
   duck: { scale: 4 }, ragdoll: { scale: 1.8 }, teddy: { scale: 1.7 }, jack: { scale: 1.9 }, horse: { scale: 2.4 }, rover: { scale: 1.7 }, bat: { scale: 2.6 }, santa: { scale: 11 }, robot: { scale: 8.7 },
-  bus: { scale: 2.02 }, tent: { scale: 1.12 }, tent1: { scale: 1.12 }, sled0: { scale: 1.18 }, sled1: { scale: 1.85 }, car0: { scale: 1.85 }, car1: { scale: 1.59 }, car2: { scale: 1.46 }, car3: { scale: 2.38 }, car4: { scale: 1.72 }, tank: { scale: 2.81 }, sleigh: { scale: 2.4, clip: 'fly' } }
-const TOY_MODEL = { 'n-duck': 'duck', 'n-bear': 'teddy', 'n-jack': 'jack', 'n-horse': 'horse', doll: 'ragdoll', penguin: 'toypenguin' }
-const KIND_MODEL = { [BEAR]: 'bear', [DEER]: 'deer', [GOAT]: 'goat', [YETI]: 'yeti', [SNOWMAN]: 'snowman', [PENGUIN]: 'hpenguin', [SEAL]: 'seal', [MAMMOTH]: 'mammoth', [SABRE]: 'sabre', [ELF]: 'elf', [ROVER]: 'rover', [BAT]: 'bat', [TANK]: 'tank', [BUS]: 'bus', [TENT]: 'tent' }
+  bus: { scale: 2.02 }, tent: { scale: 1.12 }, tent1: { scale: 1.12 }, sled0: { scale: 1.18 }, sled1: { scale: 1.85 }, car0: { scale: 1.85 }, car1: { scale: 1.59 }, car2: { scale: 1.46 }, car3: { scale: 2.38 }, car4: { scale: 1.72 }, tank: { scale: 2.81 }, sleigh: { scale: 2.4, clip: 'fly' }, popcorn: { scale: 1.47 }, boat: { scale: 2.61 }, minecart: { scale: 3.24 }, sat: { scale: 2.06 }, gondola: { scale: 2.95 }, train: { scale: 0.97 } }
+const TOY_MODEL = { 'n-train': 'train', 'n-duck': 'duck', 'n-bear': 'teddy', 'n-jack': 'jack', 'n-horse': 'horse', doll: 'ragdoll', penguin: 'toypenguin' }
+const KIND_MODEL = { [BEAR]: 'bear', [DEER]: 'deer', [GOAT]: 'goat', [YETI]: 'yeti', [SNOWMAN]: 'snowman', [PENGUIN]: 'hpenguin', [SEAL]: 'seal', [MAMMOTH]: 'mammoth', [SABRE]: 'sabre', [ELF]: 'elf', [ROVER]: 'rover', [BAT]: 'bat', [TANK]: 'tank', [BUS]: 'bus', [TENT]: 'tent', [POPCORN]: 'popcorn', [BOAT]: 'boat', [MINECART]: 'minecart', [SAT]: 'sat', [GONDOLA]: 'gondola' }
 const modelId = o => typeof o.k === 'string' ? (o.k === 'fly' ? 'reindeer' : o.k) : o.k === SKIER ? 'ski' + o.i % 3 : o.k === CAR ? 'car' + o.i % 5 : o.k === SLED ? 'sled' + o.i % 2 : o.k === TENT && o.i % 2 ? 'tent1' : o.k === TOY ? TOY_MODEL[TOY_NAMES[o.i % TOY_NAMES.length]] : KIND_MODEL[o.k]
 const FACES_YOU = new Set([SKIER, ELF, SNOWMAN, SEAL])      // these stand still and look up the hill at the ball
 const MODEL_CAP = 30
@@ -2537,7 +2537,7 @@ function draw(dt) {
     o.mesh.rotation.y = along ? headingAt(o.z) + ((o.k === CAR && o.i % 3 === 0) || o.k === TANK || (o.k === SKIER && !model) ? PI : 0) : model ? headingAt(o.z) - (o.dir || 1) * PI / 2 : headingAt(o.z) + (o.mesh.material === flat ? 0 : PI) }
   for (const o of live) if ([DEER, BEAR, GOAT, YETI, TOY, ROVER, SAT, UFO, PENGUIN, BAT, MAMMOTH, SABRE].includes(o.k) && !o.bonk) {
     pos(o.z, o.x, o.mesh.position).y += bank(o.x, o.z)
-    if (o.mesh.userData.model) { o.mesh.rotation.y = o.k === YETI || o.k === SABRE ? headingAt(o.z) + PI : headingAt(o.z) - o.dir * PI / 2; if (o.k === BAT) o.mesh.position.y += 1.3 + .5 * sin(time * 5 + o.i); continue }      // real models walk on their own legs
+    if (o.mesh.userData.model) { o.mesh.rotation.y = o.k === YETI || o.k === SABRE ? headingAt(o.z) + PI : headingAt(o.z) - o.dir * PI / 2; if (o.k === BAT) o.mesh.position.y += 1.3 + .5 * sin(time * 5 + o.i); if (o.k === SAT) o.mesh.position.y += 2.6 + .4 * sin(time * 2 + o.i); continue }      // real models walk on their own legs
     if (o.k === YETI) { o.mesh.rotation.y = headingAt(o.z) + PI; o.mesh.rotation.z = sin(time * 4) * .08; continue }      // faces up the hill, arms raised
     o.mesh.rotation.y = o.mesh.material !== flat ? headingAt(o.z) : headingAt(o.z) - o.dir * PI / 2      // painted figures always face up the hill
     if (o.k === BAT) { o.mesh.position.y += .9 + .5 * sin(time * 5 + o.i); o.mesh.scale.x = .75 + .25 * sin(time * 16 + o.i); continue }      // flapping

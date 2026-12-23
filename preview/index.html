@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Snow Rush preview</title>
-<meta name="claude:search" content="Snow Rush: Avalanche is a 3D low-poly downhill arcade game. You steer a rolling snowball down nine winding alpine courses, stay on fresh powder to grow it from a small ball into a road-filling avalanche, and smash snowmen, trees, cars, houses and ski lodges into flying debris for combo points. Chase camera, blue mountain sky, hills, sharp turns, ramps and speed boosts; similar to boulder-rolling rampage games.">
+<title>Snowball Rush preview</title>
+<meta name="claude:search" content="Snowball Rush is a 3D low-poly downhill arcade game. You steer a rolling snowball down nine winding alpine courses, stay on fresh powder to grow it from a small ball into a road-filling avalanche, and smash snowmen, trees, cars, houses and ski lodges into flying debris for combo points. Chase camera, blue mountain sky, hills, sharp turns, ramps and speed boosts; similar to boulder-rolling rampage games.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -62,7 +62,8 @@ button:disabled{opacity:.4}
 
 /* menus */
 #veil{position:absolute;inset:0;background:linear-gradient(#0d173000 30%,#0d1730d0)}
-#logo{position:absolute;top:13%;width:100%;text-align:center;font-style:italic;line-height:.84;transform:rotate(-4deg)}
+#logo{position:absolute;top:9%;width:100%;text-align:center;pointer-events:none}
+#logo img{width:min(94vw,58vh);height:auto;filter:drop-shadow(0 10px 14px rgba(13,23,48,.55))}
 #logo span{display:block;font-size:min(27vw,17vh);color:#fff;text-shadow:0 5px 0 #7fb6f2,0 10px 0 #1b3f86,0 14px 18px #0d1730}
 #logo span+span{color:var(--gold);text-shadow:0 5px 0 #f0793a,0 10px 0 #6a2338,0 14px 18px #0d1730}
 #logo small{display:block;font-size:min(6vw,3.6vh);letter-spacing:.35em;margin-top:14px;font-style:normal}
@@ -92,7 +93,7 @@ button:disabled{opacity:.4}
 #courses{height:38px;padding:0 18px;font-size:16px}
 #tip{font-size:15px;text-align:center;padding:0 8%}
 @media(max-height:640px){#board{display:none}}
-@media(max-height:520px){#logo{top:4%}#logo span{font-size:15vh}#menu{flex-direction:row;justify-content:center;flex-wrap:wrap;bottom:3%}#tip{display:none}#report{top:38%;padding:8px;line-height:1.25}#report h1{font-size:30px}#go{height:46px;width:200px}}
+@media(max-height:520px){#logo{top:2%}#logo img{width:auto;height:34vh}#menu{flex-direction:row;justify-content:center;flex-wrap:wrap;bottom:3%}#tip{display:none}#report{top:38%;padding:8px;line-height:1.25}#report h1{font-size:30px}#go{height:46px;width:200px}}
 </style>
 </head>
 <body>
@@ -111,7 +112,7 @@ button:disabled{opacity:.4}
     </div>
   </div>
   <div id="veil"></div>
-  <div id="logo"><span>SNOW</span><span>RUSH</span><small>AVALANCHE</small></div>
+  <div id="logo"><img src="logo.png" alt="Snowball Rush"></div>
   <div id="board" hidden></div>
   <div id="report" hidden></div>
   <div id="top">
@@ -137,7 +138,7 @@ button:disabled{opacity:.4}
 addEventListener('error', e => {
   if (window.gameRunning || (e.target && e.target !== window && e.target.tagName !== 'SCRIPT')) return      // only a failed script matters; a missing font does not
   const box = document.getElementById('fatal'); box.hidden = false
-  box.textContent = 'SNOW RUSH COULD NOT START ON THIS DEVICE. ' + (window.THREE ? 'IT NEEDS 3D GRAPHICS (WEBGL), WHICH THIS BROWSER HAS TURNED OFF OR DOES NOT SUPPORT.' : 'THE 3D LIBRARY DID NOT LOAD. CHECK YOUR CONNECTION AND RELOAD.') + ' [' + (e.message || 'load error') + ']'
+  box.textContent = 'SNOWBALL RUSH COULD NOT START ON THIS DEVICE. ' + (window.THREE ? 'IT NEEDS 3D GRAPHICS (WEBGL), WHICH THIS BROWSER HAS TURNED OFF OR DOES NOT SUPPORT.' : 'THE 3D LIBRARY DID NOT LOAD. CHECK YOUR CONNECTION AND RELOAD.') + ' [' + (e.message || 'load error') + ']'
 }, true)
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>

@@ -471,7 +471,7 @@ function populate(L) {
   for (const o of items) if (PTS[o.k] && o.k !== BOOST) total++
   if (C.world !== 'shop') items.push({ z: C.len, x: 0, k: FINISH })      // the workshop ends when Santa is beaten, not at a line
   items.sort((p, q) => p.z - q.z)
-  if (loaderReady) { const want = new Set(items.map(o => modelId(o))); if (C.world === 'pole' || C.world === 'shop') want.add('reindeer'); if (C.world === 'pole' || C.world === 'shop') want.add('sleigh'); if (C.world === 'shop') { want.add('santa'); want.add('robot') }      // fetch this course's characters now, so none of them starts out as a flat picture
+  if (loaderReady) { const want = new Set(items.map(o => modelId(o))); if (C.world === 'pole' || C.world === 'shop') want.add('reindeer'); if (C.world === 'pole' || C.world === 'shop') { want.add('sleigh'); want.add('santaseat') } if (C.world === 'shop') want.add('claw'); if (C.world === 'shop') { want.add('santa'); want.add('robot') }      // fetch this course's characters now, so none of them starts out as a flat picture
     for (const id of want) if (id && MODELS[id] && !MODELS[id].asked) fetchModel(id) }
   first = spawned = 0
 
@@ -629,7 +629,7 @@ const liftX = (l, i) => l.dir * (((l.ph + i * LIFT_SPAN / 3 + clock * LIFT_SPEED
 const tarMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, color: 0x2c2430 })
 const waterMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, color: 0x1f8fb4 })
 // Painted figures for the workshop: each pose is one upright card, sized by its height, sharing the picture cache
-const BOSS_ART = {"santa-idle": 0.634, "santa-up": 0.581, "santa-throw": 0.898, "santa-dizzy": 1.031, "coal": 1.151, "doors": 0.993, "robot-idle": 0.607, "robot-up": 0.797, "robot-slam": 0.798, "robot-dizzy": 0.817, "elf-up": 0.483, "elf-down": 0.747, "snow-up": 0.517, "snow-down": 0.742, "flame": 0.725, "jet": 3.109, "bench0": 0.892, "bench1": 0.897, "bench2": 0.967, "bench3": 0.95, "bench4": 0.967, "bench5": 1.014, "felf-aim": 0.789, "felf-fire": 1.033, "jaw-open": 0.748, "jaw-shut": 0.88, "target": 0.988, "arrow": 0.895, "bomb": 0.695, "giftbomb": 0.766, "boom": 1.043}, bossGeos = {}, bossMats = {}
+const BOSS_ART = {"santa-idle": 0.634, "santa-up": 0.581, "santa-throw": 0.898, "santa-dizzy": 1.031, "coal": 1.151, "doors": 0.993, "robot-idle": 0.607, "robot-up": 0.797, "robot-slam": 0.798, "robot-dizzy": 0.817, "elf-up": 0.483, "elf-down": 0.747, "snow-up": 0.517, "snow-down": 0.742, "flame": 0.725, "jet": 3.109, "bench0": 0.892, "bench1": 0.897, "bench2": 0.967, "bench3": 0.95, "bench4": 0.967, "bench5": 1.014, "felf-aim": 0.789, "felf-fire": 1.033, "jaw-open": 0.748, "jaw-shut": 0.88, "target": 0.988, "arrow": 0.895, "bomb": 0.695, "giftbomb": 0.766, "boom": 1.043, "roof0": 1.0, "roof1": 1.0}, bossGeos = {}, bossMats = {}
 function bossPose(mesh, name, tall) {
   const w = tall * BOSS_ART[name] / 2, key = name + tall
   mesh.geometry = bossGeos[key] ??= (() => { const g = tris([-w, 0, 0, w, 0, 0, w, tall, 0, -w, 0, 0, w, tall, 0, -w, tall, 0]); g.setAttribute('uv', new THREE.Float32BufferAttribute([1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 1], 2)); return g })()
@@ -1266,12 +1266,13 @@ function paintedFor(o) {
   // A real little building made from the picture: the part below the eaves wraps all four walls, the painted roof fills both gable ends
   // (or all four faces of a pointed roof), and a thick slab of snow with an overhang lies on each slope.
   const key = name + o.k + W
-  const [, eave, top] = PAINT_CORE[name] || [.86, .56, 'gable'], snowTop = gold ? [1, .82, .29] : [.96, .97, 1], lid = PAINT_TOP[name]
+  const [bw, eave, top] = PAINT_CORE[name] || [.86, .56, 'gable'], bu = min(1, bw + .08), d = f * bu, u0 = (1 - bu) / 2, u1 = 1 - u0,      // the walls stand where the painted building's own sides are, so the four of them meet at the corners
+    snowTop = gold ? [1, .82, .29] : [.96, .97, 1], lid = PAINT_TOP[name]
   const He = H * (top === 'flat' ? .97 : eave), ve = top === 'flat' ? .97 : eave, Hr = H * .985
   const geo = paintGeos[key] ??= (() => { const P = [], U = []
-    for (const [ax, az, bx, bz] of [[f, f, f, -f], [f, -f, -f, -f], [-f, -f, -f, f], [-f, f, f, f]]) { P.push(ax, 0, az, bx, 0, bz, bx, He, bz, ax, 0, az, bx, He, bz, ax, He, az); U.push(0, 0, 1, 0, 1, ve, 0, 0, 1, ve, 0, ve)
-      if (top === 'point') { const k = 1.06; P.push(ax * k, He, az * k, bx * k, He, bz * k, 0, Hr, 0); U.push(0, ve, 1, ve, .5, 1) } }      // every face of a pointed roof carries the painted roof
-    if (top === 'gable') for (const sx of [1, -1]) { P.push(sx * f, He, sx * f, sx * f, He, -sx * f, sx * f, Hr, 0); U.push(0, ve, 1, ve, .5, 1) }      // the two gable ends
+    for (const [ax, az, bx, bz] of [[d, d, d, -d], [d, -d, -d, -d], [-d, -d, -d, d], [-d, d, d, d]]) { P.push(ax, 0, az, bx, 0, bz, bx, He, bz, ax, 0, az, bx, He, bz, ax, He, az); U.push(u0, 0, u1, 0, u1, ve, u0, 0, u1, ve, u0, ve)
+      if (top === 'point') { const k = 1.06; P.push(ax * k, He, az * k, bx * k, He, bz * k, 0, Hr, 0); U.push(u0, ve, u1, ve, .5, 1) } }      // every face of a pointed roof carries the painted roof
+    if (top === 'gable') for (const sx of [1, -1]) { P.push(sx * d, He, sx * d, sx * d, He, -sx * d, sx * d, Hr, 0); U.push(u0, ve, u1, ve, .5, 1) }      // the two gable ends
     const g = tris(P); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); return g })()
   // Snow packed on the roof: overlapping rounded drifts, the same soft snow as on the first course's chalets, heaped along each slope and over the eaves.
   const core = paintGeos[key + 'core'] ??= (() => { const S = [], w = '#ffffff', drift = (sx, sy, sz, x, y, z) => S.push(['puff', sx, sy, sz, x, y, z, w])
@@ -1308,7 +1309,7 @@ function toyFor(o) {
 const MODELS = { bear: { scale: 2 }, deer: { scale: 2.1 }, goat: { scale: 2 }, yeti: { scale: 2.5 }, reindeer: { scale: 2.6 },
   snowman: { scale: 2.5 }, toypenguin: { scale: 3.1 }, hpenguin: { scale: 3.1 }, seal: { scale: 2.5 }, mammoth: { scale: 1.9 }, sabre: { scale: 2.5 }, ski0: { scale: 1.9 }, ski1: { scale: 1.9 }, ski2: { scale: 1.9 }, elf: { scale: 1.55, clip: 'walk' },
   duck: { scale: 4 }, ragdoll: { scale: 1.8 }, teddy: { scale: 1.7 }, jack: { scale: 1.9 }, horse: { scale: 2.4 }, rover: { scale: 1.7 }, bat: { scale: 2.6 }, santa: { scale: 11 }, robot: { scale: 8.7 },
-  bus: { scale: 2.02 }, tent: { scale: 1.12 }, tent1: { scale: 1.12 }, sled0: { scale: 1.18 }, sled1: { scale: 1.85 }, car0: { scale: 1.85 }, car1: { scale: 1.59 }, car2: { scale: 1.46 }, car3: { scale: 2.38 }, car4: { scale: 1.72 }, tank: { scale: 2.81 }, sleigh: { scale: 2.4, clip: 'fly' }, popcorn: { scale: 1.47 }, boat: { scale: 2.61 }, minecart: { scale: 3.24 }, sat: { scale: 2.06 }, gondola: { scale: 2.95 }, train: { scale: 0.97 } }
+  bus: { scale: 2.02 }, tent: { scale: 1.12 }, tent1: { scale: 1.12 }, sled0: { scale: 1.18 }, sled1: { scale: 1.85 }, car0: { scale: 1.85 }, car1: { scale: 1.59 }, car2: { scale: 1.46 }, car3: { scale: 2.38 }, car4: { scale: 1.72 }, tank: { scale: 2.81 }, sleigh: { scale: 2.4, clip: 'fly' }, claw: { scale: 1 }, santaseat: { scale: .8, clip: 'drive' }, popcorn: { scale: 1.47 }, boat: { scale: 2.61 }, minecart: { scale: 3.24 }, sat: { scale: 2.06 }, gondola: { scale: 2.95 }, train: { scale: 0.97 } }
 const TOY_MODEL = { 'n-train': 'train', 'n-duck': 'duck', 'n-bear': 'teddy', 'n-jack': 'jack', 'n-horse': 'horse', doll: 'ragdoll', penguin: 'toypenguin' }
 const KIND_MODEL = { [BEAR]: 'bear', [DEER]: 'deer', [GOAT]: 'goat', [YETI]: 'yeti', [SNOWMAN]: 'snowman', [PENGUIN]: 'hpenguin', [SEAL]: 'seal', [MAMMOTH]: 'mammoth', [SABRE]: 'sabre', [ELF]: 'elf', [ROVER]: 'rover', [BAT]: 'bat', [TANK]: 'tank', [BUS]: 'bus', [TENT]: 'tent', [POPCORN]: 'popcorn', [BOAT]: 'boat', [MINECART]: 'minecart', [SAT]: 'sat', [GONDOLA]: 'gondola' }
 const modelId = o => typeof o.k === 'string' ? (o.k === 'fly' ? 'reindeer' : o.k) : o.k === SKIER ? 'ski' + o.i % 3 : o.k === CAR ? 'car' + o.i % 5 : o.k === SLED ? 'sled' + o.i % 2 : o.k === TENT && o.i % 2 ? 'tent1' : o.k === TOY ? TOY_MODEL[TOY_NAMES[o.i % TOY_NAMES.length]] : KIND_MODEL[o.k]
@@ -2135,6 +2136,8 @@ const claw = new THREE.Group(), clawCable = new THREE.Mesh(new THREE.CylinderGeo
   for (let i = 0; i < 4; i++) { const arm = new THREE.Group(), up = new THREE.Mesh(new THREE.BoxGeometry(.22, 1, .3), brass), tip = new THREE.Mesh(new THREE.BoxGeometry(.22, .6, .3), brass)
     up.position.set(.95, -.5, 0); tip.position.set(.8, -1.15, 0); tip.rotation.z = -.7; arm.add(up, tip); arm.rotation.y = i * PI / 2; claw.add(arm); clawFingers.push(up, tip) }
   claw.visible = clawCable.visible = false; scene.add(claw, clawCable) }
+const roofGeo = new THREE.PlaneGeometry(90, 90).rotateX(PI / 2); let claw3d = null
+const roof3d = new THREE.Mesh(); roof3d.visible = false; roof3d.frustumCulled = false; scene.add(roof3d)      // the workshop ceiling, whole and then smashed open
 const cutA = new THREE.Vector3(), cutL = new THREE.Vector3(), cutF = new THREE.Vector3(), cutR = new THREE.Vector3(), cutS = new THREE.Vector3(), cutB = new THREE.Vector3(), cutN = new THREE.Vector3()
 function startCut() {
   const r = RADIUS * s; pos(dist, x, cutA).y += bank(x, dist) + r
@@ -2150,7 +2153,7 @@ function cutStep(dt) {
     pos(dist, 0, cutL).y += bowlBank(0) + RADIUS * s; cutF.copy(pos(dist + 2, 0, vec)).sub(pos(dist, 0, vec2)).setY(0).normalize(); cutR.set(cutF.z, 0, -cutF.x).multiplyScalar(-bowl.inS); sfx.whoosh() }
   if (!c.drop && c.t > 3.8) { c.drop = true; sfx.whoosh() }
   if (!c.land && c.t > 4.8) { c.land = true; shake = .8; sfx.land(); puff(30, 4, 1.8) }
-  if (c.t > 5.1) { cut = null; claw.visible = clawCable.visible = false; shadow.visible = true; speed = 18; v = 0; air = 0; vz = 0; airTime = airMax = 0; cliffJump = false }
+  if (c.t > 5.1) { cut = null; claw.visible = clawCable.visible = roof3d.visible = false; if (claw3d) claw3d.visible = false; shadow.visible = true; speed = 18; v = 0; air = 0; vz = 0; airTime = airMax = 0; cliffJump = false }
 }
 function drawCut(r) {
   const c = cut, t = c.t, ease = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u) }, at = (tt, out) => {      // where the sleigh is at any moment
@@ -2166,6 +2169,11 @@ function drawCut(r) {
   // the claw on its cable
   const open = t < 1.25 ? 1 : t < 1.4 ? 1 - (t - 1.25) / .15 : t < 3.8 ? 0 : min(1, (t - 3.8) * 5), low = t < .9 ? 0 : t < 1.4 ? (t - .9) / .5 : 1
   claw.visible = clawCable.visible = true
+  roof3d.visible = t < 2.6; if (roof3d.visible) { bossPose(roof3d, t < 2.2 ? 'roof0' : 'roof1', 90); roof3d.geometry = roofGeo; roof3d.position.copy(cutA).addScaledVector(cutF, 14).setY(cutA.y + 30); roof3d.rotation.y = Math.atan2(cutF.x, cutF.z) }
+  if (!claw3d) { claw3d = modelFor({ k: 'claw' }); if (claw3d) { scene.add(claw3d); const mx = claw3d.userData.mixer = new THREE.AnimationMixer(claw3d); claw3d.userData.acts = {}; for (const cl of claw3d.userData.model.clips) { const a = claw3d.userData.acts[cl.name] = mx.clipAction(cl); a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true } } }
+  if (claw3d) { const sc = 2 * r * 1.08, want = open > .5 ? 'open' : 'close'; claw.visible = false; claw3d.visible = true; claw3d.scale.setScalar(sc); claw3d.position.copy(claw.position); claw3d.position.y += .7 * r      // the real claw takes over from the stand-in
+    if (claw3d.userData.now !== want) { claw3d.userData.mixer.stopAllAction(); claw3d.userData.acts[want]?.reset().play(); claw3d.userData.now = want } claw3d.userData.mixer.update(1 / 60)
+    vec.copy(cutS).setY(cutS.y + .6); clawCable.position.copy(vec).add(claw3d.position).multiplyScalar(.5); clawCable.scale.set(1, max(.1, vec.distanceTo(claw3d.position)), 1); clawCable.quaternion.setFromUnitVectors(UP, vec2.copy(vec).sub(claw3d.position).normalize()) }
   if (t < 3.8) claw.position.copy(cutS).setY(cutS.y - 1 - low * (cutS.y - 1 - (cutB.y + r + .2))); else claw.position.copy(cutS).setY(cutS.y - 5.5)
   if (t >= 1.4 && t < 3.8) claw.position.set(cutB.x, cutB.y + r + .2, cutB.z)
   claw.scale.setScalar(max(1, r * .7)); claw.children.forEach((a, i) => { if (i) a.rotation.z = open * .7 })
@@ -2596,7 +2604,8 @@ function draw(dt) {
   sleigh.visible = santa.on && state !== 'home'
   { const B1 = bowl && bosses[1], carry = !!cut && state !== 'home'      // the real sleigh: it dives down the road at the North Pole, and carries the ball off to the Snow Bowl
     if ((sleigh.visible || carry) && !sleigh3d) { sleigh3d = modelFor({ k: 'sleigh' }); if (sleigh3d) { sleigh3d.visible = false; scene.add(sleigh3d) } }
-    if (sleigh3d) { sleigh3d.visible = sleigh.visible || carry; sleigh3d.userData.mixer?.setTime(time)
+    if (sleigh3d && !sleigh3d.userData.rider) { const sn = modelFor({ k: 'santaseat' }); if (sn) { sn.position.set(0, .38, -.45); sleigh3d.add(sn); sleigh3d.userData.rider = sn } }      // Santa at the reins
+    if (sleigh3d) { sleigh3d.visible = sleigh.visible || carry; sleigh3d.userData.mixer?.setTime(time); sleigh3d.userData.rider?.userData.mixer?.setTime(time)
       if (carry) {}
       else if (sleigh.visible) { pos(santa.z, santa.x, sleigh3d.position).y += .25 + .15 * sin(time * 5); sleigh3d.rotation.set(0, headingAt(santa.z) + PI + cos(clock * 1.15 + santa.ph) * .25, cos(clock * 1.15 + santa.ph) * -.12); sleigh.visible = false } } }
   if (sleigh.visible) { pos(santa.z, santa.x, sleigh.position).y += .25 + .15 * sin(time * 5); sleigh.scale.setScalar(1.3); sleigh.rotation.set(0, headingAt(santa.z) + PI + cos(clock * 1.15 + santa.ph) * .25, cos(clock * 1.15 + santa.ph) * -.12) }

@@ -1261,20 +1261,19 @@ function toyFor(o) {
 }
 // 3D character models (.glb): rigged, with a walk loop, built from separate parts that fly apart when smashed.
 // They load in the background; until one arrives (or if it never does) the painted picture stands in.
-const MODELS = { [BEAR]: { file: 'm-bear.glb', scale: 2.3 }, [DEER]: { file: 'm-deer.glb', scale: 2.2 }, [GOAT]: { file: 'm-goat.glb', scale: 2 }, [YETI]: { file: 'm-yeti.glb', scale: 2.3 } }
+const MODELS = { [BEAR]: { file: 'm-bear.glb', scale: 2 }, [DEER]: { file: 'm-deer.glb', scale: 2.1 }, [GOAT]: { file: 'm-goat.glb', scale: 2 }, [YETI]: { file: 'm-yeti.glb', scale: 2.5 } }
 function loadModels() {
   const need = src => new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = no; document.head.append(sc) })
   need('gltf-loader.js').then(() => need('skeleton-utils.js')).then(() => { const loader = new THREE.GLTFLoader()
     for (const k in MODELS) { const M = MODELS[k]; loader.load(M.file, gltf => {
-      let map = null; gltf.scene.traverse(n => { if (n.isMesh && n.material.map) map = n.material.map })
-      if (map) map.encoding = THREE.LinearEncoding      // match the rest of the game's pictures
-      const lift = { map, emissiveMap: map, emissive: 0x555555 }      // a little self-light, so the side away from the sun is not murky
-      const skinMat = new THREE.MeshLambertMaterial({ ...lift, skinning: true }), plain = new THREE.MeshLambertMaterial(lift)
+      const made = new Map(), lit = src => { let q = made.get(src); if (!q) { const map = src.map || null; if (map) map.encoding = THREE.LinearEncoding      // match the rest of the game's pictures
+          const base = map ? { map, emissiveMap: map, emissive: 0x555555 } : { color: src.color }      // a little self-light, so the side away from the sun is not murky
+          made.set(src, q = { skin: new THREE.MeshLambertMaterial({ ...base, skinning: true }), plain: new THREE.MeshLambertMaterial(base) }) } return q }
       M.pieces = []
       gltf.scene.traverse(n => { if (!n.isMesh) return
-        n.material = n.isSkinnedMesh ? skinMat : plain; n.frustumCulled = false
-        const g = n.geometry.clone(); g.computeBoundingBox(); const c = g.boundingBox.getCenter(new THREE.Vector3()); g.translate(-c.x, -c.y, -c.z); M.pieces.push({ g, c }) })      // each part, centred, ready to be thrown
-      M.scene = gltf.scene; M.plain = plain; M.walk = gltf.animations.find(a => a.name === 'walk') || gltf.animations[0]; M.ready = true; repaint()
+        const q = lit(n.material); n.material = n.isSkinnedMesh ? q.skin : q.plain; n.frustumCulled = false
+        const g = n.geometry.clone(); g.computeBoundingBox(); const c = g.boundingBox.getCenter(new THREE.Vector3()); g.translate(-c.x, -c.y, -c.z); M.pieces.push({ g, c, m: q.plain }) })      // each part, centred, ready to be thrown
+      M.scene = gltf.scene; M.walk = gltf.animations.find(a => a.name === 'walk') || gltf.animations[0]; M.ready = true; repaint()
     }, undefined, () => {}) } }).catch(() => {})
 }
 function modelFor(o) {
@@ -1402,7 +1401,7 @@ function shards(mesh, power) {
 }
 function breakUp(o, power) {
   const M = o.mesh && o.mesh.userData.model
-  if (M) { for (const p of M.pieces) { vec2.copy(p.c).multiplyScalar(M.scale).applyAxisAngle(UP, o.mesh.rotation.y).add(o.mesh.position); fling('box', M.scale, M.scale, M.scale, vec2, 0, power, 1.7, p.g, M.plain) }      // head, body, legs, scarf: each part flies off on its own
+  if (M) { for (const p of M.pieces) { vec2.copy(p.c).multiplyScalar(M.scale).applyAxisAngle(UP, o.mesh.rotation.y).add(o.mesh.position); fling('box', M.scale, M.scale, M.scale, vec2, 0, power, 1.7, p.g, p.m) }      // head, body, legs, scarf: each part flies off on its own
     puff(10, 2, 1.2); return }
   const m = o.mesh, painted = m && m.material !== flat && m.material.map
   if (painted) shards(m, power)

@@ -182,7 +182,8 @@ const COURSES = [
   { n: "Santa's Workshop", len: 1900, curv: .85, steep: .8, snow: .34, gap: .5, sp: 6.5, world: 'shop' }      // the finale, indoors: conveyor belts, mallets, the tin robot, then Santa himself
 ]
 const ORDER = [0, 1, 9, 10, 11, 2, 3, 4, 5, 6, 7, 8, 12, 13, 14]      // the order courses appear in the picker
-const isLocked = L => COURSES[L].world === 'shop' ? !(save.stars[13] > 0 || save.best[13] > 0) : !COURSES[L].free && L >= save.open      // Santa's Workshop opens once North Pole has been finished
+const TEST_MODE = /\/preview\//.test(location.pathname)      // the preview copy opens every course; saved progress is left exactly as it is
+const isLocked = L => TEST_MODE ? false : COURSES[L].world === 'shop' ? !(save.stars[13] > 0 || save.best[13] > 0) : !COURSES[L].free && L >= save.open      // Santa's Workshop opens once North Pole has been finished
 const nextCourse = () => { const n = ORDER[ORDER.indexOf(level) + 1]; return n !== undefined && !isLocked(n) ? n : null }
 
 // obstacle kinds

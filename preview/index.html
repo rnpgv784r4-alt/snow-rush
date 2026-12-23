@@ -611,7 +611,7 @@ const liftX = (l, i) => l.dir * (((l.ph + i * LIFT_SPAN / 3 + clock * LIFT_SPEED
 const tarMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, color: 0x2c2430 })
 const waterMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, color: 0x1f8fb4 })
 // Painted figures for the workshop: each pose is one upright card, sized by its height, sharing the picture cache
-const BOSS_ART = {"santa-idle": 0.634, "santa-up": 0.581, "santa-throw": 0.898, "santa-dizzy": 1.031, "coal": 1.151, "doors": 0.993, "robot-idle": 0.607, "robot-up": 0.797, "robot-slam": 0.798, "robot-dizzy": 0.817, "elf-up": 0.483, "elf-down": 0.747, "snow-up": 0.517, "snow-down": 0.742, "flame": 0.725, "jet": 3.109, "bench0": 0.892, "bench1": 0.897, "bench2": 0.967, "bench3": 0.95, "bench4": 0.967, "bench5": 1.014, "felf-aim": 0.789, "felf-fire": 1.033, "jaw-open": 0.748, "jaw-shut": 0.88}, bossGeos = {}, bossMats = {}
+const BOSS_ART = {"santa-idle": 0.634, "santa-up": 0.581, "santa-throw": 0.898, "santa-dizzy": 1.031, "coal": 1.151, "doors": 0.993, "robot-idle": 0.607, "robot-up": 0.797, "robot-slam": 0.798, "robot-dizzy": 0.817, "elf-up": 0.483, "elf-down": 0.747, "snow-up": 0.517, "snow-down": 0.742, "flame": 0.725, "jet": 3.109, "bench0": 0.892, "bench1": 0.897, "bench2": 0.967, "bench3": 0.95, "bench4": 0.967, "bench5": 1.014, "felf-aim": 0.789, "felf-fire": 1.033, "jaw-open": 0.748, "jaw-shut": 0.88, "target": 0.988, "arrow": 0.895, "bomb": 0.695, "giftbomb": 0.766, "boom": 1.043}, bossGeos = {}, bossMats = {}
 function bossPose(mesh, name, tall) {
   const w = tall * BOSS_ART[name] / 2, key = name + tall
   mesh.geometry = bossGeos[key] ??= (() => { const g = tris([-w, 0, 0, w, 0, 0, w, tall, 0, -w, 0, 0, w, tall, 0, -w, tall, 0]); g.setAttribute('uv', new THREE.Float32BufferAttribute([1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 1], 2)); return g })()
@@ -1229,19 +1229,26 @@ function paintedFor(o) {
   const T = THEMES[level] || THEMES.base, W = PAINT_WIDE[o.k] * (name === 'apartment' ? 1.15 : name === 'kiosk' ? .8 : name === 'lighthouse' ? .55 : 1), H = W / PAINT_ASPECT[name], f = W / 2
   const mat = paintMats[name] ??= new THREE.MeshBasicMaterial({ map: tex, alphaTest: .5, side: THREE.DoubleSide })
   if (!gold) mat.color.set(T.night ? '#d3dcff' : '#ffffff'); else goldMats.add(mat)
-  // The picture goes on all four walls of a box, and a plain solid core with a roof fills the middle, so the building has depth from every side.
+  // A real little building made from the picture: the part below the eaves wraps all four walls, the painted roof fills both gable ends
+  // (or all four faces of a pointed roof), and a thick slab of snow with an overhang lies on each slope.
   const key = name + o.k + W
-  const [bw, eave, top] = PAINT_CORE[name] || [.86, .56, 'gable'], cw = W * bw, col = gold ? '#b07c12' : PAINT_COLOUR[name] || '#7a5238', snowTop = gold ? '#ffd24a' : '#f4f7ff'
-  // Front and back show the whole picture. On a gabled building the two side walls stop at the eaves, and a real pitched roof sits on top.
+  const [, eave, top] = PAINT_CORE[name] || [.86, .56, 'gable'], snowTop = gold ? [1, .82, .29] : [.96, .97, 1], lid = PAINT_TOP[name]
+  const He = H * (top === 'flat' ? .97 : eave), ve = top === 'flat' ? .97 : eave, Hr = H * .985
   const geo = paintGeos[key] ??= (() => { const P = [], U = []
-    for (const [ax, az, bx, bz, side] of [[f, f, f, -f, 0], [f, -f, -f, -f, 1], [-f, -f, -f, f, 0], [-f, f, f, f, 1]]) { const v = side && top === 'gable' ? eave : 1, h = H * v
-      P.push(ax, 0, az, bx, 0, bz, bx, h, bz, ax, 0, az, bx, h, bz, ax, h, az); U.push(0, 0, 1, 0, 1, v, 0, 0, 1, v, 0, v) }
+    for (const [ax, az, bx, bz] of [[f, f, f, -f], [f, -f, -f, -f], [-f, -f, -f, f], [-f, f, f, f]]) { P.push(ax, 0, az, bx, 0, bz, bx, He, bz, ax, 0, az, bx, He, bz, ax, He, az); U.push(0, 0, 1, 0, 1, ve, 0, 0, 1, ve, 0, ve)
+      if (top === 'point') { const k = 1.06; P.push(ax * k, He, az * k, bx * k, He, bz * k, 0, Hr, 0); U.push(0, ve, 1, ve, .5, 1) } }      // every face of a pointed roof carries the painted roof
+    if (top === 'gable') for (const sx of [1, -1]) { P.push(sx * f, He, sx * f, sx * f, He, -sx * f, sx * f, Hr, 0); U.push(0, ve, 1, ve, .5, 1) }      // the two gable ends
     const g = tris(P); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); return g })()
-  const lid = PAINT_TOP[name] || snowTop
-  const core = paintGeos[key + 'core'] ??= merge([['box', cw, H * eave, cw, 0, H * eave / 2, 0, col],
-    ...(top === 'gable' ? [['roof', W * 1.1, H * (.99 - eave), W * 1.12, 0, H * eave - .05, 0, snowTop, PI / 2], ['box', W * 1.12, .22, W * 1.14, 0, H * eave - .1, 0, gold ? '#8a5f0c' : '#5a3a2a']] :      // snow-covered roof with a dark eave board, ridge running back from the street
-      top === 'point' ? [['cone', cw * 1.25, H * (.95 - eave), cw * 1.25, 0, H * (eave + (.95 - eave) / 2), 0, lid]] : [['box', W * 1.03, H * .035, W * 1.03, 0, H * .955, 0, lid], ['box', cw, H * (.95 - eave), cw, 0, H * (eave + (.95 - eave) / 2), 0, col]])])
-  const m = new THREE.Mesh(geo, mat); m.add(new THREE.Mesh(core, flat))
+  const core = paintGeos[key + 'core'] ??= (() => { const P = [], C = [], quad = (p, q, r, s2, col) => { P.push(...p, ...q, ...r, ...p, ...r, ...s2); for (let n = 0; n < 6; n++) C.push(...col) }
+    const edge = gold ? [.8, .6, .12] : [.82, .88, 1], under = gold ? [.54, .37, .05] : [.35, .23, .16]
+    if (top === 'gable') { const xo = f + .5, zo = f + .55, th = .42, rise = (Hr - He) / f, ye = He - .55 * rise + .12, yr = Hr + .12      // two slabs of snow, thick at the edges, overhanging the walls
+      for (const sz of [1, -1]) { const a = [-xo, yr + th, 0], b = [xo, yr + th, 0], c = [xo, ye + th, sz * zo], d = [-xo, ye + th, sz * zo], a2 = [-xo, yr, 0], b2 = [xo, yr, 0], c2 = [xo, ye, sz * zo], d2 = [-xo, ye, sz * zo]
+        quad(a, b, c, d, snowTop); quad(d, c, c2, d2, edge); quad(b, b2, c2, c, edge); quad(a, d, d2, a2, edge); quad(a2, d2, c2, b2, under) } }
+    else if (top === 'flat') { const xo = f * 1.04, y0 = He, y1 = He + H * .035, col = lid ? [new THREE.Color(lid).r, new THREE.Color(lid).g, new THREE.Color(lid).b] : snowTop      // a flat roof under a slab of snow
+      quad([-xo, y1, -xo], [-xo, y1, xo], [xo, y1, xo], [xo, y1, -xo], col); for (const [ax, az, bx, bz] of [[xo, xo, xo, -xo], [xo, -xo, -xo, -xo], [-xo, -xo, -xo, xo], [-xo, xo, xo, xo]]) quad([ax, y0, az], [bx, y0, bz], [bx, y1, bz], [ax, y1, az], edge) }
+    else { const r = .55; quad([-r, Hr - .1, -r], [-r, Hr - .1, r], [r, Hr - .1, r], [r, Hr - .1, -r], snowTop) }      // a pointed roof keeps its painted faces; just a dab of snow at the tip
+    const g = tris(P); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals(); return g })()
+  const m = new THREE.Mesh(geo, mat); m.add(new THREE.Mesh(core, gold || (top === 'flat' && lid) ? flat : snowMat))      // snow on the roof is the same soft, bright snow as on the first course's chalets
   return m
 }
 // the solid core of each painted building: width as a share of the picture, where the walls stop, and what sits on top
@@ -1889,7 +1896,7 @@ const HEADING = { 'PAUSED': 'paused', 'MELTED!': 'melted', 'COURSE CLEAR!': 'cle
   '1ST PLACE!': 'place1', '2ND PLACE!': 'place2', '3RD PLACE!': 'place3', '4TH PLACE!': 'place4', '5TH PLACE!': 'place5', '6TH PLACE!': 'place6',
   'WHITE GROWS · GRAY MELTS': 'whitegrows', 'CLIFFS AHEAD · LAND ON POWDER': 'cliffs', 'STAY ON THE RIDGE!': 'ridge', 'OUTRUN THE AVALANCHE!': 'avalanche', 'RACE!  CATCH THE SNOWMOBILES': 'race',
   'DODGE THE REINDEER AND SANTA!': 'reindeer', 'WATCH FOR LAVA!': 'lava', 'WATCH THE SKI LIFTS!': 'skilifts', 'MIND THE OPEN WATER!': 'openwater', 'INTO THE CAVERN!': 'cavern',
-  'WELCOME TO THE ICE AGE!': 'iceage', 'GOLD RUSH!  3X POINTS': 'goldrush', 'SMASH THE TOYS!': 'smashtoys', 'FACTORY FLOOR!': 'factoryfloor', 'BACK ON THE BELT!': 'backbelt', 'FIRE!': 'fire', 'WATCH THE JAWS!': 'jaws', 'SNOW AND TOYS MAKE YOU GROW': 'snowtoys', 'BOSS: TIN ROBOT!': 'bossrobot', 'FINAL BOSS: SANTA!': 'bosssanta', 'WORKSHOP WRECKED!': 'wrecked', 'GROW BIG · FLATTEN DOWNTOWN!': 'downtown', 'ALL THE FUN OF THE FAIR!': 'fair', 'LOW GRAVITY!  HOLD ON': 'lowgravity' }
+  'WELCOME TO THE ICE AGE!': 'iceage', 'GOLD RUSH!  3X POINTS': 'goldrush', 'SMASH THE TOYS!': 'smashtoys', 'FACTORY FLOOR!': 'factoryfloor', 'BACK ON THE BELT!': 'backbelt', 'FIRE!': 'fire', 'SANTA ROARS!': 'santaroars', 'WATCH THE JAWS!': 'jaws', 'SNOW AND TOYS MAKE YOU GROW': 'snowtoys', 'BOSS: TIN ROBOT!': 'bossrobot', 'FINAL BOSS: SANTA!': 'bosssanta', 'WORKSHOP WRECKED!': 'wrecked', 'GROW BIG · FLATTEN DOWNTOWN!': 'downtown', 'ALL THE FUN OF THE FAIR!': 'fair', 'LOW GRAVITY!  HOLD ON': 'lowgravity' }
 const headingArt = {}
 new Image().src = 'hd-newdaily.png'
 for (const text in HEADING) { const img = headingArt[text] = new Image(); img.decoding = 'async'; img.src = 'hd-' + HEADING[text] + '.png' }
@@ -2182,7 +2189,7 @@ function update(dt) {
       B.x = 2.6 * sin(clock * .8); B.t -= dt
       if (B.state === 'idle' && B.t <= 0) {
         if (B.santa && B.n++ % 2) { B.state = 'throw'; B.t = .9; const lane = LANES[laneOf(x)]; const next = LANES[(laneOf(x) + 1 + ((random() * 2) | 0)) % 3]; coals = [0, 1, 2].map(i => ({ z: B.z - 3 + i * 9, x: i === 1 || (i === 2 && B.hp < 3) ? next : lane, hit: false })); tell('COAL!  CHANGE LANE', 1.1) }
-        else { B.state = 'wind'; B.t = B.santa ? .68 : 1.1; const mine = laneOf(x), other = (mine + 1 + ((random() * 2) | 0)) % 3; B.lanes = [0, 1, 2].map(i => i === mine || ((B.santa || B.hp < 3) && i === other)); if (B.santa) { sfx.roar(); tell('SANTA ROARS!  GET OUT OF THE FIRE LANES', 1) } }
+        else { B.state = 'wind'; B.t = B.santa ? .68 : 1.1; const mine = laneOf(x), other = (mine + 1 + ((random() * 2) | 0)) % 3; B.lanes = [0, 1, 2].map(i => i === mine || ((B.santa || B.hp < 3) && i === other)); if (B.santa) { sfx.roar(); tell('SANTA ROARS!', 1) } }
       } else if (B.state === 'wind' && B.t <= 0) { B.state = 'slam'; B.t = .7; shake = max(shake, .55); thump(42, .7, .5); burst('lowpass', 300, 1, .5, .4)
         if (air < 1.2 && B.lanes.some((on, i) => on && abs(LANES[i] - x) < 2.3 + rb * .35)) { s *= B.santa ? .68 : .78; speed *= .6; combo = 0; flashScreen('#ff465a', .35); tell(B.santa ? 'SCORCHED!' : 'ROBOT SMASH!', 1.2); sfx.bonk(); puff(20, 3, 1.6) }
       } else if (B.state !== 'idle' && B.state !== 'wind' && B.t <= 0) { B.state = 'idle'; B.t = B.santa ? (B.hp < 3 ? .3 : .5) : 1.1 }

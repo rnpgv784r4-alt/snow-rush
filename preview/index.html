@@ -174,7 +174,7 @@ const COURSES = [
   // mountain courses: cliffs to jump, crevasses to clear at speed, knife ridges with wind, and an avalanche to outrun.
   // They are open from the start (free) and keep their own numbers so saved scores stay attached to the right course.
   { n: 'Summit Drop',     len: 1300, curv: .70, steep: 1.3, snow: .42, gap: .15, sp: 8.5, mtn: true, free: true, cliffs: 6 },
-  { n: 'Knife Ridge',     len: 1400, curv: .60, steep: 1.0, snow: .40, gap: .15, sp: 8.5, mtn: true, free: true, cliffs: 2, gaps: 3, ridges: 5, wind: true, coaster: .38 },
+  { n: 'Knife Ridge',     len: 1400, curv: .60, steep: 1.0, snow: .40, gap: .15, sp: 8.5, mtn: true, free: true, gaps: 3, ridges: 7, wind: true, coaster: .52 },      // no cliffs: seven roller-coaster ridges, each a plunge and then a climb
   { n: 'Avalanche Chase', len: 1600, curv: .80, steep: 1.2, snow: .42, gap: .12, sp: 8, mtn: true, free: true, cliffs: 3, gaps: 4, chase: true },
   // two themed worlds, each with its own backdrop, palette, obstacles, hazards and song
   { n: 'Candy Cane Land', len: 1500, curv: .90, steep: .9, snow: .40, gap: .20, sp: 7.5, free: true, world: 'candy' },      // Japan under Mt Fuji: sweets to smash, pools of molten caramel to avoid
@@ -328,7 +328,8 @@ function buildTrack(L) {
         const L = min(slot - 50, 80 + R() * 50); calm(z0 - 10, z0 + L + 10, .5)
         for (let q = z0 - 12; q < z0 + L + 12 && q < N; q++) rid[q] = min(1, (q - z0 + 12) / 12, (z0 + L + 12 - q) / 12)
         if (C.coaster) { const sg = R() < .5 ? -1 : 1      // a roller-coaster ridge: it plunges and snakes, and flings off anything that is not steered
-          for (let q = 0; q < L; q++) { const u = q / L, e = sin(PI * u); gr[z0 + q] = max(gr[z0 + q], C.coaster * e ** .7); kap[z0 + q] = sg * .0125 * sin(2 * PI * u) * min(1, e * 2.5) } }
+          for (let q = 0; q < L; q++) { const u = q / L, e = sin(PI * u), down = u < .68 ? sin(PI * u / .68) ** .7 : 0, up = u > .68 ? sin(PI * (u - .68) / .32) : 0      // a plunge for two thirds of its length, then a climb that takes the edge off the speed
+            gr[z0 + q] = down ? max(gr[z0 + q], C.coaster * down) : -.16 * up; kap[z0 + q] = sg * .0125 * sin(2 * PI * u) * min(1, e * 2.5) } }
       }
     })
   }
@@ -1406,7 +1407,7 @@ function repaint() {
 function addMesh(o) {
   const key = o.k + ':' + (o.k === SKIER || o.k === ELF ? o.i % 6 + ':' + o.i % 3 : o.k === CAR ? o.n + ':' + o.i % 2 : o.n)
   const g = geoCache[key] ??= (() => { const parts = partsFor(o), soft = parts.filter(q => q[0] === 'puff'); return { hard: merge(parts.filter(q => q[0] !== 'puff')), soft: soft.length ? mergeSoft(soft) : null } })()
-  const bench = isBench(o) && !o.gold && new THREE.Mesh(); if (bench) bossPose(bench, 'bench' + (o.i + o.n) % 6, o.k === LODGE ? 6.4 : 5.2)      // on the factory floor: elves at their workbenches, facing up the line
+  const bench = isBench(o) && !o.gold && new THREE.Mesh(); if (bench) { bossPose(bench, 'bench' + (o.i + o.n) % 6, o.k === LODGE ? 6.4 : 5.2); const lamp = new THREE.Mesh(benchLamp ??= merge([['box', .1, .9, .1, 0, .45, 0, '#3a2a1a'], ['cone', .7, .45, .7, 0, 1.08, 0, '#ffd27a'], ['box', .24, .24, .24, 0, .8, 0, '#fff3c0']]), flat); lamp.position.set(o.i % 2 ? 1.5 : -1.5, 1.5, .3); bench.add(lamp) }      // a little table lamp on every bench      // on the factory floor: elves at their workbenches, facing up the line
   const m = modelFor(o) || bench || (o.k === TOY || CARD_OF[o.k] ? toyFor(o) : paintedFor(o)) || new THREE.Mesh(g.hard, flat); if (m.material === flat && g.soft) m.add(new THREE.Mesh(g.soft, snowMat))
   pos(o.z, o.x, m.position).y += bank(o.x, o.z) - (abs(o.x) > 11 ? .25 : 0)
   m.rotation.y = headingAt(o.z) + (o.x < -11 && !bench ? PI : 0)      // buildings turn their shop front to the road
@@ -1422,9 +1423,13 @@ const glows = new THREE.Points(new THREE.BufferGeometry(), new THREE.ShaderMater
   vertexShader: 'varying float vA; uniform float uScale; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vA = clamp(1.0 - (-mv.z - 50.0) / 230.0, 0.0, 1.0); gl_PointSize = min(4.6 * uScale / -mv.z, 200.0); gl_Position = projectionMatrix * mv; }',
   fragmentShader: 'varying float vA; uniform sampler2D map; void main(){ gl_FragColor = vec4(texture2D(map, gl_PointCoord).rgb * vA * 0.6, 1.0); }' }))
 glows.geometry.setAttribute('position', new THREE.BufferAttribute(glowPos, 3)); glows.frustumCulled = false; scene.add(glows)
+let benchLamp = null
+const lampPos = new Float32Array(180), lampGlows = new THREE.Points(new THREE.BufferGeometry(), glows.material.clone()); lampGlows.material.vertexShader = glows.material.vertexShader.replace('4.6 * uScale', '1.7 * uScale'); lampGlows.material.uniforms.uScale = pointScale; lampGlows.material.uniforms.map = glows.material.uniforms.map
+lampGlows.geometry.setAttribute('position', new THREE.BufferAttribute(lampPos, 3)); lampGlows.frustumCulled = false; scene.add(lampGlows)
 function lightWindows() {
-  let n = 0
+  let n = 0, nl = 0
   for (const o of live) { const spots = GLOW_AT[o.k]; if (!spots) continue
+    if (isBench(o)) { if (nl < 60 && !o.gold) { const c = cos(o.mesh.rotation.y), sn = sin(o.mesh.rotation.y), p = o.mesh.position, lx = o.i % 2 ? 1.5 : -1.5; lampPos[nl * 3] = p.x + lx * c + .3 * sn; lampPos[nl * 3 + 1] = p.y + 2.35; lampPos[nl * 3 + 2] = p.z - lx * sn + .3 * c; nl++ } continue }      // a workbench has no windows: just the small glow of its lamp
     const c = cos(o.mesh.rotation.y), sn = sin(o.mesh.rotation.y), p = o.mesh.position
     for (const [lx, ly, lz] of spots) { if (n >= GLOWS) break; glowPos[n * 3] = p.x + lx * c + lz * sn; glowPos[n * 3 + 1] = p.y + ly; glowPos[n * 3 + 2] = p.z - lx * sn + lz * c; n++ } }
   const put = (q, lift) => { if (n < GLOWS) { glowPos[n * 3] = q.x; glowPos[n * 3 + 1] = q.y + lift; glowPos[n * 3 + 2] = q.z; n++ } }      // lava pools, reindeer noses and the sleigh glow too
@@ -1434,6 +1439,7 @@ function lightWindows() {
   for (const q of coins) if (!q.got && q.z > dist - 10 && q.z < dist + 160) put(q.p, .6 + .25 * sin(clock * 3 + q.z))      // a halo, so a coin catches the eye from a distance
   if (sleigh.visible) { put(sleigh.position, 2.6); put(sleigh.position, 1.2) }
   glows.geometry.setDrawRange(0, n); glows.geometry.attributes.position.needsUpdate = true
+  lampGlows.geometry.setDrawRange(0, nl); lampGlows.geometry.attributes.position.needsUpdate = true
 }
 function layShadows() {
   let n = 0
@@ -2319,16 +2325,16 @@ function update(dt) {
   if (aim) return aimStep(dt)
   if (flight) return flightStep(dt)
   const C = COURSES[level], zi = min(N - 1, floor(dist)), bend = kap[zi] * (bowl && dist > bowl.z0 - 30 ? 0 : 1),      // the ring never straightens, so it pulls outward only gently
-  grade = clamp(gr[zi], 0, C.coaster ? .42 : .2), rb = RADIUS * s
+  grade = clamp(gr[zi], C.coaster ? -.05 : 0, C.coaster ? .5 : .2), rb = RADIUS * s
   clock += dt
   const dir = side || (+!!(keys.ArrowRight || keys.KeyD) - !!(keys.ArrowLeft || keys.KeyA))
 
   // steeper slope and a heavier ball both mean more speed
   boost = max(0, boost - dt)
   deep = pipe || world === 'shop' ? 0 : clamp((abs(x) - roadW) / 3, 0, 1)     // 0 on the road, 1 out in the deep snow
-  const target = (min(pipe ? 46 : C.coaster ? 54 : 36, (pipe ? 19 : 11) + grade * 95 + s + level * .4) + (boost > 0 ? 9 : 0)) * (1 - (1 - DEEP_DRAG) * deep)
+  const target = (min(pipe ? 46 : C.coaster ? 60 : 36, (pipe ? 19 : 11) + grade * 95 + s + level * .4) + (boost > 0 ? 9 : 0)) * (1 - (1 - DEEP_DRAG) * deep)
   const bowlV = bowlOn() ? clamp(Math.sqrt(max(0, 26 * 26 - 40 * bowlBank(x * bowl.inS))), 10, 44) + (boost > 0 ? 9 : 0) : 0      // in the bowl, height is speed: down the dish it races, up the wall it labours
-  speed += ((bowlV || target) - speed) * (1 - exp(-dt * (boost > 0 ? 3 : bowlV ? (air > 0 ? 0 : bowlV < speed ? .55 : 2.6) : target < speed ? 1.8 : C.coaster && grade > .2 ? 2.4 : .9)))      // a coaster drop picks up speed fast
+  speed += ((bowlV || target) - speed) * (1 - exp(-dt * (boost > 0 ? 3 : bowlV ? (air > 0 ? 0 : bowlV < speed ? .55 : 2.6) : target < speed ? (C.coaster ? .7 : 1.8) : C.coaster && grade > .2 ? 2.4 : .9)))      // a coaster drop picks up speed fast
   // bends throw the ball to the outside: steer into them
   const throwMax = C.coaster && grade > .2 ? 12 : 8.5, drift = air > 0 || pipe ? 0 : clamp(-bend * speed * speed * .8, -throwMax, throwMax)      // a coaster bend at speed throws much harder
   const before = x
@@ -2414,7 +2420,7 @@ function update(dt) {
       else if (abs(x) > 9) { lowSide = sign(x); tell('FACTORY FLOOR!', 1.6); sfx.land() }
     }
     const belt = !lowSide && air <= 0 && belts.find(l => dist > l.z && dist < l.z + l.len)
-    if (belt) { if (belt.type === 'R') x += 3.4 * dt; else if (belt.type === 'L') x -= 3.4 * dt; else if (belt.type === 'F') speed += 9 * dt; else speed -= speed * .55 * dt }
+    if (belt) { if (belt.type === 'R') x += 7 * dt; else if (belt.type === 'L') x -= 7 * dt; else if (belt.type === 'F') speed += 22 * dt; else speed -= speed * 1.1 * dt }      // strong enough to feel: a side belt carries the ball across in a second or two, a fast belt hurls it on, a backwards belt drags it nearly to a stop
     onBelt = belt ? belt.type : ''
     // mallets: down it comes as the ball reaches the panel
     for (const m of mallets) { if (m.down || dist < m.z - 2.4) continue
@@ -2428,8 +2434,8 @@ function update(dt) {
       j.shut = true; bossPose(j.mesh, 'jaw-shut', 38.4); shake = max(shake, .5); thump(45, .7, .4); burst('bandpass', 1200, 4, .4, .12)
       for (const o of live) if (!o.hit && abs(o.x) < 9 && abs(o.z - j.z) < 7 && PTS[o.k] && o.k !== BOOST && o.k !== RAMP) { o.hit = true; breakUp(o, 1) }      // toys caught in the jaws are splinters
       if (lowSide || abs(x) > 8.6 || air > .6 || boost > 0) { if (!lowSide) { score += 500; feed('THROUGH THE JAWS', 500) } continue }
-      if (s >= 3) { score += 1500; feed('SMASHED THE JAWS', 1500); tell('THROUGH THE TEETH!', 1.4); shards(j.mesh, 1.6); j.mesh.visible = false; speed *= .85; shake = max(shake, .7); sfx.smash?.(); continue }      // a big enough ball goes straight through the teeth
-      s *= .74; speed *= .4; combo = 0; flashScreen('#ff465a', .35); tell('CHOMP!  BOOST OR JUMP THROUGH', 1.4); sfx.bonk(); puff(22, 3, 1.6) }
+      if (s * RADIUS * 2 >= 3) { score += 1500; feed('SMASHED THE JAWS', 1500); tell('THROUGH THE TEETH!', 1.4); shards(j.mesh, 1.6); j.mesh.visible = false; speed *= .85; shake = max(shake, .7); sfx.smash?.(); continue }      // a big enough ball goes straight through the teeth
+      s *= .74; speed *= .4; combo = 0; flashScreen('#ff465a', .35); tell('CHOMP!  BOOST, JUMP, OR GROW TO 3 M', 1.4); sfx.bonk(); puff(22, 3, 1.6) }
     for (const f of fires) { if (f.hit || lowSide || air > 1.6 || abs(dist - f.z) > 1.3 + rb * .4 || x * f.sd < -.6 - rb * .5) continue
       f.hit = true; s *= .86; combo = 0; flashScreen('#ff7a1f', .35); tell('FIRE!', 1.1); sfx.melt(); pos(dist, x, vec).y += rb; cloud(vec, 6, rb, 4, 1.4 + rb) }
     // the bosses: each backs away down the belt, attacking the lanes; ram him at boost speed three times

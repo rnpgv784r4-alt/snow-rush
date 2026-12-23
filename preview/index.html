@@ -2271,8 +2271,12 @@ function bowlBoss(B, dt, rb, C) {
   if (!B.on) { if (dist > bowl.z0 + 4) { B.on = true; edge = 26; B.t = 3.2; B.state = 'idle'; B.n = 0; B.fz = 0; B.nextFly = clock + 8; tell('THE SNOW BOWL', 2.4); sfx.roar(); shake = .5 } return }
   if (dist >= C.len + 2) wrapBowl()
   B.z = dist + 44; B.x = 0
-  { const q = x * bowl.inS; if (air <= 0) x += bowl.inS * (26 * bowlSlope(q) - .3 * speed) * dt      // the wall pulls the ball down toward the middle; speed carries it up, all the way to the rim if there is enough of it
-    if (q < -24 || q > 26) { x = bowl.inS * clamp(q, -24, 26); v *= -.3; if (q < -24) { speed *= .9; shake = max(shake, .3); if (notice < .2) tell('ON THE RIM!', .8) } } }
+  { const q = x * bowl.inS; if (air <= 0) x += bowl.inS * (20 * bowlSlope(q) - .34 * speed) * dt      // the wall pulls the ball down toward the middle; speed carries it up, all the way to the rim if there is enough of it
+    if (air > 0 && B.flew) x += bowl.inS * 7 * dt      // in the air off the rim, drifting back over the bowl
+    if (air <= 0 && B.flew && q > -22) B.flew = false
+    if (q < -24 || q > 26) { x = bowl.inS * clamp(q, -24, 26); v *= -.3
+      if (q < -24 && air <= 0 && speed > 15 && !B.flew) { B.flew = true; air = .01; vz = min(26, speed * .9 + 4); airTime = airMax = 0; cliffJump = false; score += 750; feed('BIG AIR', 750); tell('BIG AIR!', 1.1); sfx.whoosh(); shake = max(shake, .4) }      // fast enough at the lip: the ball flies off the rim and drops back in, like a skater
+      else if (q < -24 && air <= 0) { speed *= .9; shake = max(shake, .3); if (notice < .2) tell('ON THE RIM!', .8) } } }
   B.t -= dt
   if (B.state === 'idle' && B.t <= 0) { B.state = 'wind'; B.atk = B.n % 3 === 2 ? 'fire' : 'bomb'; B.t = B.atk === 'fire' ? 1.5 : .8; B.atk === 'fire' ? sfx.hoho() : sfx.roar(); tell(B.n ? (B.atk === 'fire' ? 'SANTA ROARS!' : 'BOMBS AWAY!') : 'RAM SANTA!', 1.1); B.n++ }
   else if (B.state === 'wind' && B.t <= 0) { B.state = 'throw'; B.t = B.atk === 'fire' ? 1.3 : .6
@@ -2324,7 +2328,7 @@ function update(dt) {
   deep = pipe || world === 'shop' ? 0 : clamp((abs(x) - roadW) / 3, 0, 1)     // 0 on the road, 1 out in the deep snow
   const target = (min(pipe ? 46 : C.coaster ? 54 : 36, (pipe ? 19 : 11) + grade * 95 + s + level * .4) + (boost > 0 ? 9 : 0)) * (1 - (1 - DEEP_DRAG) * deep)
   const bowlV = bowlOn() ? clamp(Math.sqrt(max(0, 26 * 26 - 40 * bowlBank(x * bowl.inS))), 10, 44) + (boost > 0 ? 9 : 0) : 0      // in the bowl, height is speed: down the dish it races, up the wall it labours
-  speed += ((bowlV || target) - speed) * (1 - exp(-dt * (boost > 0 ? 3 : bowlV ? 2.2 : target < speed ? 1.8 : C.coaster && grade > .2 ? 2.4 : .9)))      // a coaster drop picks up speed fast
+  speed += ((bowlV || target) - speed) * (1 - exp(-dt * (boost > 0 ? 3 : bowlV ? (air > 0 ? 0 : bowlV < speed ? .55 : 2.6) : target < speed ? 1.8 : C.coaster && grade > .2 ? 2.4 : .9)))      // a coaster drop picks up speed fast
   // bends throw the ball to the outside: steer into them
   const throwMax = C.coaster && grade > .2 ? 12 : 8.5, drift = air > 0 || pipe ? 0 : clamp(-bend * speed * speed * .8, -throwMax, throwMax)      // a coaster bend at speed throws much harder
   const before = x
@@ -2681,6 +2685,7 @@ function draw(dt) {
   if (shake > 0 && !calm) { camPos.x += (random() - .5) * min(shake, .5) * 1.3; camPos.y += (random() - .5) * min(shake, .5) * 1.3 }
   pos(dist + 12 + 5 * r, x * .75, lookAt); lookAt.y = firm(dist + 12 + 5 * r) + r * .5 + bank(x * .75, dist) + air * .55
   if (bowl && bosses[1] && bosses[1].on) { const c = bowl.c, f = aim ? aim.from : flight ? flight.from : null      // in the bowl the camera turns inward, to keep Santa in view
+    if (!f) { pos(dist - back, x, tmpB); camPos.x = tmpB.x; camPos.z = tmpB.z; pos(dist + 12 + 5 * r, x * .92, tmpB); lookAt.x = tmpB.x; lookAt.z = tmpB.z }      // on the bowl wall the camera stays square behind the ball, however high it climbs
     const B1 = bosses[1], warn = !f && !B1.done && B1.atk === 'fire' && (B1.state === 'wind' || (B1.state === 'throw' && B1.t > .9)); panK += ((warn ? 1 : 0) - panK) * (1 - exp(-max(dt, .004) * 5))
     if (f) { const P = bosses[1].p; vec.set(P.x - f.x, 0, P.z - f.z).normalize(); camPos.copy(f).addScaledVector(vec, -(11 + 3 * r)); camPos.y = f.y + 6 + 2 * r; lookAt.copy(P); lookAt.y = P.y + 11 }
     else if (panK > .01) { const P = B1.p; vec.set(P.x - ballPos.x, 0, P.z - ballPos.z).normalize(); camPos.addScaledVector(vec, -(8 + 2 * r) * panK); camPos.y += (5 + r) * panK; tmpA.copy(ballPos).lerp(P, .55); tmpA.y = P.y + 9; lookAt.lerp(tmpA, panK) }      // as he draws breath for HO-HO-HO the camera pulls back to show the ball and him together

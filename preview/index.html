@@ -176,7 +176,7 @@ const COURSES = [
   // two themed worlds, each with its own backdrop, palette, obstacles, hazards and song
   { n: 'Candy Cane Land', len: 1500, curv: .90, steep: .9, snow: .40, gap: .20, sp: 7.5, free: true, world: 'candy' },      // Japan under Mt Fuji: sweets to smash, pools of molten caramel to avoid
   { n: 'North Pole',      len: 1700, curv: .85, steep: 1.0, snow: .36, gap: .22, sp: 7, free: true, world: 'pole' },         // night: diving reindeer and Santa's sleigh cannot be smashed, only dodged
-  { n: "Santa's Workshop", len: 1900, curv: .45, steep: .8, snow: .24, gap: .5, sp: 6.5, world: 'shop' }      // the finale, indoors: conveyor belts, mallets, the tin robot, then Santa himself
+  { n: "Santa's Workshop", len: 1900, curv: .85, steep: .8, snow: .34, gap: .5, sp: 6.5, world: 'shop' }      // the finale, indoors: conveyor belts, mallets, the tin robot, then Santa himself
 ]
 const ORDER = [0, 1, 9, 10, 11, 2, 3, 4, 5, 6, 7, 8, 12, 13, 14]      // the order courses appear in the picker
 const isLocked = L => COURSES[L].world === 'shop' ? !(save.stars[13] > 0 || save.best[13] > 0) : !COURSES[L].free && L >= save.open      // Santa's Workshop opens once North Pole has been finished
@@ -223,6 +223,7 @@ let level = 0, dist = 0, x = 0, v = 0, speed = 0
 let pipe = false, edge = 21, rivals = [], place = 1      // halfpipe race state; edge = how far out the ball can go
 let rid, cliffs = [], crevs = []                         // mountain features: ridge strength per metre, cliff and crevasse lists
 const CEILING = 4.6                                      // Crystal Cavern: how high the ball can jump before it hits the roof
+let railMesh = null
 let coins = [], coinMesh = null, rush = 0, goldMult = 1      // gold coins, the triple-points spell they earn, and the multiplier for the smash in hand
 let onBelt = ''
 let icicles = null
@@ -290,6 +291,7 @@ function buildTrack(L) {
     for (let i = 0; i < len && z + i < N; i++) { const e = min(1, i / 22); gr[z + i] = from + (to - from) * e * e * (3 - 2 * e) }
     from = to; z += len
   }
+  if (C.world === 'shop') for (let i = 0; i < N; i++) gr[i] = (.035 + .085 * sin(i * .05) * (.6 + .4 * sin(i * .013))) * clamp((C.len - 30 - i) / 60, 0, 1)      // the belt climbs and dips like a factory line, flattening out at the doors
   if (C.coil) for (let i = 0; i < N; i++) gr[i] = .004 + .11 * clamp((C.len - 200 - i) / 90, 0, 1)      // steep enough that each turn passes well below the last, then flat across the lake
   // mountain features, spread evenly down the course in a shuffled order
   rid = new Float32Array(N); cliffs = []; crevs = []
@@ -469,6 +471,7 @@ function bank(lat, z) {      // on a knife ridge the sides fall away instead of 
 }
 function bankBase(lat, z) {
   const a = abs(lat), n = sin(z * .07 + sign(lat) * 2) * .8 + sin(z * .19 + sign(lat)) * .5
+  if (world === 'shop') return a <= 8.4 ? 0 : -3.4 * min(1, (a - 8.4) / .6)      // the conveyor is a raised deck: the factory floor lies below it on both sides
   if (pipe) return a <= PIPE_FLAT ? 0 : a <= PIPE_LIP ? ((a - PIPE_FLAT) / (PIPE_LIP - PIPE_FLAT)) ** 2 * PIPE_HIGH : PIPE_HIGH + (a - PIPE_LIP) * .25 + n * min(1, (a - PIPE_LIP) / 5)
   if (a <= 12) return mtn || a <= 8 ? 0 : .42 * sin(PI * (a - 8) / 4) ** 2 * (1 + .3 * n)      // a low ploughed bank between road and deep snow
   if (a <= 22) return (a - 12) * .12 + n * (a - 12) / 10 * .5
@@ -496,7 +499,7 @@ const THEMES = {
   4: { top: '#07144e', mid: '#10267a', low: '#1c3c9c', fog: '#14307e', key: '#bccaff', keyI: .68, fill: '#93a6ee', ground: '#35489a', fillI: .82, far: '#3a55a8', near: '#1b2f78',
        pano: 'pano-carnival.jpg', horizon: .42, lamps: true, nosun: true, unlit: '#b4c4f0', flake: '#ffe9c0' },
   14: { top: '#5a3414', mid: '#8a5220', low: '#e09a3c', fog: '#eda446', key: '#ffe2b0', keyI: .95, fill: '#ffd9a0', ground: '#a8703a', fillI: .85, far: '#c98a3c', near: '#9a622a',
-        pano: 'pano-shop.jpg', horizon: .41, nosun: true, snow: 'tex-wood.jpg', road: 'tex-belt.jpg', groundTint: '#ffcf96', roadTint: '#d9dbe6', tree: 'tex-pillar.png', thin: .75, tree2: 'tex-geartower.png', thin2: .6, flake: '#ffe7b0' },
+        pano: 'pano-shop.jpg', horizon: .41, nosun: true, snow: 'tex-wood.jpg', powder: 'tex-snow.jpg', road: 'tex-belt.jpg', groundTint: '#ffcf96', roadTint: '#d9dbe6', tree: 'tex-pillar.png', thin: .75, tree2: 'tex-geartower.png', thin2: .6, flake: '#ffe7b0' },
   5: { top: '#0a1560', mid: '#152a8a', low: '#2a55c8', fog: '#16308e', key: '#cfe6ff', keyI: .8, fill: '#93b6ff', ground: '#3050b0', fillI: .85, far: '#3a55b8', near: '#22388e',
        pano: 'pano-space.jpg', horizon: .45, ribbon: true, tree: 'tex-spire.png', thin: .72, nosun: true, unlit: '#e2ecff', roadTint: '#8fd0ff', flake: '#bfe6ff', lake: '#63b4f0' },
   7: { top: '#6fa6e0', mid: '#a9cbee', low: '#ffe4cc', fog: '#e4edf6', key: '#fff0d6', keyI: 1, fill: '#d6e6ff', ground: '#a9b8d0', fillI: .8, far: '#b4c6e0', near: '#8fa6c8',
@@ -561,6 +564,7 @@ const grainTex = new THREE.CanvasTexture(paint(256, 256, (g, w) => {
 }))
 grainTex.wrapS = grainTex.wrapT = THREE.RepeatWrapping
 const groundMat = new THREE.MeshPhongMaterial({ vertexColors: true, map: grainTex, shininess: 0, side: THREE.DoubleSide })
+const powderMat = new THREE.MeshPhongMaterial({ vertexColors: true, map: grainTex, shininess: 0, side: THREE.DoubleSide })      // for worlds whose floor is not snow
 const roadMat = new THREE.MeshPhongMaterial({ vertexColors: true, map: grainTex, shininess: 26, specular: 0x2a3550, side: THREE.DoubleSide })      // a faint wet sheen
 const soft = (inner, outer) => new THREE.CanvasTexture(paint(64, 64, (g, w) => { const rg = g.createRadialGradient(32, 32, 0, 32, 32, 32); rg.addColorStop(0, inner); rg.addColorStop(1, outer); g.fillStyle = rg; g.fillRect(0, 0, w, w) }))
 const pointScale = { value: 400 }      // converts a sprite's size in metres to pixels; refreshed every frame
@@ -601,6 +605,7 @@ const coal3d = [0, 1, 2].map(() => { const m = new THREE.Mesh(); m.visible = fal
 const laneWarn = [0, 1, 2].map(() => { const m = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 1).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: .4, depthWrite: false })); m.visible = false; scene.add(m); return m })      // which lanes a boss is about to hit
 const coinGeo = (() => { const g = tris([-1.1, -1.1, 0, 1.1, -1.1, 0, 1.1, 1.1, 0, -1.1, -1.1, 0, 1.1, 1.1, 0, -1.1, 1.1, 0]); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1], 2)); return g })()
 const coinMat = new THREE.MeshBasicMaterial({ alphaTest: .5, side: THREE.DoubleSide, visible: false })
+const railMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })
 const beltMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: .8, depthWrite: false })
 const padGeo = new THREE.PlaneGeometry(4.2, 4.2).rotateX(-PI / 2), padMat = new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: .45, depthWrite: false })
 const lake = new THREE.Mesh(new THREE.CircleGeometry(700, 48).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0x63b4f0 })); lake.visible = false; scene.add(lake)      // the frozen lake some courses finish on
@@ -784,6 +789,7 @@ const flakes = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMate
 }
 
 // ───────────────────────── course meshes ─────────────────────────
+let tinting = true
 let ground, roadway, powder, forest = [], gates
 const TIERS = [[3.7, 2.3, 2.0, '#1c5a4c'], [3.0, 2.1, 3.25, '#237060'], [2.25, 1.9, 4.4, '#1c5a4c'], [1.5, 1.7, 5.45, '#2a7d68']]      // [width, height, centre y, green]
 const TREE_PARTS = [['hex', 4.6, 1, 4.6, 0, .2, 0, '#c4d4ee'], ['stem', .55, 1.3, .55, 0, .65, 0, '#5b3a2e'], ...TIERS.map(([d, h, y, green], i) => ['tier', d, h, d, 0, y, 0, green, i * .5])]
@@ -815,9 +821,10 @@ function buildWorld() {
   const P = [], C = [], a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), d = new THREE.Vector3()
   const U = []
   const R = { P: [], C: [], U: [] }, S = { P, C, U }      // road triangles and snow triangles are collected separately
+  tinting = true
   const theme = THEMES[level] || THEMES.base, tintRoad = new THREE.Color(theme.roadTint || '#ffffff'), tintGround = theme.groundTint ? new THREE.Color(theme.groundTint) : null
   const push = (p, q, r, shade, tone, uv, B = S, span = 9) => {
-    B.P.push(p.x, p.y, p.z, q.x, q.y, q.z, r.x, r.y, r.z); col.set(shade).multiplyScalar(tone); if (B !== R && tintGround) col.multiply(tintGround)
+    B.P.push(p.x, p.y, p.z, q.x, q.y, q.z, r.x, r.y, r.z); col.set(shade).multiplyScalar(tone); if (B !== R && tintGround && tinting) col.multiply(tintGround)
     if (B === R) col.setScalar(min(1.2, (col.r + col.g + col.b) / .98)).multiply(tintRoad)      // the road picture carries the colour; keep only the light-and-dark pattern
     for (let i = 0; i < 3; i++) B.C.push(col.r, col.g, col.b); for (const v of uv) B.U.push(v / span)
   }
@@ -858,6 +865,7 @@ function buildWorld() {
   ground = new THREE.Mesh(finish(), groundMat); ground.frustumCulled = false; scene.add(ground)
   if (R.P.length) { roadway = new THREE.Mesh(finish(R), roadMat); roadway.frustumCulled = false; scene.add(roadway) }
   let g
+  tinting = false      // powder is always white snow, whatever the floor is made of
 
   // fresh powder lying on the road
   for (let i = 0; i < N - 1; i++) {
@@ -869,7 +877,8 @@ function buildWorld() {
       push(a, c, b, shade, tone, [snC[i] - w0, i, snC[i + 1] - w1, i + 1, snC[i] + w0, i]); push(b, c, d, shade, tone, [snC[i] + w0, i, snC[i + 1] - w1, i + 1, snC[i + 1] + w1, i + 1])
     }
   }
-  powder = new THREE.Mesh(finish(), groundMat); powder.frustumCulled = false; scene.add(powder)
+  if (theme.powder) art(theme.powder, tex => { powderMat.map = tex; powderMat.needsUpdate = true }, true)
+  powder = new THREE.Mesh(finish(), theme.powder ? powderMat : groundMat); powder.frustumCulled = false; scene.add(powder)
 
   // halfpipe: red and blue gate poles along both lips make the walls and the turns easy to read
   if (pipe) {
@@ -908,6 +917,7 @@ function buildWorld() {
     coins.forEach((q, i) => { q.p = pos(q.z, q.x, new THREE.Vector3()); q.p.y += 1.8; q.h = headingAt(q.z); coinMesh.setMatrixAt(i, mtx.makeScale(0, 0, 0)) }) }
   // Santa's Workshop: arrows painted on each conveyor belt, the mallet crews, and the doors at the far end
   if (beltMesh) { scene.remove(beltMesh); beltMesh.geometry.dispose(); beltMesh = null }
+  if (railMesh) { scene.remove(railMesh); railMesh.geometry.dispose(); railMesh = null }
   if (malletGroup) { scene.remove(malletGroup); malletGroup = null }
   doors.visible = world === 'shop'; boss3d.visible = false
   if (world === 'shop') {
@@ -918,6 +928,13 @@ function buildWorld() {
       for (const q of [a, b, c]) { BP.push(q.x, q.y + .09, q.z); BC.push(...tone[l.type]) } }
     const bg = tris(BP); bg.setAttribute('color', new THREE.Float32BufferAttribute(BC, 3))
     beltMesh = new THREE.Mesh(bg, beltMat); beltMesh.frustumCulled = false; scene.add(beltMesh)
+    // the sides of the conveyor: a green steel skirt down to the floor, a brass rail along the top, and a roller every few metres
+    const RP = [], RC = [], quad = (p, q, r, s2, col) => { RP.push(p.x, p.y, p.z, q.x, q.y, q.z, r.x, r.y, r.z, q.x, q.y, q.z, s2.x, s2.y, s2.z, r.x, r.y, r.z); for (let k = 0; k < 6; k++) RC.push(...col) }
+    for (const sd of [-1, 1]) for (let z = 0; z < N - 3; z += 2) { const lat = sd * 8.45, roller = z % 6 === 0
+      pos(z, lat, a); pos(z + 2, lat, b); c.copy(a); d.copy(b); a.y += .55; b.y += .55; quad(a, b, c, d, [.89, .7, .24])      // rail
+      c.y -= .02; d.y -= .02; a.copy(c); b.copy(d); a.y -= 3.5; b.y -= 3.5; quad(c, d, a, b, roller ? [.75, .6, .2] : z % 4 ? [.16, .36, .2] : [.13, .3, .17])
+      pos(z, sd * 7.9, c); pos(z + 2, sd * 7.9, d); pos(z, lat, a); pos(z + 2, lat, b); for (const q of [a, b]) q.y += .55; for (const q of [c, d]) q.y += .07; quad(a, b, c, d, [.7, .54, .16]) }      // inner face of the rail
+    const rg = tris(RP); rg.setAttribute('color', new THREE.Float32BufferAttribute(RC, 3)); railMesh = new THREE.Mesh(rg, railMat); railMesh.frustumCulled = false; scene.add(railMesh)
     malletGroup = new THREE.Group(); scene.add(malletGroup)
     for (const m of mallets) { const h = headingAt(m.z)
       m.mesh = new THREE.Mesh(); bossPose(m.mesh, m.snow ? 'snow-up' : 'elf-up', 4.6); pos(m.z + 2.8, m.x, m.mesh.position); m.mesh.rotation.y = h; malletGroup.add(m.mesh)
@@ -1684,7 +1701,7 @@ function choose(L) {
   level = clamp(L, 0, COURSES.length - 1)
   if (COURSE_SONG[level] !== songNo) { songNo = COURSE_SONG[level]; beatNo = 0 }
   pipe = !!COURSES[level].pipe; mtn = !!COURSES[level].mtn; roadW = mtn ? 6.5 : ROAD; setWorld(COURSES[level].world || 'base')
-  edge = pipe ? 16.5 : 21; UNLOCKS = pipe ? UNLOCK_PIPE : mtn ? UNLOCK_MTN : world === 'candy' ? UNLOCK_CANDY : world === 'pole' || world === 'shop' ? UNLOCK_POLE : UNLOCK_ROAD
+  edge = pipe ? 16.5 : world === 'shop' ? 8.1 : 21; UNLOCKS = pipe ? UNLOCK_PIPE : mtn ? UNLOCK_MTN : world === 'candy' ? UNLOCK_CANDY : world === 'pole' || world === 'shop' ? UNLOCK_POLE : UNLOCK_ROAD
   rush = 0; goldMult = 1; onBelt = ''; inTown = false; flock = []; nextFly = 230; santa.on = false; santa.next = 420
   for (const o of live) scene.remove(o.mesh)
   for (const d of debris) scene.remove(d.m)
@@ -1696,7 +1713,7 @@ function choose(L) {
   picker(); hud()
   $('board').innerHTML = ''; loadBoard(level)
 }
-const tipText = m => m === 'win' ? '' : world === 'shop' ? 'TOYS MAKE YOU GROW · DODGE THE RED PANELS · RAM THE BOSSES AT BOOST SPEED' : world === 'fair' ? 'SMASH FIREWORK CRATES FOR A ROCKET BOOST · FLATTEN THE FAIR' : world === 'iceage' ? 'SABRE-TOOTH CATS STALK YOU · TAR PITS STOP YOU DEAD · MAMMOTHS NEED A HUGE BALL' : world === 'cavern' ? 'LOW CEILING · A BOOSTED RAMP JUMP HITS THE ICICLES · SMASH CRYSTALS TO GROW' : world === 'harbor' ? 'OPEN WATER SHRINKS THE BALL · STEER ROUND IT OR JUMP IT' : world === 'ridge' ? 'TIME THE SKI LIFTS · RAMP OR BOOST OVER THE GAPS' : world === 'space' ? 'LOW GRAVITY · RAMPS SEND YOU FLYING · FINISH ON THE LAKE' : world === 'city' ? 'GROW ON THE MOUNTAIN · THEN FLATTEN DOWNTOWN' : world === 'candy' ? 'MOLTEN CARAMEL MELTS ANY BALL · STEER ROUND IT OR JUMP IT' : world === 'pole' ? 'REINDEER AND SANTA CANNOT BE SMASHED · DODGE THEM' : COURSES[level].chase ? 'OUTRUN THE AVALANCHE · EVERY HIT LETS IT CATCH UP' : mtn ? 'LAND CLIFF JUMPS ON THE POWDER · CROSS CREVASSES AT SPEED' : pipe ? 'RACE FIVE SNOWMOBILES TO THE BOTTOM · STEER INTO THE TURNS TO STAY IN THE PIPE' : m === 'over' ? 'STAY ON THE WHITE POWDER TO GROW' : 'HOLD LEFT OR RIGHT TO STEER · POWDER GROWS FAST, DEEP SNOW GROWS SLOW'
+const tipText = m => m === 'win' ? '' : world === 'shop' ? 'SNOW AND TOYS MAKE YOU GROW · DODGE THE RED PANELS · RAM THE BOSSES AT BOOST SPEED' : world === 'fair' ? 'SMASH FIREWORK CRATES FOR A ROCKET BOOST · FLATTEN THE FAIR' : world === 'iceage' ? 'SABRE-TOOTH CATS STALK YOU · TAR PITS STOP YOU DEAD · MAMMOTHS NEED A HUGE BALL' : world === 'cavern' ? 'LOW CEILING · A BOOSTED RAMP JUMP HITS THE ICICLES · SMASH CRYSTALS TO GROW' : world === 'harbor' ? 'OPEN WATER SHRINKS THE BALL · STEER ROUND IT OR JUMP IT' : world === 'ridge' ? 'TIME THE SKI LIFTS · RAMP OR BOOST OVER THE GAPS' : world === 'space' ? 'LOW GRAVITY · RAMPS SEND YOU FLYING · FINISH ON THE LAKE' : world === 'city' ? 'GROW ON THE MOUNTAIN · THEN FLATTEN DOWNTOWN' : world === 'candy' ? 'MOLTEN CARAMEL MELTS ANY BALL · STEER ROUND IT OR JUMP IT' : world === 'pole' ? 'REINDEER AND SANTA CANNOT BE SMASHED · DODGE THEM' : COURSES[level].chase ? 'OUTRUN THE AVALANCHE · EVERY HIT LETS IT CATCH UP' : mtn ? 'LAND CLIFF JUMPS ON THE POWDER · CROSS CREVASSES AT SPEED' : pipe ? 'RACE FIVE SNOWMOBILES TO THE BOTTOM · STEER INTO THE TURNS TO STAY IN THE PIPE' : m === 'over' ? 'STAY ON THE WHITE POWDER TO GROW' : 'HOLD LEFT OR RIGHT TO STEER · POWDER GROWS FAST, DEEP SNOW GROWS SLOW'
 function mode(m) {
   state = m; side = 0; finger = null; keys = {}
   const menu = m !== 'play'

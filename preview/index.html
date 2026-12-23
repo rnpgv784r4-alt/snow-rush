@@ -2533,14 +2533,14 @@ function draw(dt) {
     if (b3) { boss3d.visible = false; if (B.done) B.fall -= dt
       if (!B.broke && state !== 'home') { b3.visible = true
         const wind = B.state === 'wind', slam = B.state === 'slam' || B.state === 'throw', dizzy = B.state === 'dizzy', A = b3.userData.acts
-        const want = B.done ? 'defeat' : wind ? 'windup' : slam ? 'slam' : dizzy ? 'dizzy' : 'idle', clip = A[want] ? want : A.idle ? 'idle' : 'walk'
-        if (b3.userData.now !== clip) { const was = A[b3.userData.now], next = A[clip]; if (was) was.fadeOut(.12); if (next) { next.reset().fadeIn(.12).play(); if (clip === 'defeat' || clip === 'windup' || clip === 'slam') { next.setLoop(THREE.LoopOnce); next.clampWhenFinished = true } } b3.userData.now = clip }
+        const want = B.done ? 'defeat' : wind ? 'windup' : slam ? (B.bowl ? (B.atk === 'fire' ? 'roar' : 'throw') : 'slam') : dizzy ? 'dizzy' : B.bowl ? 'walk' : 'idle', clip = A[want] ? want : A.idle ? 'idle' : 'walk'
+        if (b3.userData.now !== clip) { const was = A[b3.userData.now], next = A[clip]; if (was) was.fadeOut(.12); if (next) { next.reset().fadeIn(.12).play(); if (clip === 'defeat' || clip === 'windup' || clip === 'slam' || clip === 'roar' || clip === 'throw') { next.setLoop(THREE.LoopOnce); next.clampWhenFinished = true } } b3.userData.now = clip }
         b3.userData.mixer.update(dt)
         const own = !!A[want]      // no clip of its own for this state: lean the whole figure instead
         if (B.bowl) { b3.position.copy(B.p); b3.position.y += wind ? 1.5 : 0; b3.scale.setScalar((b3.userData.s0 ??= b3.scale.x) * 1.5) }      // in the bowl he stands in the middle, enormous, turning to watch the ball
         else pos(B.z, B.x, b3.position).y += (wind && !own ? 1.4 : 0) + (own ? 0 : abs(sin(clock * 3.2)) * .35)
         b3.rotation.set(0, B.bowl ? Math.atan2(ballPos.x - B.p.x, ballPos.z - B.p.z) : headingAt(B.z) + PI, 0); if (!own) { b3.rotateX(B.done ? -(2 - B.fall) * .6 : wind ? -.3 : slam ? .42 : 0); b3.rotateZ(dizzy ? sin(clock * 9) * .28 : sin(clock * 2.1) * .04) }
-        if (B.done && B.fall < .9) { B.broke = true; const M = b3.userData.model      // beaten: he comes apart piece by piece
+        if (B.done && B.fall < (own ? .15 : .9)) { B.broke = true; const M = b3.userData.model      // beaten: he comes apart piece by piece
           for (const p of M.pieces) { const k = b3.scale.x; vec2.copy(p.c).multiplyScalar(k).applyAxisAngle(UP, b3.rotation.y).add(b3.position); fling('box', k, k, k, vec2, 0, 2.2, 2.6, p.g, p.m) } } } }
     if (B && !b3) { if (B.done) B.fall -= dt
       const pose = B.done || B.state === 'dizzy' ? 'dizzy' : B.state === 'wind' ? 'up' : B.state === 'slam' ? (B.santa ? 'throw' : 'slam') : B.state === 'throw' ? 'throw' : 'idle'
@@ -2562,7 +2562,7 @@ function draw(dt) {
           bossPose(bm, q.kind ? 'giftbomb' : 'bomb', 3.2); bm.visible = true; pos(q.z, q.x, vec); bm.position.set(c.x + (vec.x - c.x) * u, c.y + 20 + (vec.y - c.y - 20) * u + sin(u * PI) * 10, c.z + (vec.z - c.z) * u); face(bm) }
         else if (q.boom > 0) { const bo = boom3d[i]; bossPose(bo, 'boom', 7); bo.visible = true; pos(q.z, q.x, bo.position).y += .3; face(bo); bo.scale.setScalar(.6 + (.4 - q.boom) * 2.6) } })
       if (!B1.done && B1.state === 'throw' && B1.atk === 'fire') { bossPose(fire3d, 'jet', 7); fire3d.visible = true      // a jet of fire from his mouth down to the ring
-        pos(B1.fz, bowl.inS * 3, vec).y += 1; vec2.set(c.x, c.y + 21, c.z); const L = vec.distanceTo(vec2); fire3d.position.copy(vec).add(vec2).multiplyScalar(.5)
+        pos(B1.fz, bowl.inS * 3, vec).y += 1; vec2.set(ballPos.x - c.x, 0, ballPos.z - c.z).normalize().multiplyScalar(5.5).add(c); vec2.y = c.y + 19.5; const L = vec.distanceTo(vec2); fire3d.position.copy(vec).add(vec2).multiplyScalar(.5)
         tmpA.copy(vec2).sub(vec).normalize(); tmpB.copy(camera.position).sub(fire3d.position); tmpB.addScaledVector(tmpA, -tmpB.dot(tmpA)).normalize()      // the jet runs from his mouth to the ice, turned flat-on to the camera
         fire3d.quaternion.setFromRotationMatrix(mat4.makeBasis(tmpA, tmpC.crossVectors(tmpB, tmpA), tmpB)); fire3d.scale.set(L / (7 * BOSS_ART.jet), 1.5 + .3 * sin(time * 25), 1); fire3d.translateY(-5) } }
     coal3d.forEach((m, i) => { const q = coals[i]; m.visible = !!q && !q.hit; if (m.visible) { bossPose(m, 'coal', 2.4); pos(q.z, q.x, m.position); m.rotation.set(0, headingAt(q.z), time * 5 + i) } })

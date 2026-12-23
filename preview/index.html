@@ -1307,10 +1307,10 @@ function toyFor(o) {
 const MODELS = { bear: { scale: 2 }, deer: { scale: 2.1 }, goat: { scale: 2 }, yeti: { scale: 2.5 }, reindeer: { scale: 2.6 },
   snowman: { scale: 2.5 }, toypenguin: { scale: 3.1 }, hpenguin: { scale: 3.1 }, seal: { scale: 2.5 }, mammoth: { scale: 1.9 }, sabre: { scale: 2.5 }, ski0: { scale: 1.9 }, ski1: { scale: 1.9 }, ski2: { scale: 1.9 }, elf: { scale: 1.55, clip: 'walk' },
   duck: { scale: 4 }, ragdoll: { scale: 1.8 }, teddy: { scale: 1.7 }, jack: { scale: 1.9 }, horse: { scale: 2.4 }, rover: { scale: 1.7 }, bat: { scale: 2.6 }, santa: { scale: 11 }, robot: { scale: 8.7 },
-  car0: { scale: 1.85 }, car1: { scale: 1.59 }, car2: { scale: 1.46 }, car3: { scale: 2.38 }, car4: { scale: 1.72 }, tank: { scale: 2.81 } }
+  bus: { scale: 2.02 }, tent: { scale: 1.12 }, tent1: { scale: 1.12 }, sled0: { scale: 1.18 }, sled1: { scale: 1.85 }, car0: { scale: 1.85 }, car1: { scale: 1.59 }, car2: { scale: 1.46 }, car3: { scale: 2.38 }, car4: { scale: 1.72 }, tank: { scale: 2.81 } }
 const TOY_MODEL = { 'n-duck': 'duck', 'n-bear': 'teddy', 'n-jack': 'jack', 'n-horse': 'horse', doll: 'ragdoll', penguin: 'toypenguin' }
-const KIND_MODEL = { [BEAR]: 'bear', [DEER]: 'deer', [GOAT]: 'goat', [YETI]: 'yeti', [SNOWMAN]: 'snowman', [PENGUIN]: 'hpenguin', [SEAL]: 'seal', [MAMMOTH]: 'mammoth', [SABRE]: 'sabre', [ELF]: 'elf', [ROVER]: 'rover', [BAT]: 'bat', [TANK]: 'tank' }
-const modelId = o => typeof o.k === 'string' ? (o.k === 'fly' ? 'reindeer' : o.k) : o.k === SKIER ? 'ski' + o.i % 3 : o.k === CAR ? 'car' + o.i % 5 : o.k === TOY ? TOY_MODEL[TOY_NAMES[o.i % TOY_NAMES.length]] : KIND_MODEL[o.k]
+const KIND_MODEL = { [BEAR]: 'bear', [DEER]: 'deer', [GOAT]: 'goat', [YETI]: 'yeti', [SNOWMAN]: 'snowman', [PENGUIN]: 'hpenguin', [SEAL]: 'seal', [MAMMOTH]: 'mammoth', [SABRE]: 'sabre', [ELF]: 'elf', [ROVER]: 'rover', [BAT]: 'bat', [TANK]: 'tank', [BUS]: 'bus', [TENT]: 'tent' }
+const modelId = o => typeof o.k === 'string' ? (o.k === 'fly' ? 'reindeer' : o.k) : o.k === SKIER ? 'ski' + o.i % 3 : o.k === CAR ? 'car' + o.i % 5 : o.k === SLED ? 'sled' + o.i % 2 : o.k === TENT && o.i % 2 ? 'tent1' : o.k === TOY ? TOY_MODEL[TOY_NAMES[o.i % TOY_NAMES.length]] : KIND_MODEL[o.k]
 const FACES_YOU = new Set([SKIER, ELF, SNOWMAN, SEAL])      // these stand still and look up the hill at the ball
 const MODEL_CAP = 30
 let loaderReady = null
@@ -1354,6 +1354,7 @@ function modelFor(o) {
   return root
 }
 function toModels() {      // nearest first: anything still shown as a picture or a block becomes its 3D model as soon as one is free
+  for (const q of rivals) if (q.mesh && !q.out && !q.mesh.userData.model) { const m = modelFor({ k: 'sled' + q.n % 2 }); if (m) { m.position.copy(q.mesh.position); scene.remove(q.mesh); q.mesh = m; scene.add(m) } }      // the racers ride real snowmobiles
   for (const o of live) { if (!o.mesh || o.mesh.userData.model || o.bonk || !MODELS[modelId(o)]) continue; const m = modelFor(o); if (!m) continue
     m.position.copy(o.mesh.position); m.rotation.y = headingAt(o.z) + (FACES_YOU.has(o.k) || (o.k === CAR && o.i % 3 === 0) ? PI : 0); scene.remove(o.mesh); o.mesh = m; scene.add(m) }
 }
@@ -2370,8 +2371,8 @@ function update(dt) {
     const o = items[j]
     if (o.hit || o.bonk) continue
     if (o.k === YETI || o.k === SABRE) { o.x += clamp(x - o.x, -1, 1) * (o.k === SABRE ? 1.1 : 2.5) * dt; continue }      // the yeti steps into your path
-    if (world !== 'shop' && o.z > 95 && o.mv !== clock && (o.k === SKIER || o.k === CAR || o.k === TANK)) { o.mv = clock      // skiers ski off down the hill, cars and tanks drive along the road
-      const sp = o.k === SKIER ? 3.5 : o.k === TANK ? -1.6 : o.i % 3 === 0 ? -3 : 4.5
+    if (world !== 'shop' && o.z > 95 && o.mv !== clock && (o.k === SKIER || o.k === CAR || o.k === TANK || o.k === BUS || o.k === SLED)) { o.mv = clock      // skiers ski off down the hill, cars and tanks drive along the road
+      const sp = o.k === SKIER ? 3.5 : o.k === TANK ? -1.6 : o.k === BUS ? 3 : o.k === SLED ? 5 : o.i % 3 === 0 ? -3 : 4.5
       if (o.z + sp * dt < C.len - 40) o.z += sp * dt
       if (o.k === SKIER) o.x = clamp(o.x + cos(clock * 1.1 + o.i) * 1.2 * dt, -8, 8)
       if (sp > 0) { if (j + 1 < spawned && items[j + 1].z < o.z) { items[j] = items[j + 1]; items[j + 1] = o } }      // keep the list in order along the course
@@ -2478,7 +2479,7 @@ function draw(dt) {
   if (flight) { const u = flight.t / flight.T; ball.position.lerpVectors(flight.from, flight.to, u); ball.position.y += r + sin(u * PI) * 9; shadow.position.copy(ball.position).setY(bowl.floor + .2) }      // in the air, on its way to Santa
 
   if (world !== 'shop') for (const o of live) { if (o.bonk || !o.mesh || o.z <= 95) continue
-    const along = o.k === SKIER || o.k === CAR || o.k === TANK, across = (o.k === ELF || o.k === SEAL) && abs(o.x) < 11; if (!along && !across) continue
+    const along = o.k === SKIER || o.k === CAR || o.k === TANK || o.k === BUS || o.k === SLED, across = (o.k === ELF || o.k === SEAL) && abs(o.x) < 11; if (!along && !across) continue
     pos(o.z, o.x, o.mesh.position).y += bank(o.x, o.z)
     const model = !!o.mesh.userData.model
     o.mesh.rotation.y = along ? headingAt(o.z) + ((o.k === CAR && o.i % 3 === 0) || o.k === TANK || (o.k === SKIER && !model) ? PI : 0) : model ? headingAt(o.z) - (o.dir || 1) * PI / 2 : headingAt(o.z) + (o.mesh.material === flat ? 0 : PI) }

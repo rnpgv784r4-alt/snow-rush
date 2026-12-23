@@ -1624,7 +1624,7 @@ function start() {
     peak = s; wet = true; toldDeep = false; $('feed').innerHTML = ''
   }
   mode('play'); sfx.go()
-  if (!dist) tell(world === 'fair' ? 'ALL THE FUN OF THE FAIR!' : world === 'iceage' ? 'WELCOME TO THE ICE AGE!' : world === 'cavern' ? 'INTO THE CAVERN!' : world === 'harbor' ? 'MIND THE OPEN WATER!' : world === 'ridge' ? 'WATCH THE SKI LIFTS!' : world === 'space' ? 'LOW GRAVITY!  HOLD ON' : world === 'candy' ? 'WATCH FOR LAVA!' : world === 'pole' ? 'DODGE THE REINDEER AND SANTA!' : pipe ? 'RACE!  CATCH THE SNOWMOBILES' : COURSES[level].chase ? 'OUTRUN THE AVALANCHE!' : COURSES[level].ridges ? 'STAY ON THE RIDGE!' : mtn ? 'CLIFFS AHEAD · LAND ON POWDER' : 'WHITE GROWS · GRAY MELTS', 2.4)
+  if (!dist) tell(world === 'city' ? 'GROW BIG · FLATTEN DOWNTOWN!' : world === 'fair' ? 'ALL THE FUN OF THE FAIR!' : world === 'iceage' ? 'WELCOME TO THE ICE AGE!' : world === 'cavern' ? 'INTO THE CAVERN!' : world === 'harbor' ? 'MIND THE OPEN WATER!' : world === 'ridge' ? 'WATCH THE SKI LIFTS!' : world === 'space' ? 'LOW GRAVITY!  HOLD ON' : world === 'candy' ? 'WATCH FOR LAVA!' : world === 'pole' ? 'DODGE THE REINDEER AND SANTA!' : pipe ? 'RACE!  CATCH THE SNOWMOBILES' : COURSES[level].chase ? 'OUTRUN THE AVALANCHE!' : COURSES[level].ridges ? 'STAY ON THE RIDGE!' : mtn ? 'CLIFFS AHEAD · LAND ON POWDER' : 'WHITE GROWS · GRAY MELTS', 2.4)
 }
 function finish() {
   const got = pipe ? (place === 1 ? 3 : place <= 3 ? 2 : 1) : 1 + (smashed >= total * .3) + (smashed >= total * .55)
@@ -1644,7 +1644,7 @@ const HEADING = { 'PAUSED': 'paused', 'MELTED!': 'melted', 'COURSE CLEAR!': 'cle
   '1ST PLACE!': 'place1', '2ND PLACE!': 'place2', '3RD PLACE!': 'place3', '4TH PLACE!': 'place4', '5TH PLACE!': 'place5', '6TH PLACE!': 'place6',
   'WHITE GROWS · GRAY MELTS': 'whitegrows', 'CLIFFS AHEAD · LAND ON POWDER': 'cliffs', 'STAY ON THE RIDGE!': 'ridge', 'OUTRUN THE AVALANCHE!': 'avalanche', 'RACE!  CATCH THE SNOWMOBILES': 'race',
   'DODGE THE REINDEER AND SANTA!': 'reindeer', 'WATCH FOR LAVA!': 'lava', 'WATCH THE SKI LIFTS!': 'skilifts', 'MIND THE OPEN WATER!': 'openwater', 'INTO THE CAVERN!': 'cavern',
-  'WELCOME TO THE ICE AGE!': 'iceage', 'ALL THE FUN OF THE FAIR!': 'fair', 'LOW GRAVITY!  HOLD ON': 'lowgravity' }
+  'WELCOME TO THE ICE AGE!': 'iceage', 'GROW BIG · FLATTEN DOWNTOWN!': 'downtown', 'ALL THE FUN OF THE FAIR!': 'fair', 'LOW GRAVITY!  HOLD ON': 'lowgravity' }
 const headingArt = {}
 for (const text in HEADING) { const img = headingArt[text] = new Image(); img.decoding = 'async'; img.src = 'hd-' + HEADING[text] + '.png' }
 const plain = text => text.replace(/ +/g, ' ')

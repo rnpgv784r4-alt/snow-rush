@@ -93,7 +93,7 @@ button:disabled{opacity:.4}
 #course .stars{font-family:sans-serif;color:var(--gold)}
 #a2hs{display:flex;align-items:center;gap:8px;max-width:min(360px,90%);background:#0d1730cc;border:1px solid #f6c445aa;border-radius:6px;padding:5px 6px 5px 10px;font-size:12px;line-height:1.25;text-align:left;pointer-events:auto}#a2hs[hidden]{display:none}
 #a2hs button{min-width:28px;width:28px;height:28px;border:0;background:none;font-size:14px}
-#course i{display:block;font-style:normal;color:var(--gold);font-size:13px}#report .daily{color:var(--gold)}#report .daily img{display:block;margin:8px auto 1px;height:24px;width:auto}
+#course i{display:block;font-style:normal;color:var(--gold);font-size:13px}#report .daily{color:var(--gold)}#report .daily img{display:block;margin:8px auto 1px;height:24px;width:auto}#report .daily.new img{height:auto;width:min(100%,300px);margin:6px auto 2px}
 #row2{display:flex;gap:10px;justify-content:center}#share2{display:inline-block}#share2[hidden]{display:none}
 #go,#courses,#share2{font-family:'Kanit','Arial Black',Impact,sans-serif;font-weight:900;font-style:italic;letter-spacing:0;white-space:nowrap}      /* bold slanted lettering to sit with the logo */
 #go{background:var(--gold);color:var(--ink);border:0;font-size:25px;width:min(270px,70vw);height:60px;text-shadow:none;box-shadow:0 5px 0 #b46a1c}
@@ -1840,8 +1840,10 @@ function finish() {
   if (level < 9) save.open = max(save.open, min(9, level + 2))
   store()
   mode('win')
+  const newDaily = boardUp && score > 0 && score > (daily[level] ? +daily[level].score : 0)      // beat everyone who has played this course today
+  if (newDaily) { flashScreen('#ffd24a', .4); setTimeout(() => sfx.coin(), 500) }
   $('report').innerHTML = '<em>' + COURSES[level].n + '</em><h1>' + heading(pipe ? ordinal(place) + ' PLACE!' : world === 'shop' ? 'WORKSHOP WRECKED!' : 'COURSE CLEAR!') + '</h1><div class="stars">' + starRow(got) + '</div>' + score.toLocaleString() + ' POINTS' +
-    '<br>⌀ ' + metres(s) + ' ' + rank(s) + (pipe ? '<br>WIN THE RACE FOR THREE STARS' : ' · SMASHED ' + smashed + ' / ' + total) + '<br><em>BEST ' + save.best[level].toLocaleString() + '</em><span id="dailyend">' + dailyLine(level, 'div') + '</span>'
+    '<br>⌀ ' + metres(s) + ' ' + rank(s) + (pipe ? '<br>WIN THE RACE FOR THREE STARS' : ' · SMASHED ' + smashed + ' / ' + total) + '<br><em>BEST ' + save.best[level].toLocaleString() + '</em><span id="dailyend"' + (newDaily ? ' data-new="1"' : '') + '>' + (newDaily ? '<div class="daily new"><img src="hd-newdaily.png" alt="NEW DAILY HIGH SCORE!" onerror="this.replaceWith(this.alt)"></div>' : dailyLine(level, 'div')) + '</span>'
   endBoard(); fitReport()
   sfx.win()
 }
@@ -1853,6 +1855,7 @@ const HEADING = { 'PAUSED': 'paused', 'MELTED!': 'melted', 'COURSE CLEAR!': 'cle
   'DODGE THE REINDEER AND SANTA!': 'reindeer', 'WATCH FOR LAVA!': 'lava', 'WATCH THE SKI LIFTS!': 'skilifts', 'MIND THE OPEN WATER!': 'openwater', 'INTO THE CAVERN!': 'cavern',
   'WELCOME TO THE ICE AGE!': 'iceage', 'GOLD RUSH!  3X POINTS': 'goldrush', 'SMASH THE TOYS!': 'smashtoys', 'FACTORY FLOOR!': 'factoryfloor', 'BACK ON THE BELT!': 'backbelt', 'FIRE!': 'fire', 'WATCH THE JAWS!': 'jaws', 'SNOW AND TOYS MAKE YOU GROW': 'snowtoys', 'BOSS: TIN ROBOT!': 'bossrobot', 'FINAL BOSS: SANTA!': 'bosssanta', 'WORKSHOP WRECKED!': 'wrecked', 'GROW BIG · FLATTEN DOWNTOWN!': 'downtown', 'ALL THE FUN OF THE FAIR!': 'fair', 'LOW GRAVITY!  HOLD ON': 'lowgravity' }
 const headingArt = {}
+new Image().src = 'hd-newdaily.png'
 for (const text in HEADING) { const img = headingArt[text] = new Image(); img.decoding = 'async'; img.src = 'hd-' + HEADING[text] + '.png' }
 const plain = text => text.replace(/ +/g, ' ')
 const heading = text => { const img = headingArt[text]      // if the picture breaks after all, the words take its place
@@ -1898,7 +1901,7 @@ async function loadDaily(force) {
     const r = await fetch(BOARD_URL + 'scores?select=course,name,score&created_at=gte.' + encodeURIComponent(since.toISOString()) + '&order=score.desc&limit=500', { headers: { apikey: BOARD_KEY } })
     if (!r.ok) return
     const best = {}; for (const q of await r.json()) if (!best[q.course]) best[q.course] = q      // rows arrive highest first
-    daily = best; if (state === 'home') picker(); const end = $('dailyend'); if (end) end.innerHTML = dailyLine(level, 'div')
+    daily = best; if (state === 'home') picker(); const end = $('dailyend'); if (end && !end.dataset.new) end.innerHTML = dailyLine(level, 'div')
   } catch {}
 }
 const dailyLine = (L, tag) => { const q = daily[L]; return q ? '<' + tag + ' class="daily">' + (tag === 'div' ? '<img src="hd-daily.png" alt="DAILY HIGH SCORE" onerror="this.replaceWith(this.alt + \' · \')">' : 'TODAY · ') + esc(q.name) + ' ' + (+q.score).toLocaleString() + '</' + tag + '>' : '' }

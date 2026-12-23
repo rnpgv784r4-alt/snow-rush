@@ -31,7 +31,7 @@ button:disabled{opacity:.4}
 #scorebox{flex:1;min-width:0;line-height:1}
 .lab{color:var(--gold);font-size:15px}
 #score{font-size:34px}
-#combo{color:var(--gold);font-size:17px;min-height:18px}
+#combo{color:var(--gold);font-size:16px;min-height:18px;-webkit-text-stroke-width:4px}
 #prog{flex:1.5;min-width:0;overflow:hidden;text-align:center;font-size:13px;white-space:nowrap;color:var(--gold);padding-top:6px}
 #prog i{display:block;height:5px;background:#0d1730aa;margin-top:5px;border-radius:3px;overflow:hidden}
 #place{position:absolute;top:calc(max(14px,env(safe-area-inset-top)) + 62px);left:0;right:0;text-align:center;font-size:24px;color:#fff}
@@ -53,7 +53,8 @@ button:disabled{opacity:.4}
 #feed div{background:#0d1730cc;border-left:4px solid var(--gold);padding:3px 9px 1px;font-size:16px;white-space:nowrap;text-shadow:none;animation:pop 1.25s forwards}
 #feed b{color:var(--gold);font-weight:400;margin-left:8px}
 @keyframes pop{0%{transform:translateX(-14px);opacity:0}12%{transform:none;opacity:1}75%{opacity:1}100%{opacity:0}}
-#info{position:absolute;top:23%;left:4%;right:4%;text-align:center;line-height:1;font-size:clamp(22px,4.2vh,36px);color:var(--gold);font-style:italic;-webkit-text-stroke:1px #0d1730}
+#info{position:absolute;top:23%;left:4%;right:4%;text-align:center;line-height:1.02;font-size:clamp(20px,3.8vh,32px);color:var(--gold);pointer-events:none}
+#info,#combo,#report h1{font-family:'Kanit','Arial Black',Impact,sans-serif;font-weight:900;font-style:italic;letter-spacing:0;-webkit-text-stroke:5px #0d1730;paint-order:stroke fill;text-shadow:0 3px 0 #0d1730}      /* momentary alerts and pop-up values: bold slanted lettering with a navy outline, drawn behind the letters so they stay readable */
 #arrows{position:absolute;top:13%;width:100%;text-align:center;font-size:clamp(30px,6vh,52px);color:var(--gold);animation:blink .28s infinite alternate}
 @keyframes blink{to{opacity:.35}}
 #flash{position:absolute;inset:0;opacity:0}
@@ -68,7 +69,7 @@ button:disabled{opacity:.4}
 #logo span+span{color:var(--gold);text-shadow:0 5px 0 #f0793a,0 10px 0 #6a2338,0 14px 18px #0d1730}
 #logo small{display:block;font-size:min(6vw,3.6vh);letter-spacing:.35em;margin-top:14px;font-style:normal}
 #report{position:absolute;top:34%;left:50%;transform:translate(-50%,-50%);width:min(340px,88%);text-align:center;background:var(--panel);border-top:4px solid var(--gold);padding:18px 14px;line-height:1.5;font-size:17px}
-#report h1{font:inherit;font-size:44px;font-style:italic;margin:0;line-height:1}
+#report h1{font-size:38px;margin:0;line-height:1.05}
 #report h1 img{display:block;margin:2px auto 4px;max-width:100%;max-height:96px;width:auto;height:auto}      /* painted headings keep their own proportions inside the space the lettering had */
 #info img{display:block;margin:0 auto;max-width:min(100%,360px);max-height:clamp(64px,12vh,120px);width:auto;height:auto}
 #report .stars{font-size:34px;color:var(--gold);letter-spacing:6px;font-family:sans-serif}
@@ -1635,14 +1636,24 @@ function finish() {
   if (level < 9) save.open = max(save.open, min(9, level + 2))
   store()
   mode('win')
-  $('report').innerHTML = '<em>' + COURSES[level].n + '</em><h1>' + (pipe ? ordinal(place) + ' PLACE!' : heading('COURSE CLEAR!')) + '</h1><div class="stars">' + starRow(got) + '</div>' + score.toLocaleString() + ' POINTS' +
+  $('report').innerHTML = '<em>' + COURSES[level].n + '</em><h1>' + heading(pipe ? ordinal(place) + ' PLACE!' : 'COURSE CLEAR!') + '</h1><div class="stars">' + starRow(got) + '</div>' + score.toLocaleString() + ' POINTS' +
     '<br>FINAL ⌀ ' + metres(s) + ' · ' + rank(s) + (pipe ? '<br>WIN THE RACE FOR THREE STARS' : '<br>SMASHED ' + smashed + ' OF ' + total) + '<br><em>BEST ' + save.best[level].toLocaleString() + '</em>'
   endBoard()
   sfx.win()
 }
-const HEADING = { 'PAUSED': 'paused', 'MELTED!': 'melted', 'COURSE CLEAR!': 'clear', 'LOW GRAVITY!  HOLD ON': 'lowgravity' }      // headings that have painted artwork
-const heading = text => HEADING[text] ? '<img src="hd-' + HEADING[text] + '.png" alt="' + text.replace(/ +/g, ' ') + '">' : text
-function tell(text, d) { if (HEADING[text]) $('info').innerHTML = heading(text); else $('info').textContent = text; notice = d }
+// Headings that have painted artwork. The pictures are fetched in the background as soon as the page opens;
+// a heading only uses its picture once that picture has arrived, and otherwise shows as ordinary text, so nothing ever waits on an image.
+const HEADING = { 'PAUSED': 'paused', 'MELTED!': 'melted', 'COURSE CLEAR!': 'clear', 'WIPED OUT!': 'wipedout', 'BURIED!': 'buried',
+  '1ST PLACE!': 'place1', '2ND PLACE!': 'place2', '3RD PLACE!': 'place3', '4TH PLACE!': 'place4', '5TH PLACE!': 'place5', '6TH PLACE!': 'place6',
+  'WHITE GROWS · GRAY MELTS': 'whitegrows', 'CLIFFS AHEAD · LAND ON POWDER': 'cliffs', 'STAY ON THE RIDGE!': 'ridge', 'OUTRUN THE AVALANCHE!': 'avalanche', 'RACE!  CATCH THE SNOWMOBILES': 'race',
+  'DODGE THE REINDEER AND SANTA!': 'reindeer', 'WATCH FOR LAVA!': 'lava', 'WATCH THE SKI LIFTS!': 'skilifts', 'MIND THE OPEN WATER!': 'openwater', 'INTO THE CAVERN!': 'cavern',
+  'WELCOME TO THE ICE AGE!': 'iceage', 'ALL THE FUN OF THE FAIR!': 'fair', 'LOW GRAVITY!  HOLD ON': 'lowgravity' }
+const headingArt = {}
+for (const text in HEADING) { const img = headingArt[text] = new Image(); img.decoding = 'async'; img.src = 'hd-' + HEADING[text] + '.png' }
+const plain = text => text.replace(/ +/g, ' ')
+const heading = text => { const img = headingArt[text]      // if the picture breaks after all, the words take its place
+  return img && img.complete && img.naturalWidth ? '<img src="' + img.src + '" alt="' + plain(text) + '" onerror="this.replaceWith(this.alt)">' : text }
+function tell(text, d) { const h = heading(text); if (h !== text) $('info').innerHTML = h; else $('info').textContent = text; notice = d }
 function feed(name, gain) {
   const f = $('feed'), e = document.createElement('div')
   e.textContent = name; const b = document.createElement('b'); b.textContent = '+' + gain.toLocaleString(); e.append(b)

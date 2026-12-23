@@ -2059,7 +2059,7 @@ $('courses').onclick = () => { choose(level); mode('home') }
 const stepCourse = d => choose(ORDER[clamp(ORDER.indexOf(level) + d, 0, ORDER.length - 1)])
 $('prev').onclick = () => { stepCourse(-1); sfx.click() }
 $('nextc').onclick = () => { stepCourse(1); sfx.click() }
-view.onpointerdown = e => { if (cut) { if (cut.t > .6) cut.t = max(cut.t, 4.75); return } if (aim) { aim.locked = true; return } if (state !== 'play' || finger !== null) return; finger = e.pointerId; view.setPointerCapture(finger); side = e.clientX < innerWidth / 2 ? -1 : 1 }
+view.onpointerdown = e => { if (cut) { if (cut.t > .6) cut.t = max(cut.t, TL - .05); return } if (aim) { aim.locked = true; return } if (state !== 'play' || finger !== null) return; finger = e.pointerId; view.setPointerCapture(finger); side = e.clientX < innerWidth / 2 ? -1 : 1 }
 view.onpointermove = e => { if (finger === e.pointerId) side = e.clientX < innerWidth / 2 ? -1 : 1 }
 view.onlostpointercapture = view.onpointercancel = view.onpointerup = e => { if (e.pointerId === finger) { side = 0; finger = null } }
 onkeydown = e => {
@@ -2142,45 +2142,53 @@ const cutA = new THREE.Vector3(), cutL = new THREE.Vector3(), cutF = new THREE.V
 function startCut() {
   const r = RADIUS * s; pos(dist, x, cutA).y += bank(x, dist) + r
   cutF.copy(pos(dist + 2, x, vec)).sub(pos(dist, x, vec2)).setY(0).normalize(); cutR.set(cutF.z, 0, -cutF.x)
-  cut = { t: 0, roof: false, sky: false, grab: false, drop: false, land: false }; side = 0; finger = null; speed = 0; v = 0; air = 0; boost = 0; sfx.whoosh(); tell('SANTA!', 1.2)
+  cut = { t: 0, roof: false, sky: false, grab: false, yank: false, drop: false, land: false }; side = 0; finger = null; speed = 0; v = 0; air = 0; boost = 0; sfx.whoosh(); tell('SANTA!', 1.2)
 }
+const T1 = 1.7, TG = 2.4, TY = 2.65, TR = 3.1, TS = 3.4, TD = 4.8, TL = 5.9, TE = 6.2      // the cutscene's beats: fly-by ends, claw shuts, the yank, the roof, the night sky, the drop, the landing, play resumes
 function cutStep(dt) {
-  const c = cut; c.t += dt
-  if (!c.grab && c.t > 1.4) { c.grab = true; tell('SCOOPED!', 1.4); thump(70, .4, .3); shake = .4 }
-  if (!c.roof && c.t > 2.2) { c.roof = true; flashScreen('#ffffff', .6); shake = .9; burst('lowpass', 700, .8, .6, .4); thump(50, .7, .5)      // through the roof
+  const c = cut; c.t += dt * (c.t < T1 ? .75 : 1)
+  if (!c.grab && c.t > TG) { c.grab = true; thump(90, .25, .2); burst('bandpass', 1800, 6, .25, .08) }      // the claw snaps shut
+  if (!c.yank && c.t > TY) { c.yank = true; tell('SCOOPED!', 1.4); thump(60, .5, .4); shake = .6; sfx.whoosh() }
+  if (!c.roof && c.t > TR) { c.roof = true; flashScreen('#ffffff', .6); shake = .9; burst('lowpass', 700, .8, .6, .4); thump(50, .7, .5)      // through the roof
     for (let i = 0; i < 16; i++) { vec.copy(cutB).add(vec2.set((random() - .5) * 14, 2 + random() * 6, (random() - .5) * 14)); fling('box', 1.6 + random() * 2, .25, .5 + random() * .4, vec, i % 3 ? '#8a5a2b' : '#f4f7ff', 2.2, 2.2) } }
-  if (!c.sky && c.t > 2.6) { c.sky = true; applyTheme('bowl'); bowl.shown = true; dist = bowl.z0 + 6; x = 0      // out into the night, over the bowl
+  if (!c.sky && c.t > TS) { c.sky = true; applyTheme('bowl'); bowl.shown = true; dist = bowl.z0 + 6; x = 0      // out into the night, over the bowl
     pos(dist, 0, cutL).y += bowlBank(0) + RADIUS * s; cutF.copy(pos(dist + 2, 0, vec)).sub(pos(dist, 0, vec2)).setY(0).normalize(); cutR.set(cutF.z, 0, -cutF.x).multiplyScalar(-bowl.inS); sfx.whoosh() }
-  if (!c.drop && c.t > 3.8) { c.drop = true; sfx.whoosh() }
-  if (!c.land && c.t > 4.8) { c.land = true; shake = .8; sfx.land(); puff(30, 4, 1.8) }
-  if (c.t > 5.1) { cut = null; claw.visible = clawCable.visible = roof3d.visible = false; if (claw3d) claw3d.visible = false; shadow.visible = true; speed = 18; v = 0; air = 0; vz = 0; airTime = airMax = 0; cliffJump = false }
+  if (!c.drop && c.t > TD) { c.drop = true; sfx.whoosh() }
+  if (!c.land && c.t > TL) { c.land = true; shake = .8; sfx.land(); puff(30, 4, 1.8) }
+  if (c.t > TE) { cut = null; claw.visible = clawCable.visible = roof3d.visible = false; if (claw3d) claw3d.visible = false; shadow.visible = true; speed = 18; v = 0; air = 0; vz = 0; airTime = airMax = 0; cliffJump = false }
 }
 function drawCut(r) {
   const c = cut, t = c.t, ease = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u) }, at = (tt, out) => {      // where the sleigh is at any moment
-    if (tt < 1.4) { const e = ease(tt / 1.4); return out.copy(cutA).addScaledVector(cutF, -48 + 48 * e).setY(cutA.y + 24 - 17 * e) }
-    if (tt < 2.6) { const u = (tt - 1.4) / 1.2; return out.copy(cutA).addScaledVector(cutF, 30 * u * u).setY(cutA.y + 7 + 55 * u * u) }
-    const u = (tt - 2.6) / 1.2; return out.copy(cutL).addScaledVector(cutF, -50 + 50 * u).setY(cutL.y + 32 + max(0, u - 1) * 14) }
+    if (tt < T1) return out.copy(cutA).addScaledVector(cutF, -44 + 26 * tt / T1).setY(cutA.y + 12 - 3 * tt / T1)      // the slow fly-by
+    if (tt < TY) return out.copy(cutA).addScaledVector(cutF, -18 + 18 * ease((tt - T1) / (TY - T1))).setY(cutA.y + 9)      // drawing up over the ball
+    if (tt < TS) { const u = (tt - TY) / (TS - TY); return out.copy(cutA).addScaledVector(cutF, 40 * u * u).setY(cutA.y + 9 + 70 * u * u) }      // the yank
+    const u = (tt - TS) / (TD - TS); return out.copy(cutL).addScaledVector(cutF, -50 + 50 * u).setY(cutL.y + 32 + max(0, u - 1) * 14) }
   at(t, cutS); at(t + .06, cutN)
-  // the ball: waiting on the belt, then hanging from the claw, then falling to the ice
-  if (t < 1.4) cutB.copy(cutA); else if (t < 3.8) cutB.copy(cutS).setY(cutS.y - 5.5 - r); else { const q = clamp(t - 3.8, 0, 1); at(3.8, cutB); cutB.addScaledVector(cutF, 10 * q).setY(cutL.y + (26.5 - r) * (1 - q * q)) }
-  if (t > 4.8) cutB.copy(cutL).addScaledVector(cutF, 10 + (t - 4.8) * 6).setY(cutL.y + abs(sin((t - 4.8) * 10)) * (5.1 - t) * 2)
-  ball.position.copy(cutB); shadow.position.copy(cutB).setY((t < 2.6 ? cutA.y : cutL.y) - r + .15); shadow.visible = t < 1.6 || t > 2.6
+  // the ball: waiting on the belt, then snatched away under the claw, then falling to the ice
+  if (t < TY) cutB.copy(cutA); else if (t < TD) cutB.copy(cutS).setY(cutS.y - max(5.5 + r, 9 - (t - TY) * 30)); else { const q = clamp((t - TD) / (TL - TD), 0, 1); at(TD, cutB); cutB.addScaledVector(cutF, 10 * q).setY(cutL.y + (26.5 - r) * (1 - q * q)) }
+  if (t > TL) cutB.copy(cutL).addScaledVector(cutF, 10 + (t - TL) * 6).setY(cutL.y + abs(sin((t - TL) * 10)) * (TE - t) * 2)
+  ball.position.copy(cutB); shadow.position.copy(cutB).setY((t < TS ? cutA.y : cutL.y) - r + .15); shadow.visible = t < TY + .1 || t > TS
   if (sleigh3d) { sleigh3d.position.copy(cutS); sleigh3d.lookAt(cutN) }
-  // the claw on its cable
-  const open = t < 1.25 ? 1 : t < 1.4 ? 1 - (t - 1.25) / .15 : t < 3.8 ? 0 : min(1, (t - 3.8) * 5), low = t < .9 ? 0 : t < 1.4 ? (t - .9) / .5 : 1
-  claw.visible = clawCable.visible = true
-  roof3d.visible = t < 2.6; if (roof3d.visible) { bossPose(roof3d, t < 2.2 ? 'roof0' : 'roof1', 90); roof3d.geometry = roofGeo; roof3d.position.copy(cutA).addScaledVector(cutF, 14).setY(cutA.y + 30); roof3d.rotation.y = Math.atan2(cutF.x, cutF.z) }
+  // the claw on its cable: it drops open, snaps shut, and lets go over the bowl
+  const open = t < TG - .15 ? 1 : t < TG ? (TG - t) / .15 : t < TD ? 0 : min(1, (t - TD) * 5), low = clamp((t - T1) / (TG - .2 - T1), 0, 1)
+  claw.visible = clawCable.visible = t > T1 - .2
+  if (t < TY) claw.position.copy(cutS).setY(cutS.y - 1 - low * (cutS.y - 1 - (cutA.y + r + .2))); else if (t < TD) claw.position.set(cutB.x, cutB.y + r + .2, cutB.z); else claw.position.copy(cutS).setY(cutS.y - 5.5)
+  claw.scale.setScalar(max(1, r * .7)); claw.children.forEach((a, i) => { if (i) a.rotation.z = open * .7 })
+  vec.copy(cutS).setY(cutS.y + .6); clawCable.position.copy(vec).add(claw.position).multiplyScalar(.5); clawCable.scale.set(1, max(.1, vec.distanceTo(claw.position)), 1); clawCable.quaternion.setFromUnitVectors(UP, vec2.copy(vec).sub(claw.position).normalize())
+  roof3d.visible = t < TS; if (roof3d.visible) { bossPose(roof3d, t < TR ? 'roof0' : 'roof1', 90); roof3d.geometry = roofGeo; roof3d.position.copy(cutA).addScaledVector(cutF, 14).setY(cutA.y + 30); roof3d.rotation.y = Math.atan2(cutF.x, cutF.z) }
   if (!claw3d) { claw3d = modelFor({ k: 'claw' }); if (claw3d) { scene.add(claw3d); const mx = claw3d.userData.mixer = new THREE.AnimationMixer(claw3d); claw3d.userData.acts = {}; for (const cl of claw3d.userData.model.clips) { const a = claw3d.userData.acts[cl.name] = mx.clipAction(cl); a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true } } }
-  if (claw3d) { const sc = 2 * r * 1.08, want = open > .5 ? 'open' : 'close'; claw.visible = false; claw3d.visible = true; claw3d.scale.setScalar(sc); claw3d.position.copy(claw.position); claw3d.position.y += .7 * r      // the real claw takes over from the stand-in
+  if (claw3d) { const sc = 2 * r * 1.08, want = open > .5 ? 'open' : 'close'; claw3d.scale.setScalar(sc); claw3d.position.copy(claw.position); claw3d.position.y += .7 * r      // the real claw takes over from the stand-in
     if (claw3d.userData.now !== want) { claw3d.userData.mixer.stopAllAction(); claw3d.userData.acts[want]?.reset().play(); claw3d.userData.now = want } claw3d.userData.mixer.update(1 / 60)
     vec.copy(cutS).setY(cutS.y + .6); clawCable.position.copy(vec).add(claw3d.position).multiplyScalar(.5); clawCable.scale.set(1, max(.1, vec.distanceTo(claw3d.position)), 1); clawCable.quaternion.setFromUnitVectors(UP, vec2.copy(vec).sub(claw3d.position).normalize()) }
   if (t < 3.8) claw.position.copy(cutS).setY(cutS.y - 1 - low * (cutS.y - 1 - (cutB.y + r + .2))); else claw.position.copy(cutS).setY(cutS.y - 5.5)
   if (t >= 1.4 && t < 3.8) claw.position.set(cutB.x, cutB.y + r + .2, cutB.z)
   claw.scale.setScalar(max(1, r * .7)); claw.children.forEach((a, i) => { if (i) a.rotation.z = open * .7 })
   vec.copy(cutS).setY(cutS.y + .6); clawCable.position.copy(vec).add(claw.position).multiplyScalar(.5); clawCable.scale.set(1, max(.1, vec.distanceTo(claw.position)), 1); clawCable.quaternion.setFromUnitVectors(UP, vec2.copy(vec).sub(claw.position).normalize())
-  // the camera: beside the belt looking up, then down on the ice watching the drop
-  if (t < 2.6) { camera.position.copy(cutA).addScaledVector(cutF, -15).addScaledVector(cutR, 8).setY(cutA.y + 4); lookAt.copy(cutB).lerp(cutS, t < 1.4 ? .55 : .3) }
-  else { camera.position.copy(cutL).addScaledVector(cutF, -14).addScaledVector(cutR, 9).setY(cutL.y + 5); lookAt.copy(cutB).lerp(cutS, t < 3.8 ? .4 : 0) }
+  if (claw3d) claw3d.visible = claw.visible; claw.visible = claw.visible && !claw3d
+  // the camera: a close fly-by of the reindeer and Santa, then down beside the ball for the grab and the yank, then on the ice watching the drop
+  if (t < T1) { camera.position.copy(cutS).addScaledVector(cutF, 15).addScaledVector(cutR, 5.5).setY(cutS.y + 2.2); lookAt.copy(cutS).addScaledVector(cutF, 5).setY(cutS.y + 1.8) }
+  else if (t < TS) { camera.position.copy(cutA).addScaledVector(cutF, -9 - 2 * r).addScaledVector(cutR, 5 + r).setY(cutA.y + 1.5 + r); lookAt.copy(cutB).lerp(claw3d ? claw3d.position : claw.position, t < TY ? .5 : 0) }
+  else { camera.position.copy(cutL).addScaledVector(cutF, -14).addScaledVector(cutR, 9).setY(cutL.y + 5); lookAt.copy(cutB).lerp(cutS, t < TD ? .4 : 0) }
   camera.lookAt(lookAt)
 }
 function bowlBoss(B, dt, rb, C) {

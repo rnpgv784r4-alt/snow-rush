@@ -13,7 +13,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="description" content="Roll a growing snowball down nine alpine courses and smash everything in the way.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Kanit:ital,wght@1,900&display=swap">
 <style>
 *{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 :root{--gold:#ffc83d;--ink:#0d1730;--panel:#0f1b3cd9}
@@ -31,7 +31,7 @@ button:disabled{opacity:.4}
 #scorebox{flex:1;min-width:0;line-height:1}
 .lab{color:var(--gold);font-size:15px}
 #score{font-size:34px}
-#combo{color:var(--gold);font-size:17px;min-height:18px}
+#combo{color:var(--gold);font-size:16px;min-height:18px;-webkit-text-stroke-width:4px}
 #prog{flex:1.5;min-width:0;overflow:hidden;text-align:center;font-size:13px;white-space:nowrap;color:var(--gold);padding-top:6px}
 #prog i{display:block;height:5px;background:#0d1730aa;margin-top:5px;border-radius:3px;overflow:hidden}
 #place{position:absolute;top:calc(max(14px,env(safe-area-inset-top)) + 62px);left:0;right:0;text-align:center;font-size:24px;color:#fff}
@@ -53,7 +53,8 @@ button:disabled{opacity:.4}
 #feed div{background:#0d1730cc;border-left:4px solid var(--gold);padding:3px 9px 1px;font-size:16px;white-space:nowrap;text-shadow:none;animation:pop 1.25s forwards}
 #feed b{color:var(--gold);font-weight:400;margin-left:8px}
 @keyframes pop{0%{transform:translateX(-14px);opacity:0}12%{transform:none;opacity:1}75%{opacity:1}100%{opacity:0}}
-#info{position:absolute;top:23%;left:4%;right:4%;text-align:center;line-height:1;font-size:clamp(22px,4.2vh,36px);color:var(--gold);font-style:italic;-webkit-text-stroke:1px #0d1730}
+#info{position:absolute;top:23%;left:4%;right:4%;text-align:center;line-height:1.02;font-size:clamp(20px,3.8vh,32px);color:var(--gold);pointer-events:none}
+#info,#combo,#report h1{font-family:'Kanit','Arial Black',Impact,sans-serif;font-weight:900;font-style:italic;letter-spacing:0;-webkit-text-stroke:5px #0d1730;paint-order:stroke fill;text-shadow:0 3px 0 #0d1730}      /* momentary alerts and pop-up values: bold slanted lettering with a navy outline, drawn behind the letters so they stay readable */
 #arrows{position:absolute;top:13%;width:100%;text-align:center;font-size:clamp(30px,6vh,52px);color:var(--gold);animation:blink .28s infinite alternate}
 @keyframes blink{to{opacity:.35}}
 #flash{position:absolute;inset:0;opacity:0}
@@ -62,13 +63,12 @@ button:disabled{opacity:.4}
 
 /* menus */
 #veil{position:absolute;inset:0;background:linear-gradient(#0d173000 30%,#0d1730d0)}
-#logo{position:absolute;top:9%;width:100%;text-align:center;pointer-events:none}
-#logo img{width:min(94vw,58vh);height:auto;filter:drop-shadow(0 10px 14px rgba(13,23,48,.55))}
-#logo span{display:block;font-size:min(27vw,17vh);color:#fff;text-shadow:0 5px 0 #7fb6f2,0 10px 0 #1b3f86,0 14px 18px #0d1730}
-#logo span+span{color:var(--gold);text-shadow:0 5px 0 #f0793a,0 10px 0 #6a2338,0 14px 18px #0d1730}
-#logo small{display:block;font-size:min(6vw,3.6vh);letter-spacing:.35em;margin-top:14px;font-style:normal}
+#logo{position:absolute;top:max(11.5%,calc(env(safe-area-inset-top,0px) + 78px));width:100%;text-align:center;pointer-events:none;line-height:0}      /* always clear of the score and the buttons along the top */
+#logo img{width:min(88vw,50vh);height:auto;filter:drop-shadow(0 10px 14px rgba(13,23,48,.55))}
 #report{position:absolute;top:34%;left:50%;transform:translate(-50%,-50%);width:min(340px,88%);text-align:center;background:var(--panel);border-top:4px solid var(--gold);padding:18px 14px;line-height:1.5;font-size:17px}
-#report h1{font:inherit;font-size:44px;font-style:italic;margin:0;line-height:1}
+#report h1{font-size:38px;margin:0;line-height:1.05}
+#report h1 img{display:block;margin:2px auto 4px;max-width:100%;max-height:96px;width:auto;height:auto}      /* painted headings keep their own proportions inside the space the lettering had */
+#info img{display:block;margin:0 auto;max-width:min(100%,360px);max-height:clamp(64px,12vh,120px);width:auto;height:auto}
 #report .stars{font-size:34px;color:var(--gold);letter-spacing:6px;font-family:sans-serif}
 #report em{color:var(--gold);font-style:normal}
 /* shared high scores */
@@ -89,8 +89,9 @@ button:disabled{opacity:.4}
 #course{min-width:min(230px,56vw);text-align:center;background:var(--panel);border:2px solid #ffffffb0;border-radius:6px;padding:6px 10px 3px;line-height:1.15;font-size:14px}
 #course b{display:block;font-weight:400;font-size:25px;color:var(--gold)}
 #course .stars{font-family:sans-serif;color:var(--gold)}
-#go{background:var(--gold);color:var(--ink);border:0;font-size:30px;font-style:italic;width:min(270px,70vw);height:60px;text-shadow:none;box-shadow:0 5px 0 #b46a1c}
-#courses{height:38px;padding:0 18px;font-size:16px}
+#go,#courses{font-family:'Kanit','Arial Black',Impact,sans-serif;font-weight:900;font-style:italic;letter-spacing:0;white-space:nowrap}      /* bold slanted lettering to sit with the logo */
+#go{background:var(--gold);color:var(--ink);border:0;font-size:25px;width:min(270px,70vw);height:60px;text-shadow:none;box-shadow:0 5px 0 #b46a1c}
+#courses{height:38px;padding:0 18px;font-size:15px}
 #tip{font-size:15px;text-align:center;padding:0 8%}
 @media(max-height:640px){#board{display:none}}
 @media(max-height:520px){#logo{top:2%}#logo img{width:auto;height:34vh}#menu{flex-direction:row;justify-content:center;flex-wrap:wrap;bottom:3%}#tip{display:none}#report{top:38%;padding:8px;line-height:1.25}#report h1{font-size:30px}#go{height:46px;width:200px}}
@@ -126,8 +127,8 @@ button:disabled{opacity:.4}
   </div>
   <div id="place"></div>
   <div id="menu">
-    <div id="pick"><button id="prev" aria-label="Previous course">◀</button><div id="course"></div><button id="nextc" aria-label="Next course">▶</button></div>
-    <button id="go">ROLL OUT ▶</button>
+    <div id="pick"><button id="prev" aria-label="Previous course">◀︎</button><div id="course"></div><button id="nextc" aria-label="Next course">▶︎</button></div>
+    <button id="go">ROLL OUT ▶︎</button>
     <button id="courses" hidden>COURSES</button>
     <div id="tip"></div>
   </div>
@@ -1602,11 +1603,11 @@ function mode(m) {
   $('courses').hidden = m === 'home' || m === 'play'
   $('info').textContent = ''; $('arrows').hidden = true
   $('go').disabled = false
-  $('go').textContent = m === 'pause' ? 'RESUME ▶' : m === 'over' ? 'TRY AGAIN ▶' : m === 'win' ? (nextCourse() !== null ? 'NEXT COURSE ▶' : 'ROLL AGAIN ▶') : 'ROLL OUT ▶'
+  $('go').textContent = m === 'pause' ? 'RESUME ▶︎' : m === 'over' ? 'TRY AGAIN ▶︎' : m === 'win' ? (nextCourse() !== null ? 'NEXT COURSE ▶︎' : 'ROLL AGAIN ▶︎') : 'ROLL OUT ▶︎'
   $('tip').textContent = tipText(m)
   const line = score.toLocaleString() + ' POINTS · ⌀ ' + metres(s)
-  if (m === 'pause') $('report').innerHTML = '<h1>PAUSED</h1>' + COURSES[level].n + '<br>' + line
-  if (m === 'over') $('report').innerHTML = '<em>' + COURSES[level].n + ' · ' + floor(dist) + ' M</em><h1>' + overTitle + '</h1>' + line + '<br>BIGGEST ⌀ ' + metres(peak)
+  if (m === 'pause') $('report').innerHTML = '<h1>' + heading('PAUSED') + '</h1>' + COURSES[level].n + '<br>' + line
+  if (m === 'over') $('report').innerHTML = '<em>' + COURSES[level].n + ' · ' + floor(dist) + ' M</em><h1>' + heading(overTitle) + '</h1>' + line + '<br>BIGGEST ⌀ ' + metres(peak)
   if (m === 'home') picker()
   if (m === 'home') $('board').innerHTML = ''
   showBoard()
@@ -1623,7 +1624,7 @@ function start() {
     peak = s; wet = true; toldDeep = false; $('feed').innerHTML = ''
   }
   mode('play'); sfx.go()
-  if (!dist) tell(world === 'fair' ? 'ALL THE FUN OF THE FAIR!' : world === 'iceage' ? 'WELCOME TO THE ICE AGE!' : world === 'cavern' ? 'INTO THE CAVERN!' : world === 'harbor' ? 'MIND THE OPEN WATER!' : world === 'ridge' ? 'WATCH THE SKI LIFTS!' : world === 'space' ? 'LOW GRAVITY!  HOLD ON' : world === 'candy' ? 'WATCH FOR LAVA!' : world === 'pole' ? 'DODGE THE REINDEER AND SANTA!' : pipe ? 'RACE!  CATCH THE SNOWMOBILES' : COURSES[level].chase ? 'OUTRUN THE AVALANCHE!' : COURSES[level].ridges ? 'STAY ON THE RIDGE!' : mtn ? 'CLIFFS AHEAD · LAND ON POWDER' : 'WHITE GROWS · GRAY MELTS', 2.4)
+  if (!dist) tell(world === 'city' ? 'GROW BIG · FLATTEN DOWNTOWN!' : world === 'fair' ? 'ALL THE FUN OF THE FAIR!' : world === 'iceage' ? 'WELCOME TO THE ICE AGE!' : world === 'cavern' ? 'INTO THE CAVERN!' : world === 'harbor' ? 'MIND THE OPEN WATER!' : world === 'ridge' ? 'WATCH THE SKI LIFTS!' : world === 'space' ? 'LOW GRAVITY!  HOLD ON' : world === 'candy' ? 'WATCH FOR LAVA!' : world === 'pole' ? 'DODGE THE REINDEER AND SANTA!' : pipe ? 'RACE!  CATCH THE SNOWMOBILES' : COURSES[level].chase ? 'OUTRUN THE AVALANCHE!' : COURSES[level].ridges ? 'STAY ON THE RIDGE!' : mtn ? 'CLIFFS AHEAD · LAND ON POWDER' : 'WHITE GROWS · GRAY MELTS', 2.4)
 }
 function finish() {
   const got = pipe ? (place === 1 ? 3 : place <= 3 ? 2 : 1) : 1 + (smashed >= total * .3) + (smashed >= total * .55)
@@ -1632,12 +1633,24 @@ function finish() {
   if (level < 9) save.open = max(save.open, min(9, level + 2))
   store()
   mode('win')
-  $('report').innerHTML = '<em>' + COURSES[level].n + '</em><h1>' + (pipe ? ordinal(place) + ' PLACE!' : 'COURSE CLEAR!') + '</h1><div class="stars">' + starRow(got) + '</div>' + score.toLocaleString() + ' POINTS' +
+  $('report').innerHTML = '<em>' + COURSES[level].n + '</em><h1>' + heading(pipe ? ordinal(place) + ' PLACE!' : 'COURSE CLEAR!') + '</h1><div class="stars">' + starRow(got) + '</div>' + score.toLocaleString() + ' POINTS' +
     '<br>FINAL ⌀ ' + metres(s) + ' · ' + rank(s) + (pipe ? '<br>WIN THE RACE FOR THREE STARS' : '<br>SMASHED ' + smashed + ' OF ' + total) + '<br><em>BEST ' + save.best[level].toLocaleString() + '</em>'
   endBoard()
   sfx.win()
 }
-function tell(text, d) { $('info').textContent = text; notice = d }
+// Headings that have painted artwork. The pictures are fetched in the background as soon as the page opens;
+// a heading only uses its picture once that picture has arrived, and otherwise shows as ordinary text, so nothing ever waits on an image.
+const HEADING = { 'PAUSED': 'paused', 'MELTED!': 'melted', 'COURSE CLEAR!': 'clear', 'WIPED OUT!': 'wipedout', 'BURIED!': 'buried',
+  '1ST PLACE!': 'place1', '2ND PLACE!': 'place2', '3RD PLACE!': 'place3', '4TH PLACE!': 'place4', '5TH PLACE!': 'place5', '6TH PLACE!': 'place6',
+  'WHITE GROWS · GRAY MELTS': 'whitegrows', 'CLIFFS AHEAD · LAND ON POWDER': 'cliffs', 'STAY ON THE RIDGE!': 'ridge', 'OUTRUN THE AVALANCHE!': 'avalanche', 'RACE!  CATCH THE SNOWMOBILES': 'race',
+  'DODGE THE REINDEER AND SANTA!': 'reindeer', 'WATCH FOR LAVA!': 'lava', 'WATCH THE SKI LIFTS!': 'skilifts', 'MIND THE OPEN WATER!': 'openwater', 'INTO THE CAVERN!': 'cavern',
+  'WELCOME TO THE ICE AGE!': 'iceage', 'GROW BIG · FLATTEN DOWNTOWN!': 'downtown', 'ALL THE FUN OF THE FAIR!': 'fair', 'LOW GRAVITY!  HOLD ON': 'lowgravity' }
+const headingArt = {}
+for (const text in HEADING) { const img = headingArt[text] = new Image(); img.decoding = 'async'; img.src = 'hd-' + HEADING[text] + '.png' }
+const plain = text => text.replace(/ +/g, ' ')
+const heading = text => { const img = headingArt[text]      // if the picture breaks after all, the words take its place
+  return img && img.complete && img.naturalWidth ? '<img src="' + img.src + '" alt="' + plain(text) + '" onerror="this.replaceWith(this.alt)">' : text }
+function tell(text, d) { const h = heading(text); if (h !== text) $('info').innerHTML = h; else $('info').textContent = text; notice = d }
 function feed(name, gain) {
   const f = $('feed'), e = document.createElement('div')
   e.textContent = name; const b = document.createElement('b'); b.textContent = '+' + gain.toLocaleString(); e.append(b)
@@ -1904,7 +1917,7 @@ function update(dt) {
 
   shake = max(0, shake - dt)
   chain -= dt; if (chain < 0) combo = 0
-  if ((notice -= dt) < 0) $('info').textContent = abs(wind) > 2.5 ? (wind > 0 ? 'WIND ▶▶' : '◀◀ WIND') : s < .45 ? 'FIND POWDER!' : ''
+  if ((notice -= dt) < 0) $('info').textContent = abs(wind) > 2.5 ? (wind > 0 ? 'WIND ▶︎▶︎' : '◀︎◀︎ WIND') : s < .45 ? 'FIND POWDER!' : ''
 
   while (first < items.length && items[first].z < dist - 6) first++
   // deer bound across the road, bears amble along it
@@ -1977,7 +1990,7 @@ function update(dt) {
 
   // heads-up for the bend about a second ahead
   const ahead = kap[min(N - 1, floor(dist + speed * 1.1))], show = abs(ahead) > .0065 && abs(bend) < abs(ahead)
-  $('arrows').hidden = !show; if (show) $('arrows').textContent = ahead < 0 ? '◀ ◀ ◀' : '▶ ▶ ▶'
+  $('arrows').hidden = !show; if (show) $('arrows').textContent = ahead < 0 ? '◀︎ ◀︎ ◀︎' : '▶︎ ▶︎ ▶︎'
 
   if (s < .25) { overTitle = pipe ? 'WIPED OUT!' : 'MELTED!'; store(); mode('over'); sfx.melt() }
   else if (dist >= C.len) finish()

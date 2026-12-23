@@ -1828,7 +1828,7 @@ function playBeat(i, at, S = SONGS[songNo]) {
   if (!S.tick && !S.stomp && (st % 2 === 0 || S.bells)) shaker(at, 'highpass', 7000, (st % 4 === 2 ? .05 : .022) * (S.bells ? 1.7 : 1), .045)                // sleigh bells
 }
 setInterval(() => {      // keep a third of a second of music queued up
-  if (!audio || !musicGain || save.musicOff || document.hidden || audio.state !== 'running') { beatAt = 0; return }
+  if (!audio || !musicGain || save.musicOff || document.hidden || audio.state !== 'running' || cut) { beatAt = 0; return }      // the course's song stops for the cutscene
   const now = audio.currentTime, S = SONGS[songNo], beat = 15 / S.bpm
   if (beatAt < now) beatAt = now + .06
   while (beatAt < now + .32) { playBeat(beatNo, beatAt + (beatNo % 2 ? beat * S.swing : 0), S); beatNo++; beatAt += beat }
@@ -2145,10 +2145,30 @@ const claw = new THREE.Group(), clawCable = new THREE.Mesh(new THREE.CylinderGeo
 const roofGeo = new THREE.PlaneGeometry(90, 90).rotateX(PI / 2); let claw3d = null
 const roof3d = new THREE.Mesh(); roof3d.visible = false; roof3d.frustumCulled = false; scene.add(roof3d)      // the workshop ceiling, whole and then smashed open
 const cutA = new THREE.Vector3(), cutL = new THREE.Vector3(), cutF = new THREE.Vector3(), cutR = new THREE.Vector3(), cutS = new THREE.Vector3(), cutB = new THREE.Vector3(), cutN = new THREE.Vector3()
+let cueGain = null
+function scareMusic() {      // the cutscene's own score: a low drone and tolling bell for the fly-by, a stab for the grab, a shriek for the yank, a falling line for the drop
+  if (!audio || !musicGain || audio.state !== 'running') return
+  const t0 = audio.currentTime + .05, G = cueGain = audio.createGain(); G.gain.value = 1.5; G.connect(musicGain)
+  const hz = p => 440 * 2 ** ((p - 69) / 12)
+  const hold = (p, at, len, vol, type, cut, rise = .6) => { const o = audio.createOscillator(), f = audio.createBiquadFilter(), g = audio.createGain(); o.type = type; o.frequency.value = hz(p); f.type = 'lowpass'; f.frequency.value = cut
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + rise); g.gain.setValueAtTime(vol, at + len - .25); g.gain.linearRampToValueAtTime(0, at + len); o.connect(f).connect(g).connect(G); o.start(at); o.stop(at + len + .05); return o }
+  const hit = (p, at, len, vol, type = 'triangle') => { const o = audio.createOscillator(), g = audio.createGain(); o.type = type; o.frequency.value = hz(p); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + .01); g.gain.exponentialRampToValueAtTime(.0008, at + len); o.connect(g).connect(G); o.start(at); o.stop(at + len + .05) }
+  const TGr = T1 / .55 + (TG - T1), TYr = TGr + (TY - TG), TRr = TYr + (TR - TY), TSr = TRr + (TS - TR), TDr = TSr + (TD - TS), TLr = TDr + (TL - TD)      // the beats in real seconds: the fly-by runs slow
+  hold(26, t0, TYr, .2, 'sawtooth', 220, 1.2); hold(38, t0, TYr, .1, 'sawtooth', 300, 1.6)      // the drone
+  for (const [p, v] of [[62, .028], [63, .028], [68, .022]]) { const o = hold(p, t0 + .4, TYr - .4, v, 'sawtooth', 1600, 2.2); o.frequency.linearRampToValueAtTime(hz(p + 1), t0 + TYr) }      // strings a semitone apart, creeping upward
+  for (let k = 0; k < 3; k++) { hit(50, t0 + .2 + k * 1.05, 2.2, .16, 'sine'); hit(56, t0 + .2 + k * 1.05, 1.8, .07, 'sine') }      // a bell tolling, with the tritone above it
+  for (const p of [50, 53, 56, 59, 62]) hit(p, t0 + TGr, .5, .07, 'sawtooth')      // the grab: a diminished stab
+  { const o = audio.createOscillator(), g = audio.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(110, t0 + TYr); o.frequency.exponentialRampToValueAtTime(1400, t0 + TRr)      // the yank: a shriek up to the roof
+    g.gain.setValueAtTime(0, t0 + TYr); g.gain.linearRampToValueAtTime(.12, t0 + TRr - .05); g.gain.linearRampToValueAtTime(0, t0 + TRr + .1); o.connect(g).connect(G); o.start(t0 + TYr); o.stop(t0 + TRr + .2) }
+  for (const p of [26, 32, 38, 44]) hit(p, t0 + TRr, 1.6, .12, 'sawtooth')      // through the roof: low brass, a tritone apart
+  hold(33, t0 + TSr, TDr - TSr + .3, .14, 'sawtooth', 260, .5); for (const [p, v] of [[69, .03], [70, .03]]) hold(p, t0 + TSr, TDr - TSr + .3, v, 'sawtooth', 1800, .8)      // hanging over the bowl
+  for (let k = 0; k < 9; k++) hit(81 - k * 2, t0 + TDr + k * (TLr - TDr) / 9, .35, .09, 'square')      // the drop: a line falling with the ball
+  for (const p of [21, 28, 33]) hit(p, t0 + TLr, 1.8, .16, 'sawtooth')      // the landing
+}
 function startCut() {
   const r = RADIUS * s; pos(dist, x, cutA).y += bank(x, dist) + r
   cutF.copy(pos(dist + 2, x, vec)).sub(pos(dist, x, vec2)).setY(0).normalize(); cutR.set(cutF.z, 0, -cutF.x)
-  cut = { t: 0, roof: false, sky: false, grab: false, yank: false, drop: false, land: false }; side = 0; finger = null; speed = 0; v = 0; air = 0; boost = 0; sfx.whoosh(); tell('SANTA!', 1.2)
+  cut = { t: 0, roof: false, sky: false, grab: false, yank: false, drop: false, land: false }; side = 0; finger = null; speed = 0; v = 0; air = 0; boost = 0; sfx.whoosh(); tell('SANTA!', 1.2); scareMusic()
 }
 const T1 = 1.7, TG = 2.4, TY = 2.65, TR = 3.1, TS = 3.4, TD = 4.8, TL = 5.9, TE = 6.2      // the cutscene's beats: fly-by ends, claw shuts, the yank, the roof, the night sky, the drop, the landing, play resumes
 function cutStep(dt) {
@@ -2161,7 +2181,7 @@ function cutStep(dt) {
     pos(dist, 0, cutL).y += bowlBank(0) + RADIUS * s; cutF.copy(pos(dist + 2, 0, vec)).sub(pos(dist, 0, vec2)).setY(0).normalize(); cutR.set(cutF.z, 0, -cutF.x).multiplyScalar(-bowl.inS); sfx.whoosh() }
   if (!c.drop && c.t > TD) { c.drop = true; sfx.whoosh() }
   if (!c.land && c.t > TL) { c.land = true; shake = .8; sfx.land(); puff(30, 4, 1.8) }
-  if (c.t > TE) { cut = null; claw.visible = clawCable.visible = roof3d.visible = false; if (claw3d) claw3d.visible = false; shadow.visible = true; speed = 18; v = 0; air = 0; vz = 0; airTime = airMax = 0; cliffJump = false }
+  if (c.t > TE) { cut = null; if (cueGain) { cueGain.gain.setTargetAtTime(0, audio.currentTime, .12); cueGain = null } claw.visible = clawCable.visible = roof3d.visible = false; if (claw3d) claw3d.visible = false; shadow.visible = true; speed = 18; v = 0; air = 0; vz = 0; airTime = airMax = 0; cliffJump = false }
 }
 function drawCut(r) {
   const c = cut, t = c.t, ease = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u) }, at = (tt, out) => {      // where the sleigh is at any moment

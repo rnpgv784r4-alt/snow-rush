@@ -13,7 +13,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="description" content="Roll a growing snowball down nine alpine courses and smash everything in the way.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Kanit:ital,wght@1,900&display=swap">
 <style>
 *{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 :root{--gold:#ffc83d;--ink:#0d1730;--panel:#0f1b3cd9}
@@ -69,6 +69,8 @@ button:disabled{opacity:.4}
 #logo small{display:block;font-size:min(6vw,3.6vh);letter-spacing:.35em;margin-top:14px;font-style:normal}
 #report{position:absolute;top:34%;left:50%;transform:translate(-50%,-50%);width:min(340px,88%);text-align:center;background:var(--panel);border-top:4px solid var(--gold);padding:18px 14px;line-height:1.5;font-size:17px}
 #report h1{font:inherit;font-size:44px;font-style:italic;margin:0;line-height:1}
+#report h1 img{display:block;margin:2px auto 4px;max-width:100%;max-height:96px;width:auto;height:auto}      /* painted headings keep their own proportions inside the space the lettering had */
+#info img{display:block;margin:0 auto;max-width:min(100%,360px);max-height:clamp(64px,12vh,120px);width:auto;height:auto}
 #report .stars{font-size:34px;color:var(--gold);letter-spacing:6px;font-family:sans-serif}
 #report em{color:var(--gold);font-style:normal}
 /* shared high scores */
@@ -89,8 +91,9 @@ button:disabled{opacity:.4}
 #course{min-width:min(230px,56vw);text-align:center;background:var(--panel);border:2px solid #ffffffb0;border-radius:6px;padding:6px 10px 3px;line-height:1.15;font-size:14px}
 #course b{display:block;font-weight:400;font-size:25px;color:var(--gold)}
 #course .stars{font-family:sans-serif;color:var(--gold)}
-#go{background:var(--gold);color:var(--ink);border:0;font-size:30px;font-style:italic;width:min(270px,70vw);height:60px;text-shadow:none;box-shadow:0 5px 0 #b46a1c}
-#courses{height:38px;padding:0 18px;font-size:16px}
+#go,#courses{font-family:'Kanit','Arial Black',Impact,sans-serif;font-weight:900;font-style:italic;letter-spacing:0;white-space:nowrap}      /* bold slanted lettering to sit with the logo */
+#go{background:var(--gold);color:var(--ink);border:0;font-size:25px;width:min(270px,70vw);height:60px;text-shadow:none;box-shadow:0 5px 0 #b46a1c}
+#courses{height:38px;padding:0 18px;font-size:15px}
 #tip{font-size:15px;text-align:center;padding:0 8%}
 @media(max-height:640px){#board{display:none}}
 @media(max-height:520px){#logo{top:2%}#logo img{width:auto;height:34vh}#menu{flex-direction:row;justify-content:center;flex-wrap:wrap;bottom:3%}#tip{display:none}#report{top:38%;padding:8px;line-height:1.25}#report h1{font-size:30px}#go{height:46px;width:200px}}
@@ -1605,8 +1608,8 @@ function mode(m) {
   $('go').textContent = m === 'pause' ? 'RESUME ▶' : m === 'over' ? 'TRY AGAIN ▶' : m === 'win' ? (nextCourse() !== null ? 'NEXT COURSE ▶' : 'ROLL AGAIN ▶') : 'ROLL OUT ▶'
   $('tip').textContent = tipText(m)
   const line = score.toLocaleString() + ' POINTS · ⌀ ' + metres(s)
-  if (m === 'pause') $('report').innerHTML = '<h1>PAUSED</h1>' + COURSES[level].n + '<br>' + line
-  if (m === 'over') $('report').innerHTML = '<em>' + COURSES[level].n + ' · ' + floor(dist) + ' M</em><h1>' + overTitle + '</h1>' + line + '<br>BIGGEST ⌀ ' + metres(peak)
+  if (m === 'pause') $('report').innerHTML = '<h1>' + heading('PAUSED') + '</h1>' + COURSES[level].n + '<br>' + line
+  if (m === 'over') $('report').innerHTML = '<em>' + COURSES[level].n + ' · ' + floor(dist) + ' M</em><h1>' + heading(overTitle) + '</h1>' + line + '<br>BIGGEST ⌀ ' + metres(peak)
   if (m === 'home') picker()
   if (m === 'home') $('board').innerHTML = ''
   showBoard()
@@ -1632,12 +1635,14 @@ function finish() {
   if (level < 9) save.open = max(save.open, min(9, level + 2))
   store()
   mode('win')
-  $('report').innerHTML = '<em>' + COURSES[level].n + '</em><h1>' + (pipe ? ordinal(place) + ' PLACE!' : 'COURSE CLEAR!') + '</h1><div class="stars">' + starRow(got) + '</div>' + score.toLocaleString() + ' POINTS' +
+  $('report').innerHTML = '<em>' + COURSES[level].n + '</em><h1>' + (pipe ? ordinal(place) + ' PLACE!' : heading('COURSE CLEAR!')) + '</h1><div class="stars">' + starRow(got) + '</div>' + score.toLocaleString() + ' POINTS' +
     '<br>FINAL ⌀ ' + metres(s) + ' · ' + rank(s) + (pipe ? '<br>WIN THE RACE FOR THREE STARS' : '<br>SMASHED ' + smashed + ' OF ' + total) + '<br><em>BEST ' + save.best[level].toLocaleString() + '</em>'
   endBoard()
   sfx.win()
 }
-function tell(text, d) { $('info').textContent = text; notice = d }
+const HEADING = { 'PAUSED': 'paused', 'MELTED!': 'melted', 'COURSE CLEAR!': 'clear', 'LOW GRAVITY!  HOLD ON': 'lowgravity' }      // headings that have painted artwork
+const heading = text => HEADING[text] ? '<img src="hd-' + HEADING[text] + '.png" alt="' + text.replace(/ +/g, ' ') + '">' : text
+function tell(text, d) { if (HEADING[text]) $('info').innerHTML = heading(text); else $('info').textContent = text; notice = d }
 function feed(name, gain) {
   const f = $('feed'), e = document.createElement('div')
   e.textContent = name; const b = document.createElement('b'); b.textContent = '+' + gain.toLocaleString(); e.append(b)

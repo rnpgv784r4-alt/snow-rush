@@ -2269,8 +2269,8 @@ function draw(dt) {
     if (o.k === SAT || o.k === UFO) { o.mesh.position.y += 1 + .35 * sin(time * 2.5 + o.i); o.mesh.rotation.z = sin(time * 1.7 + o.i) * .1; continue }      // hovering
     if (o.k === TOY || o.k === ROVER || o.k === PENGUIN) { o.mesh.rotation.z = sin(time * 9 + o.i) * .16; o.mesh.position.y += abs(sin(time * 9 + o.i)) * .12; continue }      // wind-up waddle
     if ((o.k === DEER || o.k === BEAR) && o.mesh.material !== flat) o.mesh.scale.x = o.dir > 0 ? 1 : -1      // the painted deer is a side view: it faces the way it is running
-    if (o.k === DEER || o.k === GOAT) { const hop = abs(sin(time * 9 + o.i)); o.mesh.position.y += hop * .55; if (o.mesh.material !== flat) o.mesh.rotation.z = (hop - .5) * .3 * (o.dir > 0 ? 1 : -1); else o.mesh.rotation.x = (hop - .5) * -.25 }      // bounding: nose up on the way up, down on the way down
-    else if (o.k === BEAR && o.mesh.material !== flat) { const step = sin(time * 6 + o.i); o.mesh.rotation.z = step * .1 * (o.dir > 0 ? 1 : -1); o.mesh.position.y += abs(step) * .28 }      // a lumbering walk: rocking from front paws to back
+    if (o.k === DEER || o.k === GOAT) { if (o.mesh.material !== flat) { o.mesh.position.y += abs(sin(time * 7 + o.i)) * .06; o.mesh.rotation.z = 0 } else { const hop = abs(sin(time * 9 + o.i)); o.mesh.position.y += hop * .55; o.mesh.rotation.x = (hop - .5) * -.25 } }      // bounding: nose up on the way up, down on the way down
+    else if (o.k === BEAR && o.mesh.material !== flat) { o.mesh.rotation.z = 0; o.mesh.position.y += abs(sin(time * 5 + o.i)) * .05 }      // a lumbering walk: rocking from front paws to back
     else o.mesh.rotation.z = sin(time * 5 + o.i) * .06
   }
   for (const q of rivals) if (!q.out) {

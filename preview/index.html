@@ -2467,6 +2467,7 @@ function frame(now) {
   requestAnimationFrame(frame)
 }
 function draw(dt) {
+  if (snowfield) { snowfield.visible = dish.visible = rim.visible = !!(bosses[1] && bosses[1].scooped) }      // the bowl and the snowfields round it appear only as the ball reaches them
   if (!(++modelTick % 20)) toModels()
   for (const m of bowlBits) m.visible = false
   syncItems(); layShadows(); driftPowder(dt); lightWindows()

@@ -230,6 +230,7 @@ let jaws = [], fires = [], hazardGroup = null, toldJaws = false      // Santa's 
 const boss3ds = {}
 // The Snow Bowl: the finale's last stretch is a closed ring of ice around a giant Santa. The ball laps it until he is beaten.
 const RING = 402, bowlBank = q => q > 9 ? -min(q - 9, 30) * .6 : q < -9 ? min(-q - 9, 16) * 1.3 : 0      // across the ring: dishing down toward the middle, banking up to the rim
+let cut = null      // the scoop cutscene: Santa's sleigh grabs the ball with a claw, bursts through the roof and drops it in the Snow Bowl
 let bowl = null, aim = null, flight = null, bombs = [], dish = null, rim = null, snowfield = null
 const bowlOn = () => !!bowl && !!bosses[1] && bosses[1].on && !bosses[1].done
 let railMesh = null, floorRamps = [], rampGroup = null, lowSide = 0, backUp = false      // the factory floor below the belt: which side the ball is down on, and the ramps that throw it back up
@@ -433,7 +434,7 @@ function populate(L) {
   // gold coins are rare: a handful per course, one at a time, each in a different spot every run
   for (let z = 260 + R() * 160; z < C.len - 140; z += 300 + R() * 260) { if (C.mtn && (blocked(z) || blocked(z + 10))) continue
     coins.push({ z, x: (R() - .5) * 12, got: false }) }
-  belts = []; mallets = []; bosses = []; coals = []; bowl = aim = flight = null; bombs = []
+  belts = []; mallets = []; bosses = []; coals = []; bowl = aim = flight = cut = null; bombs = []
   if (C.world === 'shop') {
     { const z0 = C.len - RING, c = new THREE.Vector3(); for (let i = z0; i < C.len; i++) { c.x += px[i] / RING; c.z += pz[i] / RING }
       world = 'shop'; bowl = { z0, R: RING / (2 * PI), c, y: py[z0], inS: 1 }
@@ -2057,7 +2058,7 @@ $('courses').onclick = () => { choose(level); mode('home') }
 const stepCourse = d => choose(ORDER[clamp(ORDER.indexOf(level) + d, 0, ORDER.length - 1)])
 $('prev').onclick = () => { stepCourse(-1); sfx.click() }
 $('nextc').onclick = () => { stepCourse(1); sfx.click() }
-view.onpointerdown = e => { if (aim) { aim.locked = true; return } if (state !== 'play' || finger !== null) return; finger = e.pointerId; view.setPointerCapture(finger); side = e.clientX < innerWidth / 2 ? -1 : 1 }
+view.onpointerdown = e => { if (cut) { if (cut.t > .6) cut.t = max(cut.t, 4.75); return } if (aim) { aim.locked = true; return } if (state !== 'play' || finger !== null) return; finger = e.pointerId; view.setPointerCapture(finger); side = e.clientX < innerWidth / 2 ? -1 : 1 }
 view.onpointermove = e => { if (finger === e.pointerId) side = e.clientX < innerWidth / 2 ? -1 : 1 }
 view.onlostpointercapture = view.onpointercancel = view.onpointerup = e => { if (e.pointerId === finger) { side = 0; finger = null } }
 onkeydown = e => {
@@ -2128,9 +2129,55 @@ function wrapBowl() {      // one lap done: back to the start of the ring, which
   for (const o of items) if (o.z >= bowl.z0) { o.bonk = false; if ([TOY, PRESENT, BOOST, RAMP].includes(o.k)) o.hit = false }
   for (const q of flock) q.z -= RING; for (const q of bombs) q.z -= RING; if (bosses[1]) bosses[1].fz -= RING
 }
+const claw = new THREE.Group(), clawCable = new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, 1, 6), new THREE.MeshLambertMaterial({ color: 0x3a3f4d })), clawFingers = []
+{ const brass = new THREE.MeshLambertMaterial({ color: 0xd9a23a, emissive: 0x3a2a08 }), red = new THREE.MeshLambertMaterial({ color: 0xc8323c, emissive: 0x2a0808 })
+  claw.add(new THREE.Mesh(new THREE.CylinderGeometry(.55, .75, .5, 10), red))
+  for (let i = 0; i < 4; i++) { const arm = new THREE.Group(), up = new THREE.Mesh(new THREE.BoxGeometry(.22, 1, .3), brass), tip = new THREE.Mesh(new THREE.BoxGeometry(.22, .6, .3), brass)
+    up.position.set(.95, -.5, 0); tip.position.set(.8, -1.15, 0); tip.rotation.z = -.7; arm.add(up, tip); arm.rotation.y = i * PI / 2; claw.add(arm); clawFingers.push(up, tip) }
+  claw.visible = clawCable.visible = false; scene.add(claw, clawCable) }
+const cutA = new THREE.Vector3(), cutL = new THREE.Vector3(), cutF = new THREE.Vector3(), cutR = new THREE.Vector3(), cutS = new THREE.Vector3(), cutB = new THREE.Vector3(), cutN = new THREE.Vector3()
+function startCut() {
+  const r = RADIUS * s; pos(dist, x, cutA).y += bank(x, dist) + r
+  cutF.copy(pos(dist + 2, x, vec)).sub(pos(dist, x, vec2)).setY(0).normalize(); cutR.set(cutF.z, 0, -cutF.x)
+  cut = { t: 0, roof: false, sky: false, grab: false, drop: false, land: false }; side = 0; finger = null; speed = 0; v = 0; air = 0; boost = 0; sfx.whoosh(); tell('SANTA!', 1.2)
+}
+function cutStep(dt) {
+  const c = cut; c.t += dt
+  if (!c.grab && c.t > 1.4) { c.grab = true; tell('SCOOPED!', 1.4); thump(70, .4, .3); shake = .4 }
+  if (!c.roof && c.t > 2.2) { c.roof = true; flashScreen('#ffffff', .6); shake = .9; burst('lowpass', 700, .8, .6, .4); thump(50, .7, .5)      // through the roof
+    for (let i = 0; i < 16; i++) { vec.copy(cutB).add(vec2.set((random() - .5) * 14, 2 + random() * 6, (random() - .5) * 14)); fling('box', 1.6 + random() * 2, .25, .5 + random() * .4, vec, i % 3 ? '#8a5a2b' : '#f4f7ff', 2.2, 2.2) } }
+  if (!c.sky && c.t > 2.6) { c.sky = true; applyTheme('bowl'); bowl.shown = true; dist = bowl.z0 + 6; x = 0      // out into the night, over the bowl
+    pos(dist, 0, cutL).y += bowlBank(0) + RADIUS * s; cutF.copy(pos(dist + 2, 0, vec)).sub(pos(dist, 0, vec2)).setY(0).normalize(); cutR.set(cutF.z, 0, -cutF.x).multiplyScalar(-bowl.inS); sfx.whoosh() }
+  if (!c.drop && c.t > 3.8) { c.drop = true; sfx.whoosh() }
+  if (!c.land && c.t > 4.8) { c.land = true; shake = .8; sfx.land(); puff(30, 4, 1.8) }
+  if (c.t > 5.1) { cut = null; claw.visible = clawCable.visible = false; shadow.visible = true; speed = 18; v = 0; air = 0; vz = 0; airTime = airMax = 0; cliffJump = false }
+}
+function drawCut(r) {
+  const c = cut, t = c.t, ease = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u) }, at = (tt, out) => {      // where the sleigh is at any moment
+    if (tt < 1.4) { const e = ease(tt / 1.4); return out.copy(cutA).addScaledVector(cutF, -48 + 48 * e).setY(cutA.y + 24 - 17 * e) }
+    if (tt < 2.6) { const u = (tt - 1.4) / 1.2; return out.copy(cutA).addScaledVector(cutF, 30 * u * u).setY(cutA.y + 7 + 55 * u * u) }
+    const u = (tt - 2.6) / 1.2; return out.copy(cutL).addScaledVector(cutF, -50 + 50 * u).setY(cutL.y + 32 + max(0, u - 1) * 14) }
+  at(t, cutS); at(t + .06, cutN)
+  // the ball: waiting on the belt, then hanging from the claw, then falling to the ice
+  if (t < 1.4) cutB.copy(cutA); else if (t < 3.8) cutB.copy(cutS).setY(cutS.y - 5.5 - r); else { const q = clamp(t - 3.8, 0, 1); at(3.8, cutB); cutB.addScaledVector(cutF, 10 * q).setY(cutL.y + (26.5 - r) * (1 - q * q)) }
+  if (t > 4.8) cutB.copy(cutL).addScaledVector(cutF, 10 + (t - 4.8) * 6).setY(cutL.y + abs(sin((t - 4.8) * 10)) * (5.1 - t) * 2)
+  ball.position.copy(cutB); shadow.position.copy(cutB).setY((t < 2.6 ? cutA.y : cutL.y) - r + .15); shadow.visible = t < 1.6 || t > 2.6
+  if (sleigh3d) { sleigh3d.position.copy(cutS); sleigh3d.lookAt(cutN) }
+  // the claw on its cable
+  const open = t < 1.25 ? 1 : t < 1.4 ? 1 - (t - 1.25) / .15 : t < 3.8 ? 0 : min(1, (t - 3.8) * 5), low = t < .9 ? 0 : t < 1.4 ? (t - .9) / .5 : 1
+  claw.visible = clawCable.visible = true
+  if (t < 3.8) claw.position.copy(cutS).setY(cutS.y - 1 - low * (cutS.y - 1 - (cutB.y + r + .2))); else claw.position.copy(cutS).setY(cutS.y - 5.5)
+  if (t >= 1.4 && t < 3.8) claw.position.set(cutB.x, cutB.y + r + .2, cutB.z)
+  claw.scale.setScalar(max(1, r * .7)); claw.children.forEach((a, i) => { if (i) a.rotation.z = open * .7 })
+  vec.copy(cutS).setY(cutS.y + .6); clawCable.position.copy(vec).add(claw.position).multiplyScalar(.5); clawCable.scale.set(1, max(.1, vec.distanceTo(claw.position)), 1); clawCable.quaternion.setFromUnitVectors(UP, vec2.copy(vec).sub(claw.position).normalize())
+  // the camera: beside the belt looking up, then down on the ice watching the drop
+  if (t < 2.6) { camera.position.copy(cutA).addScaledVector(cutF, -15).addScaledVector(cutR, 8).setY(cutA.y + 4); lookAt.copy(cutB).lerp(cutS, t < 1.4 ? .55 : .3) }
+  else { camera.position.copy(cutL).addScaledVector(cutF, -14).addScaledVector(cutR, 9).setY(cutL.y + 5); lookAt.copy(cutB).lerp(cutS, t < 3.8 ? .4 : 0) }
+  camera.lookAt(lookAt)
+}
 function bowlBoss(B, dt, rb, C) {
   if (B.done) { if ((B.end -= dt) <= 0 && state === 'play') finish(); return }
-  if (!B.scooped && dist > bowl.z0 - 45) { B.scooped = true; air = .01; vz = 17; airTime = airMax = 0; cliffJump = false; flashScreen('#ffffff', .5); tell('SCOOPED!', 1.6); sfx.whoosh(); applyTheme('bowl') }      // Santa's sleigh snatches the ball off the belt
+  if (!B.scooped && dist > bowl.z0 - 45) { B.scooped = true; startCut(); return }      // Santa's sleigh snatches the ball off the belt
   pos(dist + 78, bowl.inS * 24, B.p ??= new THREE.Vector3()); B.p.y = bowl.y + bowlBank(24)      // where Santa stands: known before he appears, so nothing ever draws him without it
   if (!B.on) { if (dist > bowl.z0 + 4) { B.on = true; B.t = 3.2; B.state = 'idle'; B.n = 0; B.fz = 0; B.nextFly = clock + 8; tell('THE SNOW BOWL', 2.4); sfx.roar(); shake = .5 } return }
   if (dist >= C.len + 2) wrapBowl()
@@ -2175,6 +2222,7 @@ function flightStep(dt) {
   dist += 14; x = 0; v = 0; speed = 20; air = 6; vz = 0; airTime = 0; airMax = 6; cliffJump = false; flight = null
 }
 function update(dt) {
+  if (cut) return cutStep(dt)
   if (aim) return aimStep(dt)
   if (flight) return flightStep(dt)
   const C = COURSES[level], zi = min(N - 1, floor(dist)), bend = kap[zi] * (bowl && dist > bowl.z0 - 30 ? .3 : 1),      // the ring never straightens, so it pulls outward only gently
@@ -2470,7 +2518,7 @@ function frame(now) {
   draw(dt)
 }
 function draw(dt) {
-  if (snowfield) { snowfield.visible = dish.visible = rim.visible = !!(bosses[1] && bosses[1].scooped) }      // the bowl and the snowfields round it appear only as the ball reaches them
+  if (snowfield) { snowfield.visible = dish.visible = rim.visible = !!bowl.shown }      // the bowl and the snowfields round it appear only as the ball reaches them
   if (!(++modelTick % 20)) toModels()
   for (const m of bowlBits) m.visible = false
   syncItems(); layShadows(); driftPowder(dt); lightWindows()
@@ -2533,6 +2581,7 @@ function draw(dt) {
   camera.position.copy(camPos); camera.lookAt(lookAt)
   roll += (clamp(v * .006 + kap[min(N - 1, floor(dist))] * 4, -.12, .12) - roll) * (1 - exp(-dt * 6 - .02))
   camera.rotateZ(roll)
+  if (cut) drawCut(r)
   const fov = (tall ? 76 : 58) + (bowlOn() ? 12 : 0) + (boost > 0 ? 9 : 0) + clamp((speed - 20) * .35, 0, 6)
   camera.fov += (fov - camera.fov) * .08; camera.updateProjectionMatrix()
   scene.fog.near = 55 + 22 * r; scene.fog.far = 240 + 70 * r
@@ -2545,10 +2594,10 @@ function draw(dt) {
   laneMark.visible = flock.length > 0 && flock[flock.length - 1].z > dist + 4 && state === 'play'
   if (laneMark.visible) { pos(dist + 34, flock[0].lane, laneMark.position).y += .22; laneMark.rotation.y = headingAt(dist + 34); laneMark.material.opacity = .34 + .16 * sin(time * 12) }
   sleigh.visible = santa.on && state !== 'home'
-  { const B1 = bowl && bosses[1], carry = !!B1 && B1.scooped && !B1.on && state !== 'home'      // the real sleigh: it dives down the road at the North Pole, and carries the ball off to the Snow Bowl
+  { const B1 = bowl && bosses[1], carry = !!cut && state !== 'home'      // the real sleigh: it dives down the road at the North Pole, and carries the ball off to the Snow Bowl
     if ((sleigh.visible || carry) && !sleigh3d) { sleigh3d = modelFor({ k: 'sleigh' }); if (sleigh3d) { sleigh3d.visible = false; scene.add(sleigh3d) } }
     if (sleigh3d) { sleigh3d.visible = sleigh.visible || carry; sleigh3d.userData.mixer?.setTime(time)
-      if (carry) { sleigh3d.position.copy(ball.position); sleigh3d.position.y += 1.5; sleigh3d.rotation.set(-.12, headingAt(dist), 0); sleigh3d.translateZ(-4) }
+      if (carry) {}
       else if (sleigh.visible) { pos(santa.z, santa.x, sleigh3d.position).y += .25 + .15 * sin(time * 5); sleigh3d.rotation.set(0, headingAt(santa.z) + PI + cos(clock * 1.15 + santa.ph) * .25, cos(clock * 1.15 + santa.ph) * -.12); sleigh.visible = false } } }
   if (sleigh.visible) { pos(santa.z, santa.x, sleigh.position).y += .25 + .15 * sin(time * 5); sleigh.scale.setScalar(1.3); sleigh.rotation.set(0, headingAt(santa.z) + PI + cos(clock * 1.15 + santa.ph) * .25, cos(clock * 1.15 + santa.ph) * -.12) }
   for (const l of lifts) if (l.cars && l.z > dist - 25 && l.z < dist + 260) l.cars.forEach((m, i) => { m.visible = !l.gone[i]; if (m.visible) { pos(l.z, liftX(l, i), m.position); m.rotation.z = sin(clock * 3 + i * 2) * .05 } })

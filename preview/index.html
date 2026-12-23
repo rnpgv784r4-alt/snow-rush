@@ -1305,7 +1305,7 @@ function toyFor(o) {
 // 3D character models (.glb): rigged, with a walk loop, built from separate parts that fly apart when smashed.
 // They load in the background; until one arrives (or if it never does) the painted picture stands in.
 const MODELS = { bear: { scale: 2 }, deer: { scale: 2.1 }, goat: { scale: 2 }, yeti: { scale: 2.5 }, reindeer: { scale: 2.6 },
-  snowman: { scale: 2.5 }, toypenguin: { scale: 3.1 }, hpenguin: { scale: 3.1 }, seal: { scale: 2.5 }, mammoth: { scale: 1.9 }, sabre: { scale: 2.5 }, ski0: { scale: 1.9 }, ski1: { scale: 1.9 }, ski2: { scale: 1.9 }, elf: { scale: 1.55, clip: 'wave' },
+  snowman: { scale: 2.5 }, toypenguin: { scale: 3.1 }, hpenguin: { scale: 3.1 }, seal: { scale: 2.5 }, mammoth: { scale: 1.9 }, sabre: { scale: 2.5 }, ski0: { scale: 1.9 }, ski1: { scale: 1.9 }, ski2: { scale: 1.9 }, elf: { scale: 1.55, clip: 'walk' },
   duck: { scale: 4 }, ragdoll: { scale: 1.8 }, teddy: { scale: 1.7 }, jack: { scale: 1.9 }, horse: { scale: 2.4 }, rover: { scale: 1.7 }, bat: { scale: 2.6 }, santa: { scale: 11 }, robot: { scale: 8.7 },
   car0: { scale: 1.85 }, car1: { scale: 1.59 }, car2: { scale: 1.46 }, car3: { scale: 2.38 }, car4: { scale: 1.72 }, tank: { scale: 2.81 } }
 const TOY_MODEL = { 'n-duck': 'duck', 'n-bear': 'teddy', 'n-jack': 'jack', 'n-horse': 'horse', doll: 'ragdoll', penguin: 'toypenguin' }
@@ -2084,7 +2084,7 @@ function smash(o) {
   reward(o.k, o.gold ? 'GOLD HOUSE ×3' : world === 'shop' && abs(o.x) > 11 ? 'ELF WORKBENCH' : world === 'city' && o.z > townAt && o.k === HOUSE ? (o.n % 2 ? 'FIRE STATION' : 'APARTMENTS') : world === 'city' && o.z > townAt && o.k === LODGE ? 'OFFICE TOWER' : world === 'city' && o.k === CAR && o.n % 2 === 0 ? 'TAXI' : world === 'fair' && o.k === LODGE ? (o.n % 2 ? 'CAROUSEL' : 'CIRCUS TENT') : world === 'fair' && o.k === HOUSE ? (o.n % 2 ? 'TICKET BOOTH' : 'COCOA STALL') : o.k === HOUSE && world === 'candy' ? 'GINGERBREAD HOUSE' : o.k === HOUSE && world === 'pole' ? (o.n % 2 ? 'ELF HOME' : 'ELF WORKSHOP') : o.k === LODGE && world === 'candy' ? 'PAGODA' : o.k === LODGE && world === 'pole' ? "SANTA'S HALL" : o.k === SNOWMAN && world === 'candy' ? 'MOCHI' : o.k === HOUSE && mtn ? 'CABIN' : o.k === SHOP ? stores[o.n] : o.k === CAR && o.i % 2 === 0 ? 'SNOW VAN' : NAME[o.k])
   if (o.k >= CAR && o.k !== SNOWMAN) { shake = max(shake, o.k === LODGE ? .5 : .22); flashScreen('#fff3b0', o.k === LODGE ? .3 : .12) }
   if (o.mesh) {
-    if (o.k === CAR) tumble(o); else breakUp(o, o.k === LODGE ? 1.5 : 1)
+    if (o.k === CAR && !o.mesh.userData.model) tumble(o); else breakUp(o, o.k === LODGE ? 1.5 : 1)
     vec.copy(o.mesh.position); vec.y += 1 + HALF[o.k] * .5
     cloud(vec, 8 + (HALF[o.k] * 4 | 0), 1 + HALF[o.k], 3 + HALF[o.k], 1.6 + HALF[o.k] * .9)      // a soft burst of powder, bigger for bigger things
   }
@@ -2370,6 +2370,14 @@ function update(dt) {
     const o = items[j]
     if (o.hit || o.bonk) continue
     if (o.k === YETI || o.k === SABRE) { o.x += clamp(x - o.x, -1, 1) * (o.k === SABRE ? 1.1 : 2.5) * dt; continue }      // the yeti steps into your path
+    if (world !== 'shop' && o.z > 95 && o.mv !== clock && (o.k === SKIER || o.k === CAR || o.k === TANK)) { o.mv = clock      // skiers ski off down the hill, cars and tanks drive along the road
+      const sp = o.k === SKIER ? 3.5 : o.k === TANK ? -1.6 : o.i % 3 === 0 ? -3 : 4.5
+      if (o.z + sp * dt < C.len - 40) o.z += sp * dt
+      if (o.k === SKIER) o.x = clamp(o.x + cos(clock * 1.1 + o.i) * 1.2 * dt, -8, 8)
+      if (sp > 0) { if (j + 1 < spawned && items[j + 1].z < o.z) { items[j] = items[j + 1]; items[j + 1] = o } }      // keep the list in order along the course
+      else if (j > first && items[j - 1].z > o.z) { items[j] = items[j - 1]; items[j - 1] = o }
+      continue }
+    if (world !== 'shop' && (o.k === ELF || o.k === SEAL) && abs(o.x) < 11) { o.dir ||= o.i % 2 ? 1 : -1; o.x += o.dir * (o.k === ELF ? 1.4 : .6) * dt; if (abs(o.x) > (pipe ? 7 : mtn ? 4 : 8.5)) o.dir = -sign(o.x); continue }      // elves, snowmen and seals wander across
     if (o.k !== DEER && o.k !== BEAR && o.k !== GOAT && o.k !== TOY && o.k !== ROVER && o.k !== UFO && o.k !== PENGUIN && o.k !== BAT && o.k !== MAMMOTH) continue
     o.x += o.dir * (o.k === DEER ? 5.5 : o.k === GOAT ? 3.5 : o.k === UFO ? 4.5 : o.k === BAT ? 5 : o.k === MAMMOTH ? .9 : o.k === TOY || o.k === ROVER ? 2 : o.k === PENGUIN ? 2.6 : 1.4) * dt
     if (abs(o.x) > (pipe ? 7 : mtn ? (rid[min(N - 1, o.z | 0)] > .3 ? 4 : 5.5) : 9)) o.dir = -sign(o.x)
@@ -2469,6 +2477,11 @@ function draw(dt) {
   shadow.position.copy(ballPos); shadow.position.y += .14; shadow.scale.setScalar(r * 1.05 / (1 + air * .12))
   if (flight) { const u = flight.t / flight.T; ball.position.lerpVectors(flight.from, flight.to, u); ball.position.y += r + sin(u * PI) * 9; shadow.position.copy(ball.position).setY(bowl.floor + .2) }      // in the air, on its way to Santa
 
+  if (world !== 'shop') for (const o of live) { if (o.bonk || !o.mesh || o.z <= 95) continue
+    const along = o.k === SKIER || o.k === CAR || o.k === TANK, across = (o.k === ELF || o.k === SEAL) && abs(o.x) < 11; if (!along && !across) continue
+    pos(o.z, o.x, o.mesh.position).y += bank(o.x, o.z)
+    const model = !!o.mesh.userData.model
+    o.mesh.rotation.y = along ? headingAt(o.z) + ((o.k === CAR && o.i % 3 === 0) || o.k === TANK || (o.k === SKIER && !model) ? PI : 0) : model ? headingAt(o.z) - (o.dir || 1) * PI / 2 : headingAt(o.z) + (o.mesh.material === flat ? 0 : PI) }
   for (const o of live) if ([DEER, BEAR, GOAT, YETI, TOY, ROVER, SAT, UFO, PENGUIN, BAT, MAMMOTH, SABRE].includes(o.k) && !o.bonk) {
     pos(o.z, o.x, o.mesh.position).y += bank(o.x, o.z)
     if (o.mesh.userData.model) { o.mesh.rotation.y = o.k === YETI || o.k === SABRE ? headingAt(o.z) + PI : headingAt(o.z) - o.dir * PI / 2; if (o.k === BAT) o.mesh.position.y += 1.3 + .5 * sin(time * 5 + o.i); continue }      // real models walk on their own legs

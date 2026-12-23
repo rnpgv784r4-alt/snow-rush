@@ -89,8 +89,8 @@ button:disabled{opacity:.4}
 #course{min-width:min(230px,56vw);text-align:center;background:var(--panel);border:2px solid #ffffffb0;border-radius:6px;padding:6px 10px 3px;line-height:1.15;font-size:14px}
 #course b{display:block;font-weight:400;font-size:25px;color:var(--gold)}
 #course .stars{font-family:sans-serif;color:var(--gold)}
-#a2hs{position:absolute;left:50%;top:max(15%,calc(env(safe-area-inset-top,0px) + 96px));transform:translateX(-50%);width:min(320px,86%);background:#0d1730f2;border:2px solid var(--gold);border-radius:8px;padding:14px 14px 12px;text-align:center;font-size:16px;line-height:1.35;z-index:5;pointer-events:auto}
-#a2hs b{display:block;color:var(--gold);font-size:22px;font-weight:400;margin-bottom:4px}#a2hs span{display:block}#a2hs button{display:block;margin:10px auto 0;height:40px;padding:0 22px;background:var(--gold);color:var(--ink);border:0;text-shadow:none}
+#a2hs{display:flex;align-items:center;gap:8px;max-width:min(360px,90%);background:#0d1730cc;border:1px solid #f6c445aa;border-radius:6px;padding:5px 6px 5px 10px;font-size:12px;line-height:1.25;text-align:left;pointer-events:auto}#a2hs[hidden]{display:none}
+#a2hs button{min-width:28px;width:28px;height:28px;border:0;background:none;font-size:14px}
 #course i{display:block;font-style:normal;color:var(--gold);font-size:13px}#report .daily{color:var(--gold)}#report .daily img{display:block;margin:8px auto 1px;height:24px;width:auto}
 #go,#courses{font-family:'Kanit','Arial Black',Impact,sans-serif;font-weight:900;font-style:italic;letter-spacing:0;white-space:nowrap}      /* bold slanted lettering to sit with the logo */
 #go{background:var(--gold);color:var(--ink);border:0;font-size:25px;width:min(270px,70vw);height:60px;text-shadow:none;box-shadow:0 5px 0 #b46a1c}
@@ -118,7 +118,6 @@ button:disabled{opacity:.4}
   <div id="veil"></div>
   <div id="logo"><img src="logo.png" alt="Snowball Rush"></div>
   <div id="board" hidden></div>
-  <div id="a2hs" hidden><b>PLAY FULL SCREEN</b><span id="a2hstext"></span><button id="a2hsok">GOT IT</button></div>
   <div id="report" hidden></div>
   <div id="top">
     <div id="scorebox"><div class="lab" id="scorelab">BEST</div><div id="score">0</div><div id="combo"></div></div>
@@ -136,6 +135,7 @@ button:disabled{opacity:.4}
     <button id="go">ROLL OUT ▶︎</button>
     <button id="courses" hidden>COURSES</button>
     <div id="tip"></div>
+    <div id="a2hs" hidden><span id="a2hstext"></span><button id="a2hsok" aria-label="Dismiss this tip">✕</button></div>
   </div>
 </main>
 <div id="fatal" hidden style="position:fixed;left:8%;right:8%;top:48%;text-align:center;font-size:18px;line-height:1.4;color:#fff"></div>
@@ -1747,6 +1747,7 @@ function mode(m) {
   state = m; side = 0; finger = null; keys = {}
   const menu = m !== 'play'
   $('hud').hidden = m === 'home'; $('prog').hidden = m === 'home'; $('place').hidden = m !== 'play'
+  $('a2hs').hidden = true; if (m === 'over' || m === 'win') { if (!save.played) { save.played = 1; store() } } else if (m === 'home') homeScreenTip()
   $('pause').hidden = menu; $('share').hidden = !menu; $('veil').hidden = !menu; $('menu').hidden = !menu      // the share button shows whenever the game is not running
   $('logo').hidden = m !== 'home'; $('pick').hidden = m !== 'home'
   $('report').hidden = m === 'home' || m === 'play'
@@ -1825,9 +1826,9 @@ $('share').onclick = async () => {
 }
 const standalone = () => navigator.standalone === true || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches
 function homeScreenTip() {      // once, for people playing in a browser tab
-  if (save.a2hs || standalone()) return
+  if (save.a2hs || !save.played || standalone()) return      // never on a first visit: only once someone has played a run and come back to the menu
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
-  $('a2hstext').textContent = ios ? 'ADD SNOWBALL RUSH TO YOUR HOME SCREEN: TAP THE SHARE BUTTON IN SAFARI, THEN "ADD TO HOME SCREEN".' : 'ADD SNOWBALL RUSH TO YOUR HOME SCREEN: OPEN THE BROWSER MENU, THEN "ADD TO HOME SCREEN" OR "INSTALL APP".'
+  $('a2hstext').textContent = ios ? 'FULL SCREEN: TAP SAFARI\'S SHARE BUTTON, THEN "ADD TO HOME SCREEN"' : 'FULL SCREEN: BROWSER MENU, THEN "ADD TO HOME SCREEN"'
   $('a2hs').hidden = false
 }
 $('a2hsok').onclick = () => { $('a2hs').hidden = true; save.a2hs = 1; store(); sfx.click() }
@@ -2348,7 +2349,7 @@ function draw(dt) {
   rollSound()
   renderer.render(scene, camera)
 }
-choose(level); mode('home'); homeScreenTip(); requestAnimationFrame(frame)
+choose(level); mode('home'); requestAnimationFrame(frame)
 window.gameRunning = true
 </script>
 <div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW</div>

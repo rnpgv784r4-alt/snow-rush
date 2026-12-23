@@ -440,8 +440,8 @@ function populate(L) {
     for (let z = 300, k = 0; z < C.len - 90; z += 235 + R() * 50, k++) { if (inZone(z) || inZone(z + 30) || inZone(z - 50)) continue
       jaws.push({ z, shut: false }); mallets = mallets.filter(m => abs(m.z - z) > 45 && !(m.z > z - 75 && m.z < z))
       items = items.filter(o => abs(o.x) > 11 || o.z < z - 60 || o.z > z + 8 || (o.k !== BOOST && o.k !== RAMP && (o.z < z - 14 || o.z > z - 2)))
-      const a0 = (R() * 3) | 0, b0 = (a0 + 1 + ((R() * 2) | 0)) % 3
-      items.push({ z: z - 40, x: LANES[a0], k: BOOST, i: ++n, n: 0, dir: 1 }, { z: z - 9, x: LANES[b0], k: RAMP, i: ++n, n: 0, dir: 1 }) }
+      const a0 = (R() * 3) | 0      // each jaw gets one way through, in one lane: a boost pad or a ramp, never both
+      items.push(k % 2 ? { z: z - 9, x: LANES[a0], k: RAMP, i: ++n, n: 0, dir: 1 } : { z: z - 40, x: LANES[a0], k: BOOST, i: ++n, n: 0, dir: 1 }) }
     // flamethrower elves: the jet covers half the belt. Toys standing in it are alight and burn a ball that smashes them.
     for (let z = 215, k = 0; z < C.len - 90; z += 150 + R() * 60, k++) { if (inZone(z) || jaws.some(j => abs(j.z - z) < 55)) continue
       const sd = k % 2 ? 1 : -1; fires.push({ z, sd, hit: false }); mallets = mallets.filter(m => abs(m.z - z) > 14)

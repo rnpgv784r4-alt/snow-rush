@@ -421,8 +421,9 @@ function populate(L) {
   // bonus gold: up to three houses per course are solid gold and pay triple, and trails of coins lead to a spell of triple points
   { const houses = items.filter(o => o.k === HOUSE && o.z > 160 && o.z < C.len - 60); for (const f of [.22, .52, .82]) { const h = houses[(houses.length * f) | 0]; if (h) h.gold = true } }
   coins = []
-  for (let z = 210, k = 0; z < C.len - 120; z += 200 + R() * 80, k++) { if (C.mtn && (blocked(z) || blocked(z + 40))) continue
-    const x0 = (R() - .5) * 8, ph = R() * 6; for (let i = 0; i < 8; i++) coins.push({ z: z + i * 5, x: clamp(x0 + 2.4 * sin(ph + i * .7), -6.5, 6.5), trail: k, got: false }) }
+  // gold coins are rare: a handful per course, one at a time, each in a different spot every run
+  for (let z = 260 + R() * 160; z < C.len - 140; z += 300 + R() * 260) { if (C.mtn && (blocked(z) || blocked(z + 10))) continue
+    coins.push({ z, x: (R() - .5) * 12, got: false }) }
   belts = []; mallets = []; bosses = []; coals = []
   if (C.world === 'shop') {
     const zone = [[C.len * .4, C.len * .56], [C.len - 470, C.len]], inZone = z => zone.some(([a, b]) => z > a - 20 && z < b)
@@ -1256,7 +1257,33 @@ function toyFor(o) {
   const geo = toyGeos[name + h] ??= (() => { const g = tris([-w, 0, 0, w, 0, 0, w, h, 0, -w, 0, 0, w, h, 0, -w, h, 0]); g.setAttribute('uv', new THREE.Float32BufferAttribute([1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 1], 2)); return g })()
   return new THREE.Mesh(geo, mat)
 }
-function repaint() {      // a picture has just arrived: anything already standing as a plain stand-in model is swapped for its painted version
+// 3D character models (.glb): rigged, with a walk loop, built from separate parts that fly apart when smashed.
+// They load in the background; until one arrives (or if it never does) the painted picture stands in.
+const MODELS = { [BEAR]: { file: 'm-bear.glb', scale: 2.3 }, [DEER]: { file: 'm-deer.glb', scale: 2.2 }, [GOAT]: { file: 'm-goat.glb', scale: 2 }, [YETI]: { file: 'm-yeti.glb', scale: 2.3 } }
+function loadModels() {
+  const need = src => new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = no; document.head.append(sc) })
+  need('gltf-loader.js').then(() => need('skeleton-utils.js')).then(() => { const loader = new THREE.GLTFLoader()
+    for (const k in MODELS) { const M = MODELS[k]; loader.load(M.file, gltf => {
+      let map = null; gltf.scene.traverse(n => { if (n.isMesh && n.material.map) map = n.material.map })
+      if (map) map.encoding = THREE.LinearEncoding      // match the rest of the game's pictures
+      const lift = { map, emissiveMap: map, emissive: 0x555555 }      // a little self-light, so the side away from the sun is not murky
+      const skinMat = new THREE.MeshLambertMaterial({ ...lift, skinning: true }), plain = new THREE.MeshLambertMaterial(lift)
+      M.pieces = []
+      gltf.scene.traverse(n => { if (!n.isMesh) return
+        n.material = n.isSkinnedMesh ? skinMat : plain; n.frustumCulled = false
+        const g = n.geometry.clone(); g.computeBoundingBox(); const c = g.boundingBox.getCenter(new THREE.Vector3()); g.translate(-c.x, -c.y, -c.z); M.pieces.push({ g, c }) })      // each part, centred, ready to be thrown
+      M.scene = gltf.scene; M.plain = plain; M.walk = gltf.animations.find(a => a.name === 'walk') || gltf.animations[0]; M.ready = true; repaint()
+    }, undefined, () => {}) } }).catch(() => {})
+}
+function modelFor(o) {
+  const M = MODELS[o.k]; if (!M || !M.ready) return null
+  const root = THREE.SkeletonUtils.clone(M.scene); root.scale.setScalar(M.scale); root.userData.model = M
+  if (M.walk) { const mixer = root.userData.mixer = new THREE.AnimationMixer(root); mixer.clipAction(M.walk).play() }
+  return root
+}
+function repaint() {
+  for (const o of live) { if (!o.mesh || o.mesh.userData.model) continue; const m = modelFor(o); if (!m) continue      // a model has arrived: it takes over from the picture
+    m.position.copy(o.mesh.position); m.rotation.y = o.mesh.rotation.y; scene.remove(o.mesh); o.mesh = m; scene.add(m) }      // a picture has just arrived: anything already standing as a plain stand-in model is swapped for its painted version
   for (const o of live) { if (!o.mesh || o.mesh.material !== flat) continue
     const m = o.k === TOY || CARD_OF[o.k] ? toyFor(o) : paintedFor(o); if (!m) continue
     if (o.mesh.material !== flat) continue
@@ -1266,7 +1293,7 @@ function addMesh(o) {
   const key = o.k + ':' + (o.k === SKIER || o.k === ELF ? o.i % 6 + ':' + o.i % 3 : o.k === CAR ? o.n + ':' + o.i % 2 : o.n)
   const g = geoCache[key] ??= (() => { const parts = partsFor(o), soft = parts.filter(q => q[0] === 'puff'); return { hard: merge(parts.filter(q => q[0] !== 'puff')), soft: soft.length ? mergeSoft(soft) : null } })()
   const bench = world === 'shop' && abs(o.x) > 11 && !o.gold && new THREE.Mesh(); if (bench) bossPose(bench, 'bench' + (o.i + o.n) % 6, o.k === LODGE ? 6.4 : 5.2)      // on the factory floor: elves at their workbenches, facing up the line
-  const m = bench || (o.k === TOY || CARD_OF[o.k] ? toyFor(o) : paintedFor(o)) || new THREE.Mesh(g.hard, flat); if (m.material === flat && g.soft) m.add(new THREE.Mesh(g.soft, snowMat))
+  const m = modelFor(o) || bench || (o.k === TOY || CARD_OF[o.k] ? toyFor(o) : paintedFor(o)) || new THREE.Mesh(g.hard, flat); if (m.material === flat && g.soft) m.add(new THREE.Mesh(g.soft, snowMat))
   pos(o.z, o.x, m.position).y += bank(o.x, o.z) - (abs(o.x) > 11 ? .25 : 0)
   m.rotation.y = headingAt(o.z) + (o.x < -11 && !bench ? PI : 0)      // buildings turn their shop front to the road
   if (o.k === CAR && o.i % 3 === 0) m.rotation.y += PI
@@ -1289,6 +1316,7 @@ function lightWindows() {
   for (const l of lava) if (!l.water && !l.tar && l.z > dist - 30 && l.z < dist + 260) { put(pos(l.z, l.x, vec), .8); put(pos(l.z + l.hl * .5, l.x, vec), .6); put(pos(l.z - l.hl * .5, l.x, vec), .6) }
   for (const l of lamps) if (l.z > dist - 20 && l.z < dist + 240) { put(l.head, -.4); put(l.head, -.4) }      // the lanterns themselves
   for (const o of live) if (o.gold && o.mesh) { put(o.mesh.position, 2.5 + 2 * sin(clock * 3 + o.z)); put(o.mesh.position, 6 + 1.5 * cos(clock * 2.3 + o.z)) }      // gold houses twinkle
+  for (const q of coins) if (!q.got && q.z > dist - 10 && q.z < dist + 160) put(q.p, .6 + .25 * sin(clock * 3 + q.z))      // a halo, so a coin catches the eye from a distance
   for (const m of flyers) if (m.visible) { put(m.position, 4.4); put(m.position, 2.6) }
   if (sleigh.visible) { put(sleigh.position, 2.6); put(sleigh.position, 1.2) }
   glows.geometry.setDrawRange(0, n); glows.geometry.attributes.position.needsUpdate = true
@@ -1371,6 +1399,9 @@ function shards(mesh, power) {
     const d = debris[debris.length - 1]; d.m.rotation.set(0, mesh.rotation.y, 0); d.ax *= .5; d.az *= .5 }      // starts as the picture, then comes apart
 }
 function breakUp(o, power) {
+  const M = o.mesh && o.mesh.userData.model
+  if (M) { for (const p of M.pieces) { vec2.copy(p.c).multiplyScalar(M.scale).applyAxisAngle(UP, o.mesh.rotation.y).add(o.mesh.position); fling('box', M.scale, M.scale, M.scale, vec2, 0, power, 1.7, p.g, M.plain) }      // head, body, legs, scarf: each part flies off on its own
+    puff(10, 2, 1.2); return }
   const m = o.mesh, painted = m && m.material !== flat && m.material.map
   if (painted) shards(m, power)
   if (!painted || m.children.length) shatter(partsFor(o), m.position, m.rotation.y, 1, power)      // buildings also throw the solid pieces of their core
@@ -1517,7 +1548,10 @@ const sfx = {
   wood: big => { const n = big ? 6 : 3                                                                         // trees and buildings splinter
     burst('lowpass', big ? 900 : 1500, .6, big ? .55 : .35, big ? .55 : .3); thump(big ? 55 : 75, big ? .5 : .3, big ? .5 : .28)
     for (let i = 0; i < n; i++) burst('bandpass', 900 + random() * 1800, 5, .22, .05, .02 + random() * (big ? .32 : .16)) },
-  coin: () => { burst('bandpass', 3300, 14, .22, .14); burst('bandpass', 4950, 16, .16, .22, .06) },
+  coin: () => { if (!audio || mute) return      // a bright two-note chime: a quick first note, then a higher one that rings
+    const at = audio.currentTime
+    for (const [hz, start, len, vol] of [[988, 0, .09, .13], [1319, .08, .5, .14]]) { const o = audio.createOscillator(), g = audio.createGain(); o.type = 'square'; o.frequency.value = hz
+      g.gain.setValueAtTime(0, at + start); g.gain.linearRampToValueAtTime(vol, at + start + .005); g.gain.exponentialRampToValueAtTime(.0008, at + start + len); o.connect(g).connect(master); o.start(at + start); o.stop(at + start + len + .02) } },
   metal: () => { burst('bandpass', 2300, 6, .28, .3); burst('bandpass', 3700, 9, .14, .22, .03); burst('lowpass', 700, .7, .4, .22); thump(70, .35, .25) },
   stone: () => { burst('lowpass', 420, .8, .5, .3); burst('bandpass', 1400, 3, .15, .08); thump(60, .4, .3) },
   bonk: () => { burst('lowpass', 260, 1, .6, .35); thump(48, .6, .4) },
@@ -2060,8 +2094,8 @@ function update(dt) {
   if (townAt < 1e9 && !inTown && dist > townAt - 60) { inTown = true; tell('DOWNTOWN AHEAD!  SMASH THE CITY', 1.8); sfx.whoosh() }
   if (rush > 0) rush -= dt
   for (const q of coins) { if (q.got || abs(q.z - dist) > 1.6 + rb * .6 || abs(q.x - x) > 1.3 + rb * .9) continue
-    q.got = true; const gain = 250 * (rush > 0 ? 3 : 1); score += gain; feed('GOLD COIN', gain); sfx.coin()
-    if (coins.every(c => c.trail !== q.trail || c.got)) { rush = 8; flashScreen('#ffd24a', .4); tell('GOLD RUSH!  3X POINTS', 2.2) } }      // the whole trail: triple points for eight seconds
+    q.got = true; const gain = 1000 * (rush > 0 ? 3 : 1); score += gain; feed('GOLD COIN', gain); sfx.coin()
+    rush = 8; flashScreen('#ffd24a', .4); tell('GOLD RUSH!  3X POINTS', 2.2) }      // every coin: triple points for eight seconds
   if (world === 'shop') {
     // conveyor belts
     // rolling off the belt drops the ball onto the factory floor. It cannot climb back: the next floor ramp throws it up onto the belt again.
@@ -2283,6 +2317,7 @@ function draw(dt) {
 
   for (const o of live) if ([DEER, BEAR, GOAT, YETI, TOY, ROVER, SAT, UFO, PENGUIN, BAT, MAMMOTH, SABRE].includes(o.k) && !o.bonk) {
     pos(o.z, o.x, o.mesh.position).y += bank(o.x, o.z)
+    if (o.mesh.userData.model) { o.mesh.rotation.y = o.k === YETI ? headingAt(o.z) + PI : headingAt(o.z) - o.dir * PI / 2; o.mesh.userData.mixer?.setTime(time * (o.k === DEER ? 1.5 : 1) + o.i); continue }      // real models walk on their own legs
     if (o.k === YETI) { o.mesh.rotation.y = headingAt(o.z) + PI; o.mesh.rotation.z = sin(time * 4) * .08; continue }      // faces up the hill, arms raised
     o.mesh.rotation.y = o.mesh.material !== flat ? headingAt(o.z) : headingAt(o.z) - o.dir * PI / 2      // painted figures always face up the hill
     if (o.k === BAT) { o.mesh.position.y += .9 + .5 * sin(time * 5 + o.i); o.mesh.scale.x = .75 + .25 * sin(time * 16 + o.i); continue }      // flapping
@@ -2336,7 +2371,8 @@ function draw(dt) {
   if (sleigh.visible) { pos(santa.z, santa.x, sleigh.position).y += .25 + .15 * sin(time * 5); sleigh.scale.setScalar(1.3); sleigh.rotation.set(0, headingAt(santa.z) + PI + cos(clock * 1.15 + santa.ph) * .25, cos(clock * 1.15 + santa.ph) * -.12) }
   for (const l of lifts) if (l.cars && l.z > dist - 25 && l.z < dist + 260) l.cars.forEach((m, i) => { m.visible = !l.gone[i]; if (m.visible) { pos(l.z, liftX(l, i), m.position); m.rotation.z = sin(clock * 3 + i * 2) * .05 } })
   if (coinMesh) { coins.forEach((q, i) => { if (q.z < dist - 20 || q.z > dist + 230) return      // coins spin on the spot; a collected one shrinks to nothing
-      const sc = q.got ? 0 : 1; coinMesh.setMatrixAt(i, mtx.compose(vec.copy(q.p).setY(q.p.y + .2 * sin(time * 3 + i)), quat.setFromAxisAngle(UP, q.h + time * 3.2 + i * .5), vec2.set(sc, sc, sc))) }); coinMesh.instanceMatrix.needsUpdate = true }
+      const sc = q.got ? 0 : 1.5, ang = time * 3.2 + i * .5, face = abs(cos(ang)); coinMesh.setMatrixAt(i, mtx.compose(vec.copy(q.p).setY(q.p.y + .6 + .25 * sin(time * 3 + i)), quat.setFromAxisAngle(UP, q.h + ang), vec2.set(sc, sc, sc)))
+      coinMesh.setColorAt(i, col.setScalar(.72 + .28 * face + 1.4 * max(0, face - .93) / .07 * .5)) }); coinMesh.instanceMatrix.needsUpdate = true; if (coinMesh.instanceColor) coinMesh.instanceColor.needsUpdate = true }
   for (const m of goldMats) m.color.setScalar(1 + .16 * sin(time * 5))      // gold shimmers
   if (world === 'shop') {
     const B = bosses.find(b => b.on && (!b.done || b.fall > 0)); boss3d.visible = !!B && state !== 'home'
@@ -2369,7 +2405,7 @@ function draw(dt) {
   rollSound()
   renderer.render(scene, camera)
 }
-choose(level); mode('home'); requestAnimationFrame(frame)
+choose(level); mode('home'); loadModels(); requestAnimationFrame(frame)
 window.gameRunning = true
 </script>
 <div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW</div>

@@ -253,6 +253,7 @@ let air = 0, vz = 0, wet = true, deep = 0, boost = 0, toldDeep = false
 let score = 0, combo = 0, chain = 0, smashed = 0, total = 0, peak = START_SIZE, tier = 0
 let shake = 0, notice = 0, roll = 0, pulse = 0
 let keys = {}, finger = null, side = 0
+const touches = new Map()      // every finger on the glass and which way it steers
 let items = [], first = 0, spawned = 0, live = []
 let trees = [], treeFirst = 0, treeBack = 0
 let audio, mute = false
@@ -1898,7 +1899,7 @@ function choose(L) {
 }
 const tipText = m => m === 'win' ? '' : world === 'shop' ? 'BOOST OR JUMP THROUGH THE JAWS · STEER ROUND THE FLAMES · RAM THE BOSSES AT BOOST SPEED' : world === 'fair' ? 'SMASH FIREWORK CRATES FOR A ROCKET BOOST · FLATTEN THE FAIR' : world === 'iceage' ? 'SABRE-TOOTH CATS STALK YOU · TAR PITS STOP YOU DEAD · MAMMOTHS NEED A HUGE BALL' : world === 'cavern' ? 'LOW CEILING · A BOOSTED RAMP JUMP HITS THE ICICLES · SMASH CRYSTALS TO GROW' : world === 'harbor' ? 'OPEN WATER SHRINKS THE BALL · STEER ROUND IT OR JUMP IT' : world === 'ridge' ? 'TIME THE SKI LIFTS · RAMP OR BOOST OVER THE GAPS' : world === 'space' ? 'LOW GRAVITY · RAMPS SEND YOU FLYING · FINISH ON THE LAKE' : world === 'city' ? 'GROW ON THE MOUNTAIN · THEN FLATTEN DOWNTOWN' : world === 'candy' ? 'MOLTEN CARAMEL MELTS ANY BALL · STEER ROUND IT OR JUMP IT' : world === 'pole' ? 'REINDEER AND SANTA CANNOT BE SMASHED · DODGE THEM' : COURSES[level].chase ? 'OUTRUN THE AVALANCHE · EVERY HIT LETS IT CATCH UP' : mtn ? 'LAND CLIFF JUMPS ON THE POWDER · CROSS CREVASSES AT SPEED' : pipe ? 'RACE FIVE SNOWMOBILES TO THE BOTTOM · STEER INTO THE TURNS TO STAY IN THE PIPE' : m === 'over' ? 'STAY ON THE WHITE POWDER TO GROW' : 'HOLD LEFT OR RIGHT TO STEER · POWDER GROWS FAST, DEEP SNOW GROWS SLOW'
 function mode(m) {
-  state = m; side = 0; finger = null; keys = {}
+  state = m; side = 0; finger = null; touches.clear(); keys = {}
   const menu = m !== 'play'
   $('hud').hidden = m === 'home'; $('prog').hidden = m === 'home'; $('place').hidden = m !== 'play'
   $('a2hs').hidden = true; if (m === 'over' || m === 'win') { if (!save.played) { save.played = 1; store() } } else if (m === 'home') homeScreenTip()
@@ -2073,9 +2074,9 @@ $('courses').onclick = () => { choose(level); mode('home') }
 const stepCourse = d => choose(ORDER[clamp(ORDER.indexOf(level) + d, 0, ORDER.length - 1)])
 $('prev').onclick = () => { stepCourse(-1); sfx.click() }
 $('nextc').onclick = () => { stepCourse(1); sfx.click() }
-view.onpointerdown = e => { if (cut) { if (cut.t > .6) cut.t = max(cut.t, TL - .05); return } if (aim) { aim.locked = true; return } if (state !== 'play' || finger !== null) return; finger = e.pointerId; view.setPointerCapture(finger); side = e.clientX < innerWidth / 2 ? -1 : 1 }
+view.onpointerdown = e => { if (cut) { if (cut.t > .6) cut.t = max(cut.t, TL - .05); return } if (aim) { aim.locked = true; return } if (state !== 'play') return; touches.set(e.pointerId, e.clientX < innerWidth / 2 ? -1 : 1); finger = e.pointerId; try { view.setPointerCapture(finger) } catch {} side = touches.get(finger) }      // the newest touch steers, so a second thumb takes over at once
 view.onpointermove = e => { if (finger === e.pointerId) side = e.clientX < innerWidth / 2 ? -1 : 1 }
-view.onlostpointercapture = view.onpointercancel = view.onpointerup = e => { if (e.pointerId === finger) { side = 0; finger = null } }
+view.onpointercancel = view.onpointerup = e => { touches.delete(e.pointerId); if (e.pointerId !== finger) return; const left = [...touches.keys()]; finger = left.length ? left[left.length - 1] : null; side = finger === null ? 0 : touches.get(finger) }      // lifting one thumb hands steering back to the one still down
 onkeydown = e => {
   if (e.repeat || e.target.tagName === 'INPUT') return      // typing a name must not start or steer the game
   if (e.code === 'Space' || e.code === 'Escape' || e.code === 'Enter') { e.preventDefault(); if (state === 'play') mode('pause'); else start() }

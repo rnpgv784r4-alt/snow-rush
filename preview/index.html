@@ -751,10 +751,10 @@ function applyTheme(L) {
   sunSprite.visible = !T.night && !T.lamps && !T.nosun; for (const a of auroras) a.visible = !!T.night
   if (T.night) art('tex-aurora.jpg', tex => { for (const a of auroras) { a.material.map = tex; a.material.needsUpdate = true } })
   treeMat.color.set(T.glowTrees ? '#ffffff' : T.unlit || '#ffffff'); treeMat2.color.set(T.glowTrees ? '#d6e6ff' : T.unlit || '#ffffff'); snowMat.color.set(T.unlit ? '#c3d0f4' : '#ffffff'); flakes.material.color.set(T.flake || '#ffffff')
-  for (const list of Object.values(PAINTED[world] || {})) for (const name of list) if (name) art('tex-b-' + name + '.png', () => {})      // fetch this world's painted buildings
-  for (const k of CARD_WORLD[world] || []) art('tex-toy-' + CARD_OF[k] + '.png', () => {})
+  for (const list of Object.values(PAINTED[world] || {})) for (const name of list) if (name) art('tex-b-' + name + '.png', repaint)      // fetch this world's painted buildings
+  for (const k of CARD_WORLD[world] || []) art('tex-toy-' + CARD_OF[k] + '.png', repaint)
   if (world === 'shop') for (const name in BOSS_ART) art('tex-boss-' + name + '.png', () => {})
-  if (world === 'pole' || world === 'shop') for (const name of TOY_NAMES) art('tex-toy-' + name + '.png', () => {})
+  if (world === 'pole' || world === 'shop') for (const name of TOY_NAMES) art('tex-toy-' + name + '.png', repaint)
   const current = () => (THEMES[level] || THEMES.base) === T      // pictures can finish loading after the player has moved on to another course
   art(T.tree || 'tex-tree.png', tex => { if (current()) { treeMat.map = tex; treeMat.needsUpdate = true } })
   if (T.tree2) art(T.tree2, tex => { if (current()) { treeMat2.map = tex; treeMat2.needsUpdate = true } })
@@ -1159,11 +1159,23 @@ function paintedFor(o) {
   const T = THEMES[level] || THEMES.base, W = PAINT_WIDE[o.k] * (name === 'apartment' ? 1.15 : name === 'kiosk' ? .8 : name === 'lighthouse' ? .55 : 1), H = W / PAINT_ASPECT[name], f = W / 2
   const mat = paintMats[name] ??= new THREE.MeshBasicMaterial({ map: tex, alphaTest: .5, side: THREE.DoubleSide })
   mat.color.set(T.night ? '#d3dcff' : '#ffffff')
-  const geo = paintGeos[name + o.k + W] ??= (() => { const g = tris([f, 0, f, f, 0, -f, f, H, -f,  f, 0, f, f, H, -f, f, H, f,   f, 0, -f, f - W, 0, -f, f - W, H, -f,  f, 0, -f, f - W, H, -f, f, H, -f])
-    g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1,  0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1], 2)); return g })()
-  const m = new THREE.Mesh(geo, mat); if (o.x < -11) m.scale.z = -1      // on the left of the road the second wall is the other one
+  // The picture goes on all four walls of a box, and a plain solid core with a roof fills the middle, so the building has depth from every side.
+  const key = name + o.k + W
+  const geo = paintGeos[key] ??= (() => { const P = [], U = []
+    for (const [ax, az, bx, bz] of [[f, f, f, -f], [f, -f, -f, -f], [-f, -f, -f, f], [-f, f, f, f]]) { P.push(ax, 0, az, bx, 0, bz, bx, H, bz, ax, 0, az, bx, H, bz, ax, H, az); U.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1) }
+    const g = tris(P); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); return g })()
+  const [bw, eave, top] = PAINT_CORE[name] || [.86, .56, 'gable'], cw = W * bw, col = PAINT_COLOUR[name] || '#7a5238'
+  const core = paintGeos[key + 'core'] ??= merge([['box', cw, H * eave, cw, 0, H * eave / 2, 0, col],
+    ...(top === 'gable' ? [['roof', cw * 1.08, H * (.95 - eave), cw * 1.08, 0, H * eave, 0, '#f4f7ff'], ['roof', cw * 1.08, H * (.95 - eave), cw * 1.08, 0, H * eave, 0, '#f4f7ff', PI / 2]] :
+      top === 'point' ? [['cone', cw * 1.25, H * (.95 - eave), cw * 1.25, 0, H * (eave + (.95 - eave) / 2), 0, PAINT_TOP[name] || '#f4f7ff']] : [['box', cw * 1.02, H * .03, cw * 1.02, 0, H * eave, 0, PAINT_TOP[name] || '#f4f7ff']])])
+  const m = new THREE.Mesh(geo, mat); m.add(new THREE.Mesh(core, flat))
   return m
 }
+// the solid core of each painted building: width as a share of the picture, where the walls stop, and what sits on top
+const PAINT_CORE = { tower: [.9, .93, 'flat'], apartment: [.9, .9, 'flat'], firestation: [.9, .5, 'gable'], lighthouse: [.5, .78, 'point'], pagoda: [.5, .86, 'point'], tent: [.62, .42, 'point'], carousel: [.5, .7, 'point'], dome: [.72, .4, 'point'],
+  mine: [.84, .8, 'flat'], hut: [.74, .36, 'point'], kiosk: [.8, .62, 'point'], conveyor: [.84, .6, 'flat'], wrapper: [.8, .7, 'flat'], shelf: [.9, .88, 'flat'], boiler: [.62, .7, 'point'], hall: [.88, .62, 'gable'], cityshop: [.9, .7, 'flat'] }
+const PAINT_TOP = { dome: '#c9d2e0', carousel: '#c8323c', tent: '#e9d9c0', boiler: '#9a5a20', conveyor: '#3d6b2a', wrapper: '#a8322c', shelf: '#8a5a2a', mine: '#dfe8f4' }
+const PAINT_COLOUR = {"apartment": "#7d4f37", "boiler": "#8e4815", "booth": "#9b5b3e", "carousel": "#936146", "cityshop": "#77603a", "cocoa": "#793d22", "conveyor": "#544d27", "cottage": "#84513a", "dome": "#7b8795", "firestation": "#904f3a", "fishshack": "#6f5033", "gingerhouse": "#a25c46", "hall": "#9c6249", "hut": "#785239", "kiosk": "#585544", "lighthouse": "#8c6261", "mine": "#3e3b3c", "minerhut": "#674e3f", "pagoda": "#a46654", "shelf": "#73441f", "station": "#735d56", "sweetshop": "#a4694d", "tent": "#9b5441", "tower": "#60656d", "workshop": "#87532f", "wrapper": "#8d532d"}
 const TOYS = {"robot": 0.629, "bear": 0.629, "soldier": 0.508, "penguin": 0.754, "jack": 0.648, "doll": 0.641, "rover": 0.898, "satellite": 1.598, "saucer": 1.793, "crystals": 1.195, "boat": 1.021, "crates": 1.289, "hpenguin": 0.766, "seal": 1.109, "minecart": 1.073, "bat": 1.796, "stalag": 0.711, "mammoth": 0.753, "sabre": 0.677, "bones": 1.111, "caverock": 1.124, "swan": 0.898, "popcorn": 0.79}, TOY_NAMES = ['robot', 'bear', 'soldier', 'penguin', 'jack', 'doll'], toyMats = {}, toyGeos = {}      // painted figures: one upright card each, facing up the hill
 const CARD_OF = { [ROVER]: 'rover', [SAT]: 'satellite', [UFO]: 'saucer', [CRYSTAL]: 'crystals', [PENGUIN]: 'hpenguin', [SEAL]: 'seal', [CRATE]: 'crates', [BOAT]: 'boat', [MINECART]: 'minecart', [BAT]: 'bat', [STALAG]: 'stalag', [MAMMOTH]: 'mammoth', [SABRE]: 'sabre', [BONES]: 'bones', [CAVEROCK]: 'caverock', [SWAN]: 'swan', [POPCORN]: 'popcorn' }
 const CARD_TALL = { [ROVER]: 2.6, [SAT]: 2.3, [UFO]: 2.5, [CRYSTAL]: 3.2, [PENGUIN]: 2.3, [SEAL]: 2.3, [CRATE]: 2.6, [BOAT]: 4.8, [MINECART]: 2.5, [BAT]: 1.5, [STALAG]: 3.4, [MAMMOTH]: 5.4, [SABRE]: 2.9, [BONES]: 4.2, [CAVEROCK]: 2.8, [SWAN]: 3.2, [POPCORN]: 3 }, CARD_WORLD = { space: [ROVER, SAT, UFO, CRYSTAL], harbor: [PENGUIN, SEAL, CRATE, BOAT], cavern: [CRYSTAL, MINECART, BAT, STALAG], iceage: [MAMMOTH, SABRE, BONES, CAVEROCK], fair: [SWAN, POPCORN] }
@@ -1174,6 +1186,11 @@ function toyFor(o) {
   const h = CARD_TALL[o.k] || 3.2, w = h / 2 * TOYS[name]
   const geo = toyGeos[name] ??= (() => { const g = tris([-w, 0, 0, w, 0, 0, w, h, 0, -w, 0, 0, w, h, 0, -w, h, 0]); g.setAttribute('uv', new THREE.Float32BufferAttribute([1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 1], 2)); return g })()
   return new THREE.Mesh(geo, mat)
+}
+function repaint() {      // a picture has just arrived: anything already standing as a plain stand-in model is swapped for its painted version
+  for (const o of live) { if (!o.mesh || o.mesh.material !== flat) continue
+    const m = o.k === TOY || CARD_OF[o.k] ? toyFor(o) : paintedFor(o); if (!m) continue
+    m.position.copy(o.mesh.position); m.rotation.copy(o.mesh.rotation); scene.remove(o.mesh); o.mesh = m; scene.add(m) }
 }
 function addMesh(o) {
   const key = o.k + ':' + (o.k === SKIER || o.k === ELF ? o.i % 6 + ':' + o.i % 3 : o.k === CAR ? o.n + ':' + o.i % 2 : o.n)

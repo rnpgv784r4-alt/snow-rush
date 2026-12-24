@@ -465,7 +465,7 @@ function populate(L) {
   // gold coins are rare: a handful per course, one at a time, each in a different spot every run
   for (let z = 260 + R() * 160; z < C.len - 140; z += 300 + R() * 260) { if (C.mtn && (blocked(z) || blocked(z + 10))) continue
     coins.push({ z, x: (R() - .5) * 12, got: false }) }
-  if (slingM) slingM.visible = false; fallOff = null; arena = null; hurt = null; stopVictory(); twin = null; thumb = null; showStick(); shells = []; toldTank = false; belts = []; mallets = []; bosses = []; coals = []; bowl = aim = flight = cut = null; bombs = []
+  if (slingM) slingM.visible = false; fallOff = null; update.edge = 0; arena = null; hurt = null; stopVictory(); twin = null; thumb = null; showStick(); shells = []; toldTank = false; belts = []; mallets = []; bosses = []; coals = []; bowl = aim = flight = cut = null; bombs = []
   if (C.world === 'shop') {
     { const z0 = C.len - RING, c = new THREE.Vector3(); for (let i = z0; i < C.len; i++) { c.x += px[i] / RING; c.z += pz[i] / RING }
       world = 'shop'; bowl = { z0, R: RING / (2 * PI), c, y: py[z0], inS: 1 }
@@ -2564,7 +2564,7 @@ function update(dt) {
   const bowlV = bowlOn() ? clamp(Math.sqrt(max(0, 26 * 26 - 40 * bowlBank(x * bowl.inS))), 10, 44) + (boost > 0 ? 9 : 0) : 0      // in the bowl, height is speed: down the dish it races, up the wall it labours
   speed += ((bowlV || target) - speed) * (1 - exp(-dt * (boost > 0 ? 3 : bowlV ? (air > 0 ? 0 : bowlV < speed ? .55 : 2.6) : target < speed ? (C.coaster ? .7 : 1.8) : C.coaster && grade > .2 ? 2.4 : .9)))      // a coaster drop picks up speed fast
   // bends throw the ball to the outside: steer into them
-  const throwMax = C.coaster && grade > .2 ? 12 : 8.5, drift = air > 0 || pipe ? 0 : clamp(-bend * speed * speed * .8, -throwMax, throwMax)      // a coaster bend at speed throws much harder
+  const throwMax = C.coaster && grade > .2 ? 10 : 8.5, drift = air > 0 || pipe ? 0 : clamp(-bend * speed * speed * .8, -throwMax, throwMax)      // a coaster bend at speed throws much harder
   const before = x
   if (pipe) {
     // halfpipe: steering and bends carry the ball up the walls, gravity pulls it back to the floor
@@ -2591,7 +2591,9 @@ function update(dt) {
   wind = 0
   if (mtn && rid[zi] > 0 && !air) {
     if (C.wind) { wind = 5.5 * sin(clock * .8) * rid[zi] * (C.coaster && grade > .2 ? .3 : 1); x += wind * dt }
-    if (C.coaster && rid[zi] > .6 && abs(x) > 7.2) { fallOff = { t: 0, side: sign(x) }; combo = 0; shake = .5; flashScreen('#ffffff', .35); tell('OFF THE RIDGE!', 1.6); sfx.whoosh(); sfx.scream?.() }
+    if (C.coaster && abs(x) <= 7.2 && update.edge > 0) update.edge = max(0, update.edge - dt * .6)      // time spent hanging over the edge without steering back; it drains once you are safe
+    if (C.coaster && rid[zi] > .6 && abs(x) > 7.2 && abs(x) <= 10.8 && (update.edge = (update.edge || 0) + (side * x < 0 ? -dt : dt)) < 1.7) { update.edge = max(0, update.edge); if (v * x > 0) v *= exp(-5 * dt); v -= sign(x) * 8 * dt; x -= sign(x) * 2.2 * dt; speed -= speed * .5 * dt; shake = max(shake, .12); if (notice < .15) { tell('ON THE EDGE!  STEER BACK', .7); sfx.snow?.() } }      // over the lip but not gone: the ball teeters, slows, and is eased back toward the crest, so only a real mistake goes over
+    else if (C.coaster && rid[zi] > .6 && abs(x) > 7.2) { update.edge = 0; fallOff = { t: 0, side: sign(x) }; combo = 0; shake = .5; flashScreen('#ffffff', .35); tell('OFF THE RIDGE!', 1.6); sfx.whoosh(); sfx.scream?.() }
     else if (rid[zi] > .6 && abs(x) > 7.2) {
       s *= .75; speed *= .45; x = 0; v = 0; combo = 0; shake = .45
       flashScreen('#ffffff', .6); tell('FELL OFF THE RIDGE!', 1.3); sfx.bonk(); puff(20, 3, 1.6)

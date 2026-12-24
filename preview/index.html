@@ -1638,11 +1638,13 @@ function stick(colr) {      // bits of whatever was smashed stay packed into the
 let lastScream = 0
 let master, hiss, rollGain, rollBand, lowGain, whistle, whistleGain
 let hohoBuf = null, hohoAsked = false
+function loadHoho() { if (!audio || hohoBuf || hohoAsked) return; hohoAsked = true; const bad = () => { hohoAsked = false }
+  fetch('sfx-hoho.mp3?v=2').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => audio.decodeAudioData(b, buf => { hohoBuf = buf }, bad)).catch(bad) }
 function unlock() {
-  if (audio && !hohoAsked) { hohoAsked = true; fetch('sfx-hoho.mp3').then(r => r.arrayBuffer()).then(b => audio.decodeAudioData(b, buf => { hohoBuf = buf }, () => {})).catch(() => {}) }
+  loadHoho()
   try {
     if (!audio) {
-      audio = new (window.AudioContext || window.webkitAudioContext)()
+      audio = new (window.AudioContext || window.webkitAudioContext)(); loadHoho()
       master = audio.createGain(); master.gain.value = mute ? 0 : .8; master.connect(audio.destination)
       hiss = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate)
       const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = random() * 2 - 1
@@ -1688,8 +1690,8 @@ const sfx = {
     burst('lowpass', big ? 900 : 1500, .6, big ? .55 : .35, big ? .55 : .3); thump(big ? 55 : 75, big ? .5 : .3, big ? .5 : .28)
     for (let i = 0; i < n; i++) burst('bandpass', 900 + random() * 1800, 5, .22, .05, .02 + random() * (big ? .32 : .16)) },
   hoho: () => { if (!audio || mute) return
-    if (hohoBuf) { const src = audio.createBufferSource(), g = audio.createGain(); src.buffer = hohoBuf; src.playbackRate.value = .88; g.gain.value = 1.5; src.connect(g).connect(audio.destination); src.start(); return }      // the recorded "Ho ho ho, merry Christmas", a little slowed and deepened
-    if (!hohoBuf) { sfx.roar(); return }
+    if (hohoBuf) { const src = audio.createBufferSource(), g = audio.createGain(); src.buffer = hohoBuf; src.playbackRate.value = .88; g.gain.value = 2.4; src.connect(g).connect(audio.destination); src.start(); if (musicGain && !save.musicOff) { const n = audio.currentTime; musicGain.gain.cancelScheduledValues(n); musicGain.gain.setValueAtTime(MUSIC_VOL * .25, n); musicGain.gain.linearRampToValueAtTime(MUSIC_VOL, n + 4.6) } return }      // the recorded "Ho ho ho, merry Christmas", a little slowed and deepened
+    if (!hohoBuf) { loadHoho(); sfx.roar(); return }
     const t0 = audio.currentTime, out = audio.createGain(), sh = audio.createWaveShaper(), cv = new Float32Array(256); for (let i = 0; i < 256; i++) { const v = i / 128 - 1; cv[i] = Math.tanh(v * 3.2) } sh.curve = cv; out.gain.value = .55; sh.connect(out).connect(audio.destination)
     for (let k = 0; k < 3; k++) { const at = t0 + k * .46, f0 = 92 - k * 12
       const n = audio.createBufferSource(), nb = audio.createBuffer(1, 4410, 44100), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = random() * 2 - 1; n.buffer = nb      // the H: a puff of breath
@@ -2316,7 +2318,7 @@ function bowlBoss(B, dt, rb, C) {
     if (air < 2 && abs(q.z - dist) < 3.2 + rb * .5 && abs(q.x - x) < 2.6 + rb * .6) { s *= .8; speed *= .7; combo = 0; flashScreen('#ff465a', .35); tell('BOOM!', .9); sfx.bonk() } }
   if (clock > B.nextFly && !flock.length) { const lane = clamp(x, -6, 6); flock = [0, 1, 2, 3].map(i => ({ z: dist + 150 + i * 13, x: lane + (i % 2 ? .7 : -.7), lane, hit: false })); B.nextFly = clock + 10; tell('REINDEER INCOMING!  CHANGE LANE', 1.5); sfx.whoosh() }
 }
-function startArena() {
+function startArena() { loadHoho();
   const B = bosses[1], P = pos(dist, x, new THREE.Vector3()), f = pos(dist + 2, x, vec).sub(pos(dist, x, vec2)).setY(0).normalize()
   arena = { p: P, vx: f.x * 24, vz: f.z * 24, hx: f.x, hz: f.z, air: 0, vy: 0, refill: clock + 25 }
   items = items.filter(o => o.z < COURSES[level].len); for (const o of live) { scene.remove(o.mesh); o.mesh = null } live = []      // one lap of toys, every one of them standing, all in play at once
@@ -2361,7 +2363,7 @@ function arenaStep(dt) {
   for (let i = live.length - 1; i >= 0; i--) { const o = live[i]; if (o.hit) { scene.remove(o.mesh); o.mesh = null; live.splice(i, 1) } }
   // Santa, in the middle
   if (!B.done) { B.t -= dt
-    if (B.state === 'idle' && B.t <= 0) { B.state = 'wind'; B.atk = B.n % 3 === 2 ? 'fire' : 'bomb'; B.t = B.atk === 'fire' ? 2.5 : .8; B.atk === 'fire' ? sfx.hoho() : sfx.roar(); tell(B.n ? (B.atk === 'fire' ? 'SANTA ROARS!' : 'BOMBS AWAY!') : 'RAM SANTA!', 1.2); B.n++ }
+    if (B.state === 'idle' && B.t <= 0) { B.state = 'wind'; B.atk = B.n % 3 === 1 ? 'fire' : 'bomb'; B.t = B.atk === 'fire' ? 2.5 : .8; B.atk === 'fire' ? sfx.hoho() : sfx.roar(); tell(B.n ? (B.atk === 'fire' ? 'HO HO HO!  DODGE THE FIRE' : 'BOMBS AWAY!') : 'RAM SANTA!', 1.2); B.n++ }
     else if (B.state === 'wind') { if (B.atk === 'fire') B.phi = Math.atan2(rx, rz)
       if (B.t <= 0) { B.state = 'throw'; B.t = B.atk === 'fire' ? 1.4 : .6; B.burned = false
         if (B.atk === 'bomb') bombs = [0, 1, 2].slice(0, B.hp < 3 ? 3 : 2).map(i => { const tt = 1.25 + i * .3, wx = A.p.x + A.vx * tt * (i === 1 ? .55 : 1) + (random() - .5) * 5, wz = A.p.z + A.vz * tt * (i === 1 ? .55 : 1) + (random() - .5) * 5, dx = wx - c.x, dz = wz - c.z, dr = Math.hypot(dx, dz) || 1, cl = clamp(dr, 16, lip - 2)      // they land where the ball is heading
@@ -2893,5 +2895,5 @@ function draw(dt) {
 choose(level); mode('home'); loadModels(); requestAnimationFrame(frame)
 window.gameRunning = true
 </script>
-<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW</div></body>
+<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 7:20</div></body>
 </html>

@@ -233,6 +233,7 @@ const boss3ds = {}
 const RING = 402, bowlH = q => 20.8 * ((30 - clamp(q, -25, 30)) / 55) ** 2, bowlBank = q => bowlH(q) - bowlH(0), bowlSlope = q => q > 30 || q < -25 ? 0 : .01375 * (30 - q)      // height of the bowl wall across the ring, measured from the line the ball lands on, and how steeply it climbs outward      // across the ring: dishing down toward the middle, banking up to the rim
 let shells = [], toldTank = false      // tank shells in flight
 let bowlCut = null, panK = 0
+let twin = null      // the other half of a ball the robot's lasers have cut in two
 let arena = null      // the Snow Bowl is free-roaming: the ball rolls anywhere on the bowl wall, steered by turning, with Santa in the middle
 let cut = null      // the scoop cutscene: Santa's sleigh grabs the ball with a claw, bursts through the roof and drops it in the Snow Bowl
 let bowl = null, aim = null, flight = null, bombs = [], dish = null, rim = null, snowfield = null
@@ -448,7 +449,7 @@ function populate(L) {
   // gold coins are rare: a handful per course, one at a time, each in a different spot every run
   for (let z = 260 + R() * 160; z < C.len - 140; z += 300 + R() * 260) { if (C.mtn && (blocked(z) || blocked(z + 10))) continue
     coins.push({ z, x: (R() - .5) * 12, got: false }) }
-  arena = null; thumb = null; showStick(); shells = []; toldTank = false; belts = []; mallets = []; bosses = []; coals = []; bowl = aim = flight = cut = null; bombs = []
+  arena = null; twin = null; thumb = null; showStick(); shells = []; toldTank = false; belts = []; mallets = []; bosses = []; coals = []; bowl = aim = flight = cut = null; bombs = []
   if (C.world === 'shop') {
     { const z0 = C.len - RING, c = new THREE.Vector3(); for (let i = z0; i < C.len; i++) { c.x += px[i] / RING; c.z += pz[i] / RING }
       world = 'shop'; bowl = { z0, R: RING / (2 * PI), c, y: py[z0], inS: 1 }
@@ -2206,6 +2207,8 @@ const claw = new THREE.Group(), clawCable = new THREE.Mesh(new THREE.CylinderGeo
     up.position.set(.95, -.5, 0); tip.position.set(.8, -1.15, 0); tip.rotation.z = -.7; arm.add(up, tip); arm.rotation.y = i * PI / 2; claw.add(arm); clawFingers.push(up, tip) }
   claw.visible = clawCable.visible = false; scene.add(claw, clawCable) }
 const shell3d = [0, 1, 2, 3, 4, 5].map(() => { const m = new THREE.Mesh(new THREE.SphereGeometry(.42, 10, 8), new THREE.MeshBasicMaterial({ color: 0x1c2230 })); m.add(new THREE.Mesh(new THREE.SphereGeometry(.2, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffa23a }))); m.children[0].position.z = .42; m.visible = false; m.frustumCulled = false; scene.add(m); return m })
+const twin3d = new THREE.Mesh(); twin3d.visible = false; twin3d.frustumCulled = false; scene.add(twin3d)
+const laser3d = [0, 1].map(() => { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xff2a2a, transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); m.visible = false; m.frustumCulled = false; scene.add(m); return m })
 const roofGeo = new THREE.PlaneGeometry(90, 90).rotateX(PI / 2); let claw3d = null
 const roof3d = new THREE.Mesh(); roof3d.visible = false; roof3d.frustumCulled = false; scene.add(roof3d)      // the workshop ceiling, whole and then smashed open
 const cutA = new THREE.Vector3(), cutL = new THREE.Vector3(), cutF = new THREE.Vector3(), cutR = new THREE.Vector3(), cutS = new THREE.Vector3(), cutB = new THREE.Vector3(), cutN = new THREE.Vector3()
@@ -2366,6 +2369,11 @@ function arenaStep(dt) {
         if (!B.burned && A.air < 1.5 && abs(da) < .16 + 3 / rho && rho < 78) { B.burned = true; s *= .8; combo = 0; flashScreen('#ff7a1f', .35); tell('SCORCHED!', 1); sfx.melt() } }
       if (B.t <= 0) { B.state = 'idle'; B.t = 1.4 + B.hp * .35 } }
     else if (B.state === 'dizzy' && B.t <= 0) { B.state = 'idle'; B.t = 1 } }
+  if (!B.done && clock > (A.deer ??= clock + 9) && !flock.length) { A.deer = clock + 12; const n = speed || 1, ux = A.vx / n, uz = A.vz / n, tx = A.p.x + A.vx * 1.5, tz = A.p.z + A.vz * 1.5      // the reindeer dive in from ahead, straight down the ball's line
+    flock = [0, 1, 2].map(i => ({ w: new THREE.Vector3(tx + ux * (62 + i * 9) + uz * (i - 1) * 2.4, 0, tz + uz * (62 + i * 9) - ux * (i - 1) * 2.4), dx: -ux, dz: -uz, hit: false, far: 0 })); tell('REINDEER INCOMING!', 1.4); sfx.whoosh() }
+  for (const q of flock) { q.w.x += q.dx * 40 * dt; q.w.z += q.dz * 40 * dt; q.far += 40 * dt; q.w.y = bowl.y + bowlBank(R0 - min(lip, Math.hypot(q.w.x - c.x, q.w.z - c.z))) + 1.4
+    if (!q.hit && A.air < 1.5 && Math.hypot(q.w.x - A.p.x, q.w.z - A.p.z) < 2.2 + rb * .7) { q.hit = true; s *= .86; A.vx *= .75; A.vz *= .75; combo = 0; shake = max(shake, .45); flashScreen('#ff465a', .3); tell('REINDEER!', .9); sfx.bonk(); puff(14, 2, 1.5) } }
+  if (flock.length && flock.every(q => q.far > 150)) flock = []
   for (const q of bombs) { if (q.boom > 0) q.boom -= dt; if (q.done) continue
     if ((q.t -= dt) > 0) continue
     q.done = true; q.boom = .4; shake = max(shake, .4); burst('lowpass', 500, .8, .5, .3); thump(55, .5, .3)
@@ -2524,10 +2532,14 @@ function update(dt) {
       B.x = 2.6 * sin(clock * .8); B.t -= dt
       if (B.state === 'idle' && B.t <= 0) {
         if (B.santa && B.n++ % 2) { B.state = 'throw'; B.t = .9; const lane = LANES[laneOf(x)]; const next = LANES[(laneOf(x) + 1 + ((random() * 2) | 0)) % 3]; coals = [0, 1, 2].map(i => ({ z: B.z - 3 + i * 9, x: i === 1 || (i === 2 && B.hp < 3) ? next : lane, hit: false })); tell('COAL!  CHANGE LANE', 1.1) }
+        else if (!B.santa && B.n++ % 2) { B.state = 'lwind'; B.t = 1.1; B.lx = LANES[laneOf(x)]; tell('LASER EYES!  CHANGE LANE', 1.2); burst('bandpass', 2400, 8, .3, .9, 0, 1800) }      // the robot's eyes light up and track a lane
         else { B.state = 'wind'; B.t = B.santa ? .68 : 1.1; const mine = laneOf(x), other = (mine + 1 + ((random() * 2) | 0)) % 3; B.lanes = [0, 1, 2].map(i => i === mine || ((B.santa || B.hp < 3) && i === other)); if (B.santa) { sfx.roar(); tell('SANTA ROARS!', 1) } }
       } else if (B.state === 'wind' && B.t <= 0) { B.state = 'slam'; B.t = .7; shake = max(shake, .55); thump(42, .7, .5); burst('lowpass', 300, 1, .5, .4)
         if (air < 1.2 && B.lanes.some((on, i) => on && abs(LANES[i] - x) < 2.3 + rb * .35)) { s *= B.santa ? .68 : .78; speed *= .6; combo = 0; flashScreen('#ff465a', .35); tell(B.santa ? 'SCORCHED!' : 'ROBOT SMASH!', 1.2); sfx.bonk(); puff(20, 3, 1.6) }
-      } else if (B.state !== 'idle' && B.state !== 'wind' && B.t <= 0) { B.state = 'idle'; B.t = B.santa ? (B.hp < 3 ? .3 : .5) : 1.1 }
+      } else if (B.state === 'lwind' && B.t <= 0) { B.state = 'laser'; B.t = .55; shake = max(shake, .4); burst('bandpass', 3200, 10, .5, .5, 0, -2400); thump(90, .4, .3)
+        if (air < 1.2 && abs(B.lx - x) < 2 + rb * .4 && !twin) {      // caught in the beam: the ball is sliced in two, and both halves roll on
+          const sd = x >= B.lx ? 1 : -1; s *= .64; twin = { x: x - sd * 1.6, vx: -sd * 4, s, t: 4.5 + random() * 1.5 }; x += sd * 1.2; combo = 0; flashScreen('#ff2a2a', .4); tell('CUT IN TWO!  KEEP BOTH ROLLING', 1.6); sfx.bonk(); puff(26, 3, 1.8) }
+      } else if (B.state !== 'idle' && B.state !== 'wind' && B.state !== 'lwind' && B.t <= 0) { B.state = 'idle'; B.t = B.santa ? (B.hp < 3 ? .3 : .5) : 1.1 }
       if (dist + 2 + rb > B.z && B.state !== 'dizzy') {      // contact
         const hard = boost > 0; B.hp--; B.state = 'dizzy'; B.t = 1.5; shake = .7; flashScreen('#ffffff', .3); sfx.wood?.(true); thump(50, .6, .4); puff(30, 5, 2.4); score += 2500
         if (!hard) { s *= .72; speed *= .5; combo = 0 }      // ramming him without a boost works, but it costs snow
@@ -2536,6 +2548,9 @@ function update(dt) {
         } else { if (B.santa && B.z >= B.z1 - 1) { dist -= 60; speed = 14; for (const o of items) if (o.k === BOOST && o.z > dist && o.z < dist + 70) o.bonk = false } else B.z = B.z >= B.z1 - 1 ? (B.z1 = min(C.len - 12, B.z1 + 7)) : dist + 30; tell(B.hp + (B.hp > 1 ? ' MORE HITS!' : ' MORE HIT!') + (hard ? '' : '  USE A BOOST PAD'), 1.4) }
       }
     }
+    if (twin) { twin.t -= dt; twin.vx += (-(side || 0) * 16 - twin.vx * 2) * dt; twin.x = clamp(twin.x + twin.vx * dt, -8, 8)      // the second half answers the steering the other way round, and is melting fast
+      const ts = twin.s * clamp(twin.t / 2, .25, 1); for (const o of live) if (!o.hit && !o.bonk && PTS[o.k] && o.k !== BOOST && o.k !== RAMP && abs(o.z - dist) < 1.6 + ts && abs(o.x - twin.x) < HALF[o.k] + ts * .8 && ts >= REQ[o.k]) smash(o)
+      if (twin.t <= 0) { pos(dist, twin.x, vec).y += 1; cloud(vec, 8, 2, 3, 1.4); twin = null; tell('ONE HALF MELTED!', 1.3); sfx.melt() } }
     for (const q of coals) { q.z -= 32 * dt      // Santa's coal comes bowling down one lane
       if (q.hit || air > 1.5 || abs(q.z - dist) > 1.4 + rb * .5 || abs(q.x - x) > 1.3 + rb * .8) continue
       q.hit = true; s *= .8; speed *= .7; combo = 0; shake = .4; flashScreen('#ff465a', .3); tell('COAL!', .9); sfx.bonk(); puff(12, 2, 1.4) }
@@ -2708,6 +2723,10 @@ function frame(now) {
   draw(dt)
 }
 function draw(dt) {
+  { const RB = !arena && world === 'shop' && bosses[0] && bosses[0].on && !bosses[0].done ? bosses[0] : null, on = RB && (RB.state === 'lwind' || RB.state === 'laser') && state !== 'home'
+    laser3d.forEach((m, i) => { m.visible = !!on; if (!on) return; pos(RB.z, RB.x + (i ? .95 : -.95), vec).y += 10.6; pos(dist + 5, RB.lx + (i ? .5 : -.5), vec2).y += .3      // from each eye down to the lane it has picked
+      const L = vec.distanceTo(vec2), w = RB.state === 'laser' ? .45 : .07 + .05 * sin(time * 40); m.position.copy(vec).add(vec2).multiplyScalar(.5); m.lookAt(vec2); m.scale.set(w, w, L) })
+    twin3d.visible = !!twin && state !== 'home'; if (twin) { const tr = RADIUS * twin.s * clamp(twin.t / 2, .25, 1); twin3d.geometry = ball.geometry; twin3d.material = ball.material; pos(dist + .6, twin.x, twin3d.position).y += bank(twin.x, dist) + tr; twin3d.scale.setScalar(tr); twin3d.quaternion.copy(ball.quaternion) } }
   if (icicles && icicles.userData.real && icFall.some(v => v > 0)) layIcicles()      // icicles the ball has knocked loose are falling
   shell3d.forEach((m, i) => { const q = shells[i]; m.visible = !!q && state !== 'home'; if (q) { pos(q.z, q.x, m.position).y += bank(q.x, q.z) + 1.3; m.rotation.y = headingAt(q.z) + PI } })
   if (snowfield) { snowfield.visible = dish.visible = rim.visible = !!bowl.shown
@@ -2789,7 +2808,8 @@ function draw(dt) {
   flyers.forEach((m, i) => {      // reindeer fly head-on, a little above the snow
     if ((world === 'pole' || world === 'shop') && !m.userData.model) { const mdl = modelFor({ k: 'fly' }); if (mdl) { scene.remove(m); m = flyers[i] = mdl; m.visible = false; scene.add(m) } }      // the 3D reindeer takes over once it has loaded
     const q = flock[i]; m.visible = !!q && !q.hit && state !== 'home'
-    if (m.visible) { pos(q.z, q.x, m.position).y += 1.3 + .4 * sin(time * 7 + i); m.rotation.set(-.18, headingAt(q.z) + PI, 0); m.scale.setScalar(m.userData.model ? MODELS.reindeer.scale : 1.9); m.userData.mixer?.setTime(time * 1.3 + i * .4) }
+    if (m.visible && q.w) { m.position.copy(q.w); m.position.y += .4 * sin(time * 7 + i); m.rotation.set(-.18, Math.atan2(q.dx, q.dz), 0); m.scale.setScalar(m.userData.model ? MODELS.reindeer.scale : 1.9); m.userData.mixer?.setTime(time * 1.3 + i * .4) }
+    else if (m.visible) { pos(q.z, q.x, m.position).y += 1.3 + .4 * sin(time * 7 + i); m.rotation.set(-.18, headingAt(q.z) + PI, 0); m.scale.setScalar(m.userData.model ? MODELS.reindeer.scale : 1.9); m.userData.mixer?.setTime(time * 1.3 + i * .4) }
   })
   laneMark.visible = flock.length > 0 && flock[flock.length - 1].z > dist + 4 && state === 'play'
   if (laneMark.visible) { pos(dist + 34, flock[0].lane, laneMark.position).y += .22; laneMark.rotation.y = headingAt(dist + 34); laneMark.material.opacity = .34 + .16 * sin(time * 12) }
@@ -2871,6 +2891,5 @@ function draw(dt) {
 choose(level); mode('home'); loadModels(); requestAnimationFrame(frame)
 window.gameRunning = true
 </script>
-<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW</div>
-</body>
+<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW</div></body>
 </html>

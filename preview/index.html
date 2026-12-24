@@ -2637,19 +2637,25 @@ function update(dt) {
     // the bosses: each backs away down the belt, attacking the lanes; ram him at boost speed three times
     for (const B of bosses) { if (B.bowl) { bowlBoss(B, dt, rb, C); continue } if (B.done) continue
       if (!B.on) { if (dist > B.z0) { B.on = true; B.z = dist + 34; B.t = 2.4; B.state = 'idle'; tell(B.santa ? 'FINAL BOSS: SANTA!' : 'BOSS: TIN ROBOT!', 2.6); sfx.whoosh(); shake = .4 } continue }
-      if (boost <= 0 || B.state === 'dizzy') B.z = min(B.z1, max(B.z, dist + 32))      // he holds his ground while you are boosting, which is your chance
+      if (boost <= 0 || B.state === 'dizzy' || clock < (B.flee || 0)) B.z = min(B.z1, max(B.z, dist + 32))      // he holds his ground while you are boosting, which is your chance; unless he has just leapt clear
+      if (B.jump > 0) B.jump -= dt
       B.x = 2.6 * sin(clock * .8); B.t -= dt
       if (B.state === 'idle' && B.t <= 0) {
         if (B.santa && B.n++ % 2) { B.state = 'throw'; B.t = .9; const lane = LANES[laneOf(x)]; const next = LANES[(laneOf(x) + 1 + ((random() * 2) | 0)) % 3]; coals = [0, 1, 2].map(i => ({ z: B.z - 3 + i * 9, x: i === 1 || (i === 2 && B.hp < 3) ? next : lane, hit: false })); tell('COAL!  CHANGE LANE', 1.1) }
-        else if (!B.santa && B.n++ % 2) { B.state = 'lwind'; B.t = 1.1; B.lx = LANES[laneOf(x)]; tell('LASER EYES!  CHANGE LANE', 1.2); burst('bandpass', 2400, 8, .3, .9, 0, 1800) }      // the robot's eyes light up and track a lane
+        else if (!B.santa) { B.lasers = (B.lasers || 0) + 1; B.state = 'lwind'; B.t = B.lasers === 2 ? 1.3 : 1; B.lx = LANES[laneOf(x)]; B.track = B.lasers === 2 ? 80 : B.lasers > 2 ? 4.5 + (3 - B.hp) * 1.2 : 0      // every attack opens with the laser eyes. The first is a warning shot at your lane; the second locks on and cannot be dodged; after that the beams chase you
+          tell(B.lasers === 2 ? 'LASER LOCK!  NO ESCAPE' : B.lasers > 2 ? 'LASER EYES!  KEEP MOVING' : 'LASER EYES!  CHANGE LANE', 1.2); burst('bandpass', 2400, 8, .3, .9, 0, 1800) }
         else { B.state = 'wind'; B.t = B.santa ? .68 : 1.1; const mine = laneOf(x), other = (mine + 1 + ((random() * 2) | 0)) % 3; B.lanes = [0, 1, 2].map(i => i === mine || ((B.santa || B.hp < 3) && i === other)); if (B.santa) { sfx.roar(); tell('SANTA ROARS!', 1) } }
       } else if (B.state === 'wind' && B.t <= 0) { B.state = 'slam'; B.t = .7; shake = max(shake, .55); thump(42, .7, .5); burst('lowpass', 300, 1, .5, .4)
         if (air < 1.2 && B.lanes.some((on, i) => on && abs(LANES[i] - x) < 2.3 + rb * .35)) { s *= B.santa ? .68 : .78; speed *= .6; combo = 0; flashScreen('#ff465a', .35); tell(B.santa ? 'SCORCHED!' : 'ROBOT SMASH!', 1.2); sfx.bonk(); puff(20, 3, 1.6) }
+      } else if (B.state === 'lwind' && B.t > 0) { if (B.track) B.lx += clamp(x - B.lx, -B.track * dt, B.track * dt)
       } else if (B.state === 'lwind' && B.t <= 0) { B.state = 'laser'; B.t = .55; shake = max(shake, .4); burst('bandpass', 3200, 10, .5, .5, 0, -2400); thump(90, .4, .3)
         if (air < 1.2 && abs(B.lx - x) < 2 + rb * .4 && !twin) {      // caught in the beam: the ball is sliced in two, and both halves roll on
           const sd = x >= B.lx ? 1 : -1; s *= .64; twin = { x: x - sd * 1.6, vx: -sd * 4, s, t: 4.5 + random() * 1.5 }; x += sd * 1.2; combo = 0; flashScreen('#ff2a2a', .4); tell('CUT IN TWO!  KEEP BOTH ROLLING', 1.6); sfx.bonk(); puff(26, 3, 1.8) }
+        else if (air < 1.2 && abs(B.lx - x) < 2 + rb * .4) { s *= .88; combo = 0; flashScreen('#ff2a2a', .3); tell('ZAPPED!', .9); sfx.bonk(); puff(12, 2, 1.4) }      // already in two halves: the beam just burns snow off
+      } else if (!B.santa && B.state === 'laser' && B.t <= 0 && B.lasers % 2 === 0) { B.state = 'wind'; B.t = .9; const mine = laneOf(x), other = (mine + 1 + ((random() * 2) | 0)) % 3; B.lanes = [0, 1, 2].map(i => i === mine || (B.hp < 3 && i === other))      // every second volley he follows straight through with the hammer fists
       } else if (B.state !== 'idle' && B.state !== 'wind' && B.state !== 'lwind' && B.t <= 0) { B.state = 'idle'; B.t = B.santa ? (B.hp < 3 ? .3 : .5) : 1.1 }
-      if (dist + 2 + rb > B.z && B.state !== 'dizzy') {      // contact
+      if (!B.santa && dist + 9 + rb + speed * .12 > B.z && (B.state === 'idle' || B.state === 'lwind' || (B.state === 'wind' && B.t > .35)) && clock > (B.hop || 0) && B.z < B.z1 - 8 && !(B.jump > 0)) { B.hop = clock + 2.6; B.jump = .85; B.flee = clock + 2.4; B.z = min(B.z1, dist + 30); sfx.whoosh(); thump(160, .3, .2); tell('HE JUMPED CLEAR!  RAM HIM WHILE HE FIRES', 1.8) }      // he sees you coming and springs away, even while charging; only while the beams are firing or his fists are coming down is he rooted to the spot
+      if (dist + 2 + rb > B.z && B.state !== 'dizzy' && !(B.jump > 0)) {      // contact
         const hard = boost > 0; B.hp--; B.state = 'dizzy'; B.t = 1.5; shake = .7; flashScreen('#ffffff', .3); sfx.wood?.(true); thump(50, .6, .4); puff(30, 5, 2.4); score += 2500
         if (!hard) { s *= .72; speed *= .5; combo = 0 }      // ramming him without a boost works, but it costs snow
         if (B.hp <= 0 || (!B.santa && !hard && B.z >= B.z1 - 1)) { B.done = true; B.fall = 2
@@ -2970,7 +2976,7 @@ function draw(dt) {
         b3.userData.mixer.update(dt)
         const own = !!A[want]      // no clip of its own for this state: lean the whole figure instead
         if (B.bowl) { b3.position.copy(B.p); b3.position.y += wind ? 1.5 : 0; b3.scale.setScalar((b3.userData.s0 ??= b3.scale.x) * 3) }      // in the bowl he stands in the middle, enormous, turning to watch the ball
-        else pos(B.z, B.x, b3.position).y += (wind && !own ? 1.4 : 0) + (own ? 0 : abs(sin(clock * 3.2)) * .35)
+        else pos(B.z, B.x, b3.position).y += (wind && !own ? 1.4 : 0) + (own ? 0 : abs(sin(clock * 3.2)) * .35) + (B.jump > 0 ? sin((1 - B.jump / .85) * PI) * 7 : 0)
         b3.rotation.set(0, B.bowl ? (B.lie ? B.lie.yaw : hurt ? hurt.yaw : arena && B.atk === 'fire' && B.state === 'throw' ? B.phi : Math.atan2(ballPos.x - B.p.x, ballPos.z - B.p.z)) : headingAt(B.z) + PI, 0); if (B.bowl && hurt && hurt.hit && !B.done) { const w = hurt.t - .55; b3.rotateX(-.3 * sin(min(1, w * 5) * PI / 2) * exp(-w * 2.2)); b3.position.addScaledVector(hurt.dir, 2.2 * sin(min(1, w * 5) * PI / 2) * exp(-w * 2.2)) }      // knocked back on his heels
         if (!own) { b3.rotateX(B.done ? -(2 - B.fall) * .6 : wind ? -.3 : slam ? .42 : 0); b3.rotateZ(dizzy ? sin(clock * 9) * .28 : sin(clock * 2.1) * .04) }
         if (B.done && !B.lie && B.fall < (own ? .15 : .9)) { B.broke = true; const M = b3.userData.model      // beaten: he comes apart piece by piece

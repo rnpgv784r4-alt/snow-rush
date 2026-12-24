@@ -164,21 +164,21 @@ const rnd = n => { const k = sin(n * 173.127) * 4393; return k - floor(k) }
 const COURSES = [
   { n: 'Bunny Slope',     len: 700,  curv: .45, steep: .55, snow: .50, gap: .06, sp: 9.5 },
   { n: 'Mountain Halfpipe', len: 1400, curv: 1.0, steep: 1.3, snow: 0, gap: 0, sp: 9, pipe: true },   // a race down a twisting halfpipe
-  { n: 'Clockwork Ridge', len: 950,  curv: .7, steep: 1.0, snow: .44, gap: .14, sp: 8.5, mtn: true, gaps: 3, ridges: 2, cliffs: 1, world: 'ridge' },      // timing: ski lifts sweep across the trail, gaps need a ramp or a boost
+  { n: 'Clockwork Ridge', len: 950,  curv: .7, steep: 1.0, snow: .44, gap: .14, sp: 8.5, mtn: true, gaps: 3, ridges: 2, cliffs: 1, world: 'ridge', mounds: 1 },      // timing: ski lifts sweep across the trail, gaps need a ramp or a boost
   { n: 'Frozen Harbor',   len: 1100, curv: .72, steep: .90, snow: .40, gap: .18, sp: 8, world: 'harbor' },      // a fishing port at sunset: penguins, seals and boats, and holes of open water in the ice
   { n: 'Winter Carnival', len: 1200, curv: .62, steep: .75, snow: .40, gap: .18, sp: 6.5, world: 'fair' },      // a night fair: tents, carousels and stalls to flatten, and firework crates that launch you
   { n: 'Ice Coil',        len: 1300, curv: 1.15, steep: .85, snow: .36, gap: .22, sp: 7.5, world: 'space', coil: .0145 },      // in space: one long spiral of ice, low gravity, and a frozen lake at the bottom
-  { n: 'Crystal Cavern',  len: 1500, curv: .90, steep: 1.15, snow: .34, gap: .25, sp: 7, world: 'cavern' },      // underground: glowing crystals, mine carts, bats, and lanterns for light
-  { n: 'Mammoth Valley',  len: 1700, curv: 1.1, steep: 1.0, snow: .31, gap: .28, sp: 6.5, world: 'iceage' },      // an ice-age valley: mammoths, sabre-tooth cats that stalk you, bone arches and tar pits
-  { n: 'Downtown Drop', len: 2000, curv: .85, steep: 1.2, snow: .32, gap: .26, sp: 6, world: 'city', town: .4 },      // mountain road for the first part, then straight into city streets at dusk
+  { n: 'Crystal Cavern',  len: 1500, curv: .90, steep: 1.15, snow: .34, gap: .25, sp: 7, world: 'cavern', mounds: 1 },      // underground: glowing crystals, mine carts, bats, and lanterns for light
+  { n: 'Mammoth Valley',  len: 1700, curv: 1.1, steep: 1.0, snow: .31, gap: .28, sp: 6.5, world: 'iceage', mounds: 1 },      // an ice-age valley: mammoths, sabre-tooth cats that stalk you, bone arches and tar pits
+  { n: 'Downtown Drop', len: 2000, curv: .85, steep: 1.2, snow: .32, gap: .26, sp: 6, world: 'city', town: .4, mounds: 1 },      // mountain road for the first part, then straight into city streets at dusk
   // mountain courses: cliffs to jump, crevasses to clear at speed, knife ridges with wind, and an avalanche to outrun.
   // They are open from the start (free) and keep their own numbers so saved scores stay attached to the right course.
-  { n: 'Summit Drop',     len: 1300, curv: .70, steep: 1.3, snow: .42, gap: .15, sp: 8.5, mtn: true, free: true, cliffs: 6 },
-  { n: 'Knife Ridge',     len: 1400, curv: .60, steep: 1.0, snow: .40, gap: .15, sp: 8.5, mtn: true, free: true, gaps: 3, ridges: 7, wind: true, coaster: .52 },      // no cliffs: seven roller-coaster ridges, each a plunge and then a climb
-  { n: 'Avalanche Chase', len: 1600, curv: .80, steep: 1.2, snow: .42, gap: .12, sp: 8, mtn: true, free: true, cliffs: 3, gaps: 4, chase: true },
+  { n: 'Summit Drop',     len: 1300, curv: .70, steep: 1.3, snow: .42, gap: .15, sp: 8.5, mtn: true, free: true, cliffs: 6, mounds: 1 },
+  { n: 'Knife Ridge',     len: 1400, curv: .60, steep: 1.0, snow: .40, gap: .15, sp: 8.5, mtn: true, free: true, gaps: 3, ridges: 7, wind: true, coaster: .52, mounds: 2 },      // no cliffs: seven roller-coaster ridges, each a plunge and then a climb
+  { n: 'Avalanche Chase', len: 1600, curv: .80, steep: 1.2, snow: .42, gap: .12, sp: 8, mtn: true, free: true, cliffs: 3, gaps: 4, chase: true, mounds: 2 },
   // two themed worlds, each with its own backdrop, palette, obstacles, hazards and song
   { n: 'Candy Cane Land', len: 1500, curv: .90, steep: .9, snow: .40, gap: .20, sp: 7.5, free: true, world: 'candy' },      // Japan under Mt Fuji: sweets to smash, pools of molten caramel to avoid
-  { n: 'North Pole',      len: 1700, curv: .85, steep: 1.0, snow: .36, gap: .22, sp: 7, free: true, world: 'pole' },         // night: diving reindeer and Santa's sleigh cannot be smashed, only dodged
+  { n: 'North Pole',      len: 1700, curv: .85, steep: 1.0, snow: .36, gap: .22, sp: 7, free: true, world: 'pole', mounds: 1 },         // night: diving reindeer and Santa's sleigh cannot be smashed, only dodged
   { n: "Santa's Workshop", len: 1900, curv: .85, steep: .8, snow: .34, gap: .5, sp: 6.5, world: 'shop' }      // the finale, indoors: conveyor belts, mallets, the tin robot, then Santa himself
 ]
 const ORDER = [0, 1, 9, 10, 11, 2, 3, 4, 5, 6, 7, 8, 12, 13, 14]      // the order courses appear in the picker
@@ -226,6 +226,7 @@ let state = 'home', last = 0, time = 0
 let level = 0, dist = 0, x = 0, v = 0, speed = 0
 let pipe = false, edge = 21, rivals = [], place = 1      // halfpipe race state; edge = how far out the ball can go
 let rid, cliffs = [], crevs = []                         // mountain features: ridge strength per metre, cliff and crevasse lists
+let mounds = [], moundMeshes = []                       // snow mounds: thick heaps of powder near the start of the harder courses; the first doubles the ball, a second makes it triple
 const CEILING = 4.6                                      // Crystal Cavern: how high the ball can jump before it hits the roof
 let jaws = [], fires = [], hazardGroup = null, toldJaws = false      // Santa's Workshop: nutcracker jaws across the belt, and elves with flamethrowers
 const boss3ds = {}
@@ -485,6 +486,9 @@ function populate(L) {
       items = items.filter(o => abs(o.x) > 11 || abs(o.z - z) > 5 || (o.k !== BOOST && o.k !== RAMP))
       for (const o of items) if (abs(o.x) < 9 && o.x * sd > -.5 && o.z > z - 3 && o.z < z + 9 && [TOY, PRESENT, NUTCRACKER].includes(o.k)) o.burn = true }
   }
+  mounds = []
+  for (let i = 0; i < (C.mounds || 0); i++) mounds.push({ z: 58 + i * 46, x: i ? 2 : -1.5, hw: 2.7, hl: 5, mult: i ? 1.5 : 2, used: false })
+  if (mounds.length) items = items.filter(o => abs(o.x) > 11 || !mounds.some(m => abs(o.z - m.z) < m.hl + 3 && abs(o.x - m.x) < m.hw + 2))      // nothing stands in a mound
   if (C.chase) for (const z of [C.len - 270, C.len - 140]) items.push({ z, x: 0, k: YETI, i: ++n, n: 0, dir: 1 })
   for (const o of items) if (PTS[o.k] && o.k !== BOOST) total++
   if (C.world !== 'shop') items.push({ z: C.len, x: 0, k: FINISH })      // the workshop ends when Santa is beaten, not at a line
@@ -569,7 +573,7 @@ const THEMES = {
 }
 const sunLight = new THREE.DirectionalLight(0xffe6c2, .95)      // warm key light
 sunLight.position.copy(SUN); scene.add(sunLight)
-let quality = min(devicePixelRatio, 2), slow = 0      // rendering resolution; stepped down automatically if the device can't keep up
+let quality = min(devicePixelRatio, matchMedia('(pointer: coarse)').matches ? 1.5 : 2), slow = 0      // rendering resolution; stepped down automatically if the device can't keep up
 function resize() {
   renderer.setPixelRatio(quality)
   renderer.setSize(innerWidth, innerHeight, false)
@@ -948,6 +952,19 @@ function buildWorld() {
   }
   if (theme.powder) art(theme.powder, tex => { powderMat.map = tex; powderMat.needsUpdate = true }, true)
   powder = new THREE.Mesh(finish(), theme.powder ? powderMat : groundMat); powder.frustumCulled = false; scene.add(powder)
+  // snow mounds: drawn like a powder strip, but short and heaped up thick
+  for (const q of moundMeshes) { scene.remove(q); q.geometry.dispose() }
+  moundMeshes = []
+  for (const mo of mounds) {
+    const NX = 8, tall = (u, w) => 1.3 * (max(0, 1 - u * u) * max(0, 1 - w * w)) ** .7, wide = w => mo.hw * max(0, 1 - w * w) ** .3
+    for (let i = -mo.hl; i < mo.hl; i++) for (let j = 0; j < NX; j++) {
+      const u0 = 2 * j / NX - 1, u1 = 2 * (j + 1) / NX - 1, w0 = i / mo.hl, w1 = (i + 1) / mo.hl, z0 = mo.z + i, l0 = mo.x + u0 * wide(w0), m0 = mo.x + u1 * wide(w0), l1 = mo.x + u0 * wide(w1), m1 = mo.x + u1 * wide(w1)
+      pos(z0, l0, a).y += .08 + tall(u0, w0); pos(z0, m0, b).y += .08 + tall(u1, w0); pos(z0 + 1, l1, c).y += .08 + tall(u0, w1); pos(z0 + 1, m1, d).y += .08 + tall(u1, w1)
+      const rimK = max(abs(u0 + u1) / 2, abs(w0 + w1) / 2), shade = rimK > .8 ? '#b3d3f2' : rimK > .45 ? '#f1f6ff' : '#ffffff'
+      push(a, c, b, shade, 1, [l0, z0, l1, z0 + 1, m0, z0]); push(b, c, d, shade, 1, [m0, z0, l1, z0 + 1, m1, z0 + 1])
+    }
+    mo.mesh = new THREE.Mesh(finish(), theme.powder ? powderMat : groundMat); mo.mesh.frustumCulled = false; mo.mesh.visible = !mo.used; scene.add(mo.mesh); moundMeshes.push(mo.mesh)
+  }
 
   // halfpipe: red and blue gate poles along both lips make the walls and the turns easy to read
   if (pipe) {
@@ -1040,7 +1057,7 @@ function buildWorld() {
     for (let z = theme.lamps && townAt < 1e9 ? townAt + 10 : 40, k = 0; z < COURSES[level].len - 10; z += 30, k++) lamps.push({ z, x: (k % 2 ? 1 : -1) * (roadW + 1.6), side: k % 2 ? 1 : -1 })
     lampPosts = new THREE.InstancedMesh(lampGeo, flat, lamps.length)
     lamps.forEach((l, i) => {
-      pos(l.z, l.x, vec).y += bank(l.x, l.z) - .1; lampPosts.setMatrixAt(i, mtx.compose(vec, quat.setFromAxisAngle(UP, headingAt(l.z) + (l.side > 0 ? PI : 0)), vec2.setScalar(1)))
+      pos(l.z, l.x, vec).y += bank(l.x, l.z) - .1; lampPosts.setMatrixAt(i, mtx.compose(vec, quat.setFromAxisAngle(UP, headingAt(l.z) + (l.side > 0 ? 0 : PI)), vec2.setScalar(1)))      // the arm reaches in over the road, so the lantern hangs where its glow and its pool of light are
       l.head = pos(l.z, l.x - l.side * 1.5, new THREE.Vector3()); l.head.y += 5.5
       const cx = l.x - l.side * 5.5, at = (q, f, out) => { pos(l.z + sin(q) * 13 * f, cx + cos(q) * 9 * f, out); out.y += .14 + (abs(cx + cos(q) * 9 * f) > roadW ? bank(cx + cos(q) * 9 * f, l.z + sin(q) * 13 * f) : 0); return out }
       for (let s = 0; s < 14; s++) { const q0 = s / 14 * 2 * PI, q1 = (s + 1) / 14 * 2 * PI
@@ -1754,6 +1771,19 @@ $('sound').onclick = () => {
 // A bouncy eight-bar loop played live: plucked bass, off-beat chords, a bell-like tune and sleigh-bell
 // percussion. It has its own volume and its own mute button, separate from the sound effects.
 const MUSIC_VOL = .4
+// The Snow Bowl has its own looping score in two layers that play in step: the dark pulse with bells and a hall drum,
+// and a second layer (drums, low brass, racing strings) that is faded in while Santa attacks, while the ball is flying at him, and near the end.
+const bowlMus = { bufs: [], asked: false, src: null, ga: null, gb: null, k: 0 }
+const BOWL_LOOP = 10.183990929705216
+function loadBowlMusic() { if (!audio || bowlMus.asked) return; bowlMus.asked = true; const bad = () => { bowlMus.asked = false }
+  Promise.all(['music-bowl-a.mp3', 'music-bowl-b.mp3'].map(f => fetch(f).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, no) => audio.decodeAudioData(b, ok, no))))).then(bufs => { bowlMus.bufs = bufs }).catch(bad) }
+function bowlMusic(want, heat = 0) {
+  if (!audio || !musicGain) return
+  if (want && !bowlMus.src && bowlMus.bufs.length === 2) { const at = audio.currentTime + .08; bowlMus.ga = audio.createGain(); bowlMus.gb = audio.createGain(); bowlMus.ga.gain.setValueAtTime(0, at); bowlMus.ga.gain.linearRampToValueAtTime(1.7, at + 1.2); bowlMus.gb.gain.value = 0; bowlMus.k = 0
+    bowlMus.src = bowlMus.bufs.map((buf, i) => { const s = audio.createBufferSource(); s.buffer = buf; s.loop = true; s.loopStart = .1; s.loopEnd = .1 + BOWL_LOOP; s.connect(i ? bowlMus.gb : bowlMus.ga).connect(musicGain); s.start(at, .1); return s }) }      // the files repeat past both ends, so any window one loop long is seamless
+  else if (!want && bowlMus.src) { const n = audio.currentTime, src = bowlMus.src; for (const g of [bowlMus.ga, bowlMus.gb]) g.gain.setTargetAtTime(0, n, .35); bowlMus.src = null; setTimeout(() => src.forEach(s => { try { s.stop() } catch {} }), 1800) }
+  else if (want && bowlMus.src && abs(heat - bowlMus.k) > .02) { bowlMus.k = heat; const n = audio.currentTime; bowlMus.gb.gain.setTargetAtTime(1.9 * heat, n, heat ? .35 : .9); bowlMus.ga.gain.setTargetAtTime(1.7 * (1 - .25 * heat), n, .5) }      // quick to rise, slow to settle
+}
 // Five songs. Each has a tempo, four chords as [bass note, chord notes], a bass rhythm (eight steps per bar, in semitones
 // above the chord's bass note), a drum pattern, and an eight-bar tune written as [sixteenth it starts on, pitch, length].
 const SONGS = [
@@ -1896,7 +1926,9 @@ function playBeat(i, at, S = SONGS[songNo]) {
   if (!S.tick && !S.stomp && (st % 2 === 0 || S.bells)) shaker(at, 'highpass', 7000, (st % 4 === 2 ? .05 : .022) * (S.bells ? 1.7 : 1), .045)                // sleigh bells
 }
 setInterval(() => {      // keep a third of a second of music queued up
-  if (!audio || !musicGain || save.musicOff || document.hidden || audio.state !== 'running' || cut) { beatAt = 0; return }      // the course's song stops for the cutscene
+  if (audio && musicGain) { const B = arena && bosses[1], on = !!arena && state === 'play' && !(B && B.done), late = B && B.hp <= 1 ? 1 : B && B.hp <= 2 ? .45 : 0
+    bowlMusic(on, on ? max(late, aim || flight ? 1 : 0, B && B.atk === 'fire' && (B.state === 'wind' || B.state === 'throw') ? .85 : 0, arena.air > 2 ? .7 : 0) : 0) }
+  if (!audio || !musicGain || save.musicOff || document.hidden || audio.state !== 'running' || cut || bowlMus.src || (arena && bowlMus.bufs.length === 2 && state === 'play')) { beatAt = 0; return }      // the course's song stops for the cutscene and for the bowl's own score
   const now = audio.currentTime, S = SONGS[songNo], beat = 15 / S.bpm
   if (beatAt < now) beatAt = now + .06
   while (beatAt < now + .32) { playBeat(beatNo, beatAt + (beatNo % 2 ? beat * S.swing : 0), S); beatNo++; beatAt += beat }
@@ -2236,7 +2268,7 @@ function scareMusic() {      // the cutscene's own score: a low drone and tollin
   for (let k = 0; k < 9; k++) hit(81 - k * 2, t0 + TDr + k * (TLr - TDr) / 9, .35, .09, 'square')      // the drop: a line falling with the ball
   for (const p of [21, 28, 33]) hit(p, t0 + TLr, 1.8, .16, 'sawtooth')      // the landing
 }
-function startCut() {
+function startCut() { loadBowlMusic();
   const r = RADIUS * s; pos(dist, x, cutA).y += bank(x, dist) + r
   cutF.copy(pos(dist + 2, x, vec)).sub(pos(dist, x, vec2)).setY(0).normalize(); cutR.set(cutF.z, 0, -cutF.x)
   cut = { t: 0, roof: false, sky: false, grab: false, yank: false, drop: false, land: false }; side = 0; finger = null; speed = 0; v = 0; air = 0; boost = 0; sfx.whoosh(); tell('SANTA!', 1.2); scareMusic()
@@ -2318,7 +2350,7 @@ function bowlBoss(B, dt, rb, C) {
     if (air < 2 && abs(q.z - dist) < 3.2 + rb * .5 && abs(q.x - x) < 2.6 + rb * .6) { s *= .8; speed *= .7; combo = 0; flashScreen('#ff465a', .35); tell('BOOM!', .9); sfx.bonk() } }
   if (clock > B.nextFly && !flock.length) { const lane = clamp(x, -6, 6); flock = [0, 1, 2, 3].map(i => ({ z: dist + 150 + i * 13, x: lane + (i % 2 ? .7 : -.7), lane, hit: false })); B.nextFly = clock + 10; tell('REINDEER INCOMING!  CHANGE LANE', 1.5); sfx.whoosh() }
 }
-function startArena() { loadHoho();
+function startArena() { loadHoho(); loadBowlMusic();
   const B = bosses[1], P = pos(dist, x, new THREE.Vector3()), f = pos(dist + 2, x, vec).sub(pos(dist, x, vec2)).setY(0).normalize()
   arena = { p: P, vx: f.x * 24, vz: f.z * 24, hx: f.x, hz: f.z, air: 0, vy: 0, refill: clock + 25 }
   items = items.filter(o => o.z < COURSES[level].len); for (const o of live) { scene.remove(o.mesh); o.mesh = null } live = []      // one lap of toys, every one of them standing, all in play at once
@@ -2348,7 +2380,15 @@ function arenaStep(dt) {
   if (rho > lip) { A.p.x = c.x + rx / rho * lip; A.p.z = c.z + rz / rho * lip
     if (vr > 0) { if (vr > 9 && A.air <= 0) { A.air = .01; A.vy = min(27, vr * 1.2 + 6); score += 750; feed('BIG AIR', 750); tell('BIG AIR!', 1.1); sfx.whoosh(); shake = max(shake, .4) }      // over the lip with speed to spare: up it goes, and back down into the bowl
       A.vx -= 1.75 * vr * rx / rho; A.vz -= 1.75 * vr * rz / rho } }
-  if (rho < 13 && !B.done && vr < 0) { A.vx -= 1.7 * vr * rx / rho; A.vz -= 1.7 * vr * rz / rho; shake = max(shake, .35); thump(60, .4, .25); if (notice < .2) tell('OFF HIS BOOTS!', .8) }      // Santa's boots are in the way
+  if (B.lie) { const Lq = B.lie; Lq.t += dt
+    if (!B.down && Lq.t > 1.45) { B.down = true; shake = 1; flashScreen('#ffffff', .5); thump(32, .9, 1.1); burst('lowpass', 300, .8, .7, .9); sfx.land(); tell('TIMBER!  TAKE A VICTORY LAP', 3)      // he hits the ice: the whole bowl jumps
+      for (let k = 0; k <= 8; k++) for (const sd of [-1, 1]) { vec.set(c.x + Lq.x * Lq.len * k / 8 - Lq.z * sd * Lq.rad, bowl.floor + 2, c.z + Lq.z * Lq.len * k / 8 + Lq.x * sd * Lq.rad); cloud(vec, 6, 8, 7, 6) }      // snow thrown up all along both sides of him
+      for (const o of live) { if (o.hit || !o.mesh || !PTS[o.k]) continue; const w = o.wp ??= pos(o.z, o.x, new THREE.Vector3()), ox = w.x - c.x, oz = w.z - c.z, al = clamp(ox * Lq.x + oz * Lq.z, -2, Lq.len); if (Math.hypot(ox - Lq.x * al, oz - Lq.z * al) < Lq.rad) { o.hit = true; breakUp(o, 1.4) } }      // anything he lands on is flattened
+      if (A.air <= 0) { A.air = .01; A.vy = 9 } }
+    if (B.down) { const px0 = A.p.x - c.x, pz0 = A.p.z - c.z, al = clamp(px0 * Lq.x + pz0 * Lq.z, -2, Lq.len), qx = px0 - Lq.x * al, qz = pz0 - Lq.z * al, dq = Math.hypot(qx, qz) || .01, need = Lq.rad + rb * .8      // his body lies across the bowl: the ball rolls round it and bumps off it
+      if (dq < need) { A.p.x += qx / dq * (need - dq); A.p.z += qz / dq * (need - dq); const vn = (A.vx * qx + A.vz * qz) / dq; if (vn < 0) { A.vx -= 1.5 * vn * qx / dq; A.vz -= 1.5 * vn * qz / dq; if (vn < -8) { shake = max(shake, .25); thump(70, .3, .2) } }
+        rx = A.p.x - c.x; rz = A.p.z - c.z; rho = Math.hypot(rx, rz) || .01 } } }
+  if (rho < 13 && !B.down && vr < 0) { A.vx -= 1.7 * vr * rx / rho; A.vz -= 1.7 * vr * rz / rho; shake = max(shake, .35); thump(60, .4, .25); if (notice < .2) tell('OFF HIS BOOTS!', .8) }      // Santa's boots are in the way
   if (A.air > 0) { A.air += A.vy * dt; A.vy -= 30 * dt; if (A.air <= 0) { A.air = 0; A.vy = 0; sfx.land(); puff(18, 3 + rb, 1.4); shake = max(shake, .3) } }
   A.p.y = bowl.y + bowlBank(R0 - min(rho, lip)); speed = Math.hypot(A.vx, A.vz); air = A.air
   if (speed > 5) { const k = 1 - exp(-dt * 2.4), n = speed; A.hx += (A.vx / n - A.hx) * k; A.hz += (A.vz / n - A.hz) * k; const hn = Math.hypot(A.hx, A.hz) || 1; A.hx /= hn; A.hz /= hn }      // the camera swings round behind the ball's travel, gently, so the thumb's directions stay steady
@@ -2359,7 +2399,7 @@ function arenaStep(dt) {
     if (o.k === RAMP) { if (o.aim && clock > (o.cool || 0) && !B.done) { o.cool = clock + 5; startAim() } continue }
     if (!PTS[o.k]) continue
     if (s >= REQ[o.k]) smash(o); else { bonk(o); A.vx *= -.5; A.vz *= -.5 } }
-  if (clock > A.refill) { A.refill = clock + 25; for (const o of items) if (o.z >= bowl.z0 && (o.hit || o.bonk) && PTS[o.k] && o.k !== BOOST && o.k !== RAMP) { o.hit = o.bonk = false; if (!o.mesh) addMesh(o) } }      // fresh toys, so there is always snow to win back
+  if (clock > A.refill && !B.done) { A.refill = clock + 25; for (const o of items) if (o.z >= bowl.z0 && (o.hit || o.bonk) && PTS[o.k] && o.k !== BOOST && o.k !== RAMP) { o.hit = o.bonk = false; if (!o.mesh) addMesh(o) } }      // fresh toys, so there is always snow to win back
   for (let i = live.length - 1; i >= 0; i--) { const o = live[i]; if (o.hit) { scene.remove(o.mesh); o.mesh = null; live.splice(i, 1) } }
   // Santa, in the middle
   if (!B.done) { B.t -= dt
@@ -2404,7 +2444,8 @@ function flightStep(dt) {
   if ((flight.t += dt) < flight.T) return
   const B = bosses[1], C = COURSES[level]
   if (flight.hit) { B.hp--; B.state = 'dizzy'; B.t = 1.6; shake = .8; flashScreen('#ffffff', .4); thump(45, .7, .5); sfx.roar(); score += 5000; feed('DIRECT HIT', 5000)
-    if (B.hp <= 0) { B.done = true; B.end = 2.8; B.fall = 2; score += 20000; smashed++; feed('SANTA', 20000); tell('SANTA IS DOWN!', 2.6); bombs = []; flock = [] }
+    if (B.hp <= 0) { B.done = true; B.end = arena ? 11 : 2.8; B.fall = 2; if (arena) { const yaw = Math.atan2(flight.from.x - B.p.x, flight.from.z - B.p.z); B.lie = { yaw, x: -sin(yaw), z: -cos(yaw), len: 58, rad: 13, t: 0 } }      // in the bowl he topples over backwards, away from the ball, and stays where he lands
+      score += 20000; smashed++; feed('SANTA', 20000); tell('SANTA IS DOWN!', 2.6); bombs = []; flock = [] }
     else tell(B.hp + (B.hp > 1 ? ' MORE HITS!' : ' MORE HIT!'), 1.4) }
   else { tell('MISSED!', 1.2); sfx.bonk() }
   if (arena) { const A = arena, rx = A.p.x - bowl.c.x, rz = A.p.z - bowl.c.z, rho = Math.hypot(rx, rz) || 1; A.vx = -rz / rho * 20; A.vz = rx / rho * 20; A.air = 5; A.vy = 0; flight = null; return }      // it bounces back to where it launched from, rolling on round the bowl
@@ -2611,6 +2652,13 @@ function update(dt) {
   ball.quaternion.premultiply(quat.setFromAxisAngle(vec.set(cos(t), 0, -sin(t)), dz / rb))
   ball.quaternion.premultiply(quat.setFromAxisAngle(vec.set(sin(t), 0, cos(t)), (x - before) / rb))
 
+  // snow mounds: roll through one and the ball takes the whole heap with it
+  for (const m of mounds) { if (m.used || air > 1 || abs(m.z - dist) > m.hl + rb * .5 || abs(m.x - x) > m.hw + rb * .5) continue
+    m.used = true; s = min(MAX_SIZE, s * m.mult); pulse = 1; score += 500; feed('SNOW MOUND', 500)
+    if (m.mesh) m.mesh.visible = false
+    pos(m.z, m.x, vec).y += 1; cloud(vec, 14, 3, 4, 2.4); puff(16, 3, 1.4); flashScreen('#ffffff', .25); sfx.grow()
+    while (tier < UNLOCKS.length && s >= UNLOCKS[tier][0]) tier++      // the mound's own call-out stands in for the size call-outs it skips past
+    tell(m.mult >= 2 ? 'SNOW MOUND!  DOUBLE SIZE' : 'SNOW MOUND!  TRIPLE SIZE', 1.8) }
   // grow on powder, melt on bare road
   const mid = snC[zi], wid = snW[zi]
   const fast = s >= CAR_SIZE ? FAST_GROW : 1
@@ -2715,6 +2763,7 @@ function update(dt) {
 // ───────────────────────── main loop ─────────────────────────
 function frame(now) {
   requestAnimationFrame(frame)      // asked for first: whatever goes wrong in one frame, the next still comes
+  if (now - last < (state === 'play' ? 12 : 28)) return      // to keep phones cool: never more than 60 pictures a second in play (fast screens offer 120), and 30 behind the menus
   const raw = (now - last) / 1000 || 0
   if (state === 'play' && raw < .2) {      // more than a second's worth of frames slower than 40 a second: step the resolution down
     slow = raw > .025 ? slow + 1 : max(0, slow - .25)
@@ -2754,9 +2803,9 @@ function draw(dt) {
     o.mesh.rotation.y = along ? headingAt(o.z) + ((o.k === CAR && o.i % 3 === 0) || o.k === TANK || (o.k === SKIER && !model) ? PI : 0) : model ? headingAt(o.z) - (o.dir || 1) * PI / 2 : headingAt(o.z) + (o.mesh.material === flat ? 0 : PI) }
   for (const o of live) if ([DEER, BEAR, GOAT, YETI, TOY, ROVER, SAT, UFO, PENGUIN, BAT, MAMMOTH, SABRE].includes(o.k) && !o.bonk) {
     pos(o.z, o.x, o.mesh.position).y += bank(o.x, o.z)
-    if (o.mesh.userData.model) { o.mesh.rotation.y = o.k === YETI || o.k === SABRE ? headingAt(o.z) + PI : headingAt(o.z) - o.dir * PI / 2; if (o.k === BAT) o.mesh.position.y += 1.3 + .5 * sin(time * 5 + o.i); if (o.k === SAT) o.mesh.position.y += 2.6 + .4 * sin(time * 2 + o.i); continue }      // real models walk on their own legs
+    if (o.mesh.userData.model) { o.mesh.rotation.y = o.k === YETI || o.k === SABRE ? headingAt(o.z) + PI : o.k === BAT ? headingAt(o.z) + PI + o.dir * .25 : headingAt(o.z) - o.dir * PI / 2; if (o.k === BAT) o.mesh.position.y += 1.3 + .5 * sin(time * 5 + o.i); if (o.k === SAT) o.mesh.position.y += 2.6 + .4 * sin(time * 2 + o.i); continue }      // real models walk on their own legs
     if (o.k === YETI) { o.mesh.rotation.y = headingAt(o.z) + PI; o.mesh.rotation.z = sin(time * 4) * .08; continue }      // faces up the hill, arms raised
-    o.mesh.rotation.y = o.mesh.material !== flat ? headingAt(o.z) : headingAt(o.z) - o.dir * PI / 2      // painted figures always face up the hill
+    o.mesh.rotation.y = o.mesh.material !== flat || o.k === BAT ? headingAt(o.z) : headingAt(o.z) - o.dir * PI / 2      // painted figures always face up the hill, and a bat always shows its full wingspan
     if (o.k === BAT) { o.mesh.position.y += .9 + .5 * sin(time * 5 + o.i); o.mesh.scale.x = .75 + .25 * sin(time * 16 + o.i); continue }      // flapping
     if (o.k === SAT || o.k === UFO) { o.mesh.position.y += 1 + .35 * sin(time * 2.5 + o.i); o.mesh.rotation.z = sin(time * 1.7 + o.i) * .1; continue }      // hovering
     if (o.k === TOY || o.k === ROVER || o.k === PENGUIN) { o.mesh.rotation.z = sin(time * 9 + o.i) * .16; o.mesh.position.y += abs(sin(time * 9 + o.i)) * .12; continue }      // wind-up waddle
@@ -2797,7 +2846,7 @@ function draw(dt) {
     if (!f && arena) { const A = arena, hn = Math.hypot(A.hx, A.hz) || 1, hx = A.hx / hn, hz = A.hz / hn      // the usual chase view, behind wherever the ball is heading
       camPos.set(ballPos.x - hx * back, 0, ballPos.z - hz * back); const cr = Math.hypot(camPos.x - c.x, camPos.z - c.z), want = max(ballPos.y + up + air * .6, bowl.y + bowlBank(bowl.R - min(cr, bowl.R + 24)) + 2.5 + r)
       camY = camY === null ? want : camY + (want - camY) * (1 - exp(-max(dt, .004) * 7)); camPos.y = camY; lookAt.set(ballPos.x + hx * (12 + 5 * r), ballPos.y - 2.4 - r * 1.3 + air * .55, ballPos.z + hz * (12 + 5 * r)) }      // on the bowl wall the camera stays square behind the ball, however high it climbs
-    const B1 = bosses[1], warn = !f && !B1.done && B1.atk === 'fire' && (B1.state === 'wind' || (B1.state === 'throw' && B1.t > .9)); panK += ((warn ? 1 : 0) - panK) * (1 - exp(-max(dt, .004) * 5))
+    const B1 = bosses[1], warn = !f && (B1.lie ? B1.lie.t < 2.8 : !B1.done && B1.atk === 'fire' && (B1.state === 'wind' || (B1.state === 'throw' && B1.t > .9))); panK += ((warn ? 1 : 0) - panK) * (1 - exp(-max(dt, .004) * 5))
     if (f) { const P = bosses[1].p; vec.set(P.x - f.x, 0, P.z - f.z).normalize(); camPos.copy(f).addScaledVector(vec, -(11 + 3 * r)); camPos.y = f.y + 6 + 2 * r; lookAt.copy(P); lookAt.y = P.y + 22 }
     else if (panK > .01) { const P = B1.p; vec.set(P.x - ballPos.x, 0, P.z - ballPos.z).normalize(); const far = Math.hypot(P.x - ballPos.x, P.z - ballPos.z); tmpB.copy(ballPos).addScaledVector(vec, -(16 + 4 * r + max(0, 45 - far) * .5)); tmpB.y = ballPos.y + 9 + 2 * r; camPos.lerp(tmpB, panK); tmpA.copy(ballPos).lerp(P, .35); tmpA.y = ballPos.y + r + (P.y + 26 - ballPos.y) * .42; lookAt.lerp(tmpA, panK) }      // far enough back that the ball and Santa are both in the picture, however close to him it is      // as he draws breath for HO-HO-HO the camera pulls back to show the ball and him together
   }
@@ -2831,7 +2880,7 @@ function draw(dt) {
       coinMesh.setColorAt(i, col.setScalar(.72 + .28 * face + 1.4 * max(0, face - .93) / .07 * .5)) }); coinMesh.instanceMatrix.needsUpdate = true; if (coinMesh.instanceColor) coinMesh.instanceColor.needsUpdate = true }
   for (const m of goldMats) m.color.setScalar(1 + .16 * sin(time * 5))      // gold shimmers
   if (world === 'shop') {
-    const B = bowl && bowl.shown ? (bosses[1].on && (!bosses[1].done || bosses[1].fall > 0) ? bosses[1] : null) : bosses.find(b => b.on && (!b.done || b.fall > 0)); boss3d.visible = !!B && state !== 'home'      // in the bowl there is only Santa
+    const B = bowl && bowl.shown ? (bosses[1].on && (!bosses[1].done || bosses[1].fall > 0 || bosses[1].lie) ? bosses[1] : null) : bosses.find(b => b.on && (!b.done || b.fall > 0)); boss3d.visible = !!B && state !== 'home'      // in the bowl there is only Santa
     // 3D bosses take over from the painted ones once their models have loaded. A model with its own clips (wind-up, slam, dizzy, defeat) plays them; one with only a walk is posed by leaning it.
     for (const id of ['robot', 'santa']) if (!boss3ds[id] && bosses.some(b => b.on && !!b.santa === (id === 'santa'))) { const m = modelFor({ k: id }); if (m) { boss3ds[id] = m; m.visible = false; scene.add(m)
         const mixer = m.userData.mixer; mixer.stopAllAction(); m.userData.acts = {}; for (const c of m.userData.model.clips) m.userData.acts[c.name] = mixer.clipAction(c); m.userData.now = null } }
@@ -2846,8 +2895,8 @@ function draw(dt) {
         const own = !!A[want]      // no clip of its own for this state: lean the whole figure instead
         if (B.bowl) { b3.position.copy(B.p); b3.position.y += wind ? 1.5 : 0; b3.scale.setScalar((b3.userData.s0 ??= b3.scale.x) * 3) }      // in the bowl he stands in the middle, enormous, turning to watch the ball
         else pos(B.z, B.x, b3.position).y += (wind && !own ? 1.4 : 0) + (own ? 0 : abs(sin(clock * 3.2)) * .35)
-        b3.rotation.set(0, B.bowl ? (arena && B.atk === 'fire' && B.state === 'throw' ? B.phi : Math.atan2(ballPos.x - B.p.x, ballPos.z - B.p.z)) : headingAt(B.z) + PI, 0); if (!own) { b3.rotateX(B.done ? -(2 - B.fall) * .6 : wind ? -.3 : slam ? .42 : 0); b3.rotateZ(dizzy ? sin(clock * 9) * .28 : sin(clock * 2.1) * .04) }
-        if (B.done && B.fall < (own ? .15 : .9)) { B.broke = true; const M = b3.userData.model      // beaten: he comes apart piece by piece
+        b3.rotation.set(0, B.bowl ? (B.lie ? B.lie.yaw : arena && B.atk === 'fire' && B.state === 'throw' ? B.phi : Math.atan2(ballPos.x - B.p.x, ballPos.z - B.p.z)) : headingAt(B.z) + PI, 0); if (!own) { b3.rotateX(B.done ? -(2 - B.fall) * .6 : wind ? -.3 : slam ? .42 : 0); b3.rotateZ(dizzy ? sin(clock * 9) * .28 : sin(clock * 2.1) * .04) }
+        if (B.done && !B.lie && B.fall < (own ? .15 : .9)) { B.broke = true; const M = b3.userData.model      // beaten: he comes apart piece by piece
           for (const p of M.pieces) { const k = b3.scale.x; vec2.copy(p.c).multiplyScalar(k).applyAxisAngle(UP, b3.rotation.y).add(b3.position); fling('box', k, k, k, vec2, 0, 2.2, 2.6, p.g, p.m) } } } }
     if (B && !b3) { if (B.done) B.fall -= dt
       const pose = B.done || B.state === 'dizzy' ? 'dizzy' : B.state === 'wind' ? 'up' : B.state === 'slam' ? (B.santa ? 'throw' : 'slam') : B.state === 'throw' ? 'throw' : 'idle'

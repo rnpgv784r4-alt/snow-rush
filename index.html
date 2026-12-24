@@ -1359,11 +1359,11 @@ function toyFor(o) {
 const MODELS = { bear: { scale: 2 }, deer: { scale: 2.1 }, goat: { scale: 2 }, yeti: { scale: 2.5 }, reindeer: { scale: 2.6 },
   snowman: { scale: 2.5 }, toypenguin: { scale: 3.1 }, hpenguin: { scale: 3.1 }, seal: { scale: 2.5 }, mammoth: { scale: 1.9 }, sabre: { scale: 2.5 }, ski0: { scale: 1.9 }, ski1: { scale: 1.9 }, ski2: { scale: 1.9 }, elf: { scale: 1.55, clip: 'walk' },
   duck: { scale: 4 }, ragdoll: { scale: 1.8 }, teddy: { scale: 1.7 }, jack: { scale: 1.9 }, horse: { scale: 2.4 }, rover: { scale: 1.7 }, bat: { scale: 2.6 }, santa: { scale: 11 }, robot: { scale: 8.7 },
-  bus: { scale: 2.02 }, tent: { scale: 1.12 }, tent1: { scale: 1.12 }, sled0: { scale: 1.18 }, sled1: { scale: 1.85 }, car0: { scale: 1.85 }, car1: { scale: 1.59 }, car2: { scale: 1.46 }, car3: { scale: 2.38 }, car4: { scale: 1.72 }, tank: { scale: 2.81 }, sleigh: { scale: 2.4, clip: 'fly' }, icicles: { scale: 1, still: true }, benchdrum: { scale: 2.2, clip: 'work', lift: .66, join: true }, benchhorse: { scale: 2, clip: 'work', lift: .66, join: true }, benchtrain: { scale: 1.9, clip: 'work', lift: .66, join: true }, benchrobot: { scale: 2, clip: 'work', lift: .66, join: true }, benchgift: { scale: 2, clip: 'work', lift: .66, join: true }, claw: { scale: 1 }, sling: { scale: 1, still: true }, santaseat: { scale: .8, clip: 'drive' }, popcorn: { scale: 1.47 }, boat: { scale: 2.61 }, minecart: { scale: 3.24 }, sat: { scale: 2.06 }, gondola: { scale: 1.7 }, lift: { scale: 2.5, clip: 'sway' }, train: { scale: 0.97 } }
+  bus: { scale: 2.02 }, tent: { scale: 1.12 }, tent1: { scale: 1.12 }, sled0: { scale: 1.18 }, sled1: { scale: 1.85 }, car0: { scale: 1.85 }, car1: { scale: 1.59 }, car2: { scale: 1.46 }, car3: { scale: 2.38 }, car4: { scale: 1.72 }, tank: { scale: 2.81 }, sleigh: { scale: 2.4, clip: 'fly' }, icicles: { scale: 1, still: true }, benchdrum: { scale: 2.2, clip: 'work', lift: .66, join: true }, benchhorse: { scale: 2, clip: 'work', lift: .66, join: true }, benchtrain: { scale: 1.9, clip: 'work', lift: .66, join: true }, benchrobot: { scale: 2, clip: 'work', lift: .66, join: true }, benchgift: { scale: 2, clip: 'work', lift: .66, join: true }, claw: { scale: 1 }, sling: { scale: 1, still: true }, slingpad: { scale: 3, still: true, file: 'sling' }, santaseat: { scale: .8, clip: 'drive' }, popcorn: { scale: 1.47 }, boat: { scale: 2.61 }, minecart: { scale: 3.24 }, sat: { scale: 2.06 }, gondola: { scale: 1.7 }, lift: { scale: 2.5, clip: 'sway' }, train: { scale: 0.97 } }
 const TOY_MODEL = { 'n-train': 'train', 'n-duck': 'duck', 'n-bear': 'teddy', 'n-jack': 'jack', 'n-horse': 'horse', doll: 'ragdoll', penguin: 'toypenguin' }
 const KIND_MODEL = { [BEAR]: 'bear', [DEER]: 'deer', [GOAT]: 'goat', [YETI]: 'yeti', [SNOWMAN]: 'snowman', [PENGUIN]: 'hpenguin', [SEAL]: 'seal', [MAMMOTH]: 'mammoth', [SABRE]: 'sabre', [ELF]: 'elf', [ROVER]: 'rover', [BAT]: 'bat', [TANK]: 'tank', [BUS]: 'bus', [TENT]: 'tent', [POPCORN]: 'popcorn', [BOAT]: 'boat', [MINECART]: 'minecart', [SAT]: 'sat', [GONDOLA]: 'gondola', [LIFT]: 'lift' }
 const BENCH_MODEL = ['benchdrum', 'benchhorse', 'benchtrain', 'benchrobot', 'benchgift', 'benchdrum']      // which workbench pictures have a modelled elf to take their place; the rest follow as the models arrive
-const modelId = o => typeof o.k === 'string' ? (o.k === 'fly' ? 'reindeer' : o.k) : isBench(o) ? (o.gold ? undefined : BENCH_MODEL[(o.i + o.n) % 6]) : o.k === SKIER ? 'ski' + o.i % 3 : o.k === CAR ? 'car' + o.i % 5 : o.k === SLED ? 'sled' + o.i % 2 : o.k === TENT && o.i % 2 ? 'tent1' : o.k === TOY ? TOY_MODEL[TOY_NAMES[o.i % TOY_NAMES.length]] : KIND_MODEL[o.k]
+const modelId = o => typeof o.k === 'string' ? (o.k === 'fly' ? 'reindeer' : o.k) : isBench(o) ? (o.gold ? undefined : BENCH_MODEL[(o.i + o.n) % 6]) : o.k === RAMP && o.aim && bowl ? 'slingpad' : o.k === SKIER ? 'ski' + o.i % 3 : o.k === CAR ? 'car' + o.i % 5 : o.k === SLED ? 'sled' + o.i % 2 : o.k === TENT && o.i % 2 ? 'tent1' : o.k === TOY ? TOY_MODEL[TOY_NAMES[o.i % TOY_NAMES.length]] : KIND_MODEL[o.k]
 const FACES_YOU = new Set([SKIER, ELF, SNOWMAN, SEAL])      // these stand still and look up the hill at the ball
 const MODEL_CAP = 16
 let loaderReady = null
@@ -1384,7 +1384,7 @@ function oneMesh(list) {      // the parts of a rigged model that share a skelet
 }
 function fetchModel(id) {
   const M = MODELS[id]; M.asked = true
-  loaderReady.then(loader => loader && loader.load('m-' + id + '.glb', gltf => {
+  loaderReady.then(loader => loader && loader.load('m-' + (M.file || id) + '.glb', gltf => {
     const made = new Map(), lit = src => { let q = made.get(src); if (!q) { const map = src.map || null; if (map) map.encoding = THREE.LinearEncoding      // match the rest of the game's pictures
         const base = map ? (src.emissiveMap && src.emissiveMap !== map ? { map, emissiveMap: src.emissiveMap, emissive: 0xffffff, color: 0xffffff } : { map, emissiveMap: map, emissive: 0x555555 }) : { color: src.color }      // a model with its own glow picture (red eyes) keeps it      // a little self-light, so the side away from the sun is not murky
         made.set(src, q = { skin: new THREE.MeshLambertMaterial({ ...base, skinning: true }), plain: new THREE.MeshLambertMaterial(base) }) } return q }
@@ -1438,7 +1438,7 @@ function toModels() {
       // nearest first: anything still shown as a picture or a block becomes its 3D model as soon as one is free
   for (const q of rivals) if (q.mesh && !q.out && !q.mesh.userData.model) { const m = modelFor({ k: 'sled' + q.n % 2 }); if (m) { m.position.copy(q.mesh.position); scene.remove(q.mesh); q.mesh = m; scene.add(m) } }      // the racers ride real snowmobiles
   for (const o of live) { if (!o.mesh || o.mesh.userData.model || o.bonk || !MODELS[modelId(o)]) continue; const m = modelFor(o); if (!m) continue
-    m.position.copy(o.mesh.position); m.rotation.y = headingAt(o.z) + (isBench(o) ? PI + (o.x > 0 ? -.45 : .45) : FACES_YOU.has(o.k) || (o.k === CAR && o.i % 3 === 0) ? PI : 0); scene.remove(o.mesh); o.mesh = m; scene.add(m) }
+    m.position.copy(o.mesh.position); m.rotation.y = o.k === RAMP && o.aim && bowl ? Math.atan2(bowl.c.x - m.position.x, bowl.c.z - m.position.z) : headingAt(o.z) + (isBench(o) ? PI + (o.x > 0 ? -.45 : .45) : FACES_YOU.has(o.k) || (o.k === CAR && o.i % 3 === 0) ? PI : 0); scene.remove(o.mesh); o.mesh = m; scene.add(m) }
 }
 let modelTick = 0
 function repaint() {
@@ -1455,6 +1455,7 @@ function addMesh(o) {
   const m = modelFor(o) || bench || (o.k === TOY || CARD_OF[o.k] ? toyFor(o) : paintedFor(o)) || new THREE.Mesh(g.hard, flat); if (m.material === flat && g.soft) m.add(new THREE.Mesh(g.soft, snowMat))
   pos(o.z, o.x, m.position).y += bank(o.x, o.z) - (abs(o.x) > 11 ? .25 : 0)
   m.rotation.y = headingAt(o.z) + (m.userData.model && bench ? PI + (o.x > 0 ? -.45 : .45) : o.x < -11 && !bench ? PI : 0)      // buildings turn their shop front to the road
+  if (o.k === RAMP && o.aim && bowl && m.userData.model) m.rotation.y = Math.atan2(bowl.c.x - m.position.x, bowl.c.z - m.position.z)      // a slingshot in the bowl points at Santa
   if (o.k === CAR && o.i % 3 === 0) m.rotation.y += PI
   if (m.userData.model && FACES_YOU.has(o.k)) m.rotation.y = headingAt(o.z) + PI
   o.mesh = m; scene.add(m); live.push(o)
@@ -2451,7 +2452,7 @@ function arenaStep(dt) {
   for (const o of live) { if (o.hit || o.bonk || !o.mesh) continue
     const w = o.wp ??= pos(o.z, o.x, new THREE.Vector3()); if (Math.hypot(w.x - A.p.x, w.z - A.p.z) > HALF[o.k] + rb * .9 + .5 || A.air > 1.6 + rb) continue
     if (o.k === BOOST) { if (clock > (o.cool || 0)) { o.cool = clock + 4; boost = 1.6; score += 100; feed('SPEED BOOST', 100); tell('SPEED BOOST!', .9); sfx.whoosh() } continue }
-    if (o.k === RAMP) { if (o.aim && clock > (o.cool || 0) && !B.done) { o.cool = clock + 5; startAim() } continue }
+    if (o.k === RAMP) { if (o.aim && clock > (o.cool || 0) && !B.done) { o.cool = clock + 5; A.p.x = w.x; A.p.z = w.z; A.p.y = bowl.y + bowlBank(R0 - min(lip, Math.hypot(w.x - c.x, w.z - c.z))); A.air = 0; startAim(); aim.pad = o } continue }      // the ball drops into the slingshot standing there
     if (!PTS[o.k]) continue
     if (s >= REQ[o.k]) smash(o); else { bonk(o); A.vx *= -.5; A.vz *= -.5 } }
   if (clock > A.refill && !B.done) { A.refill = clock + 25; for (const o of items) if (o.z >= bowl.z0 && (o.hit || o.bonk) && PTS[o.k] && o.k !== BOOST && o.k !== RAMP) { o.hit = o.bonk = false; if (!o.mesh) addMesh(o) } }      // fresh toys, so there is always snow to win back
@@ -2839,6 +2840,8 @@ function frame(now) {
   draw(dt)
 }
 function draw(dt) {
+  if (draw.pad && !aim && !flight) { if (draw.pad.mesh) draw.pad.mesh.visible = true; draw.pad = null }
+  if (aim && aim.pad && aim.pad.mesh) { aim.pad.mesh.visible = false; draw.pad = aim.pad }      // the slingshot the ball rolled into is the one that is drawn back
   { const on = !!arena && !cut && !aim && !flight && state === 'play'; if (on !== draw.stick) { draw.stick = on; showStick() } }      // the joystick is put away for the cutscene, the aim and the flight, and brought back after
   { const RB = !arena && world === 'shop' && bosses[0] && bosses[0].on && !bosses[0].done ? bosses[0] : null, on = RB && (RB.state === 'lwind' || RB.state === 'laser') && state !== 'home'
     laser3d.forEach((m, i) => { m.visible = !!on; if (!on) return; pos(RB.z, RB.x + (i ? .95 : -.95), vec).y += 10.6; pos(dist + 5, RB.lx + (i ? .5 : -.5), vec2).y += .3      // from each eye down to the lane it has picked

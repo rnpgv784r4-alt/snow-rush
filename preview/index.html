@@ -1356,14 +1356,15 @@ function toyFor(o) {
 }
 // 3D character models (.glb): rigged, with a walk loop, built from separate parts that fly apart when smashed.
 // They load in the background; until one arrives (or if it never does) the painted picture stands in.
-const MODELS = { bear: { scale: 2 }, deer: { scale: 2.1 }, goat: { scale: 2 }, yeti: { scale: 2.5 }, reindeer: { scale: 2.6 },
-  snowman: { scale: 2.5 }, toypenguin: { scale: 3.1 }, hpenguin: { scale: 3.1 }, seal: { scale: 2.5 }, mammoth: { scale: 1.9 }, sabre: { scale: 2.5 }, ski0: { scale: 1.9 }, ski1: { scale: 1.9 }, ski2: { scale: 1.9 }, elf: { scale: 1.55, clip: 'walk' },
-  duck: { scale: 4 }, ragdoll: { scale: 1.8 }, teddy: { scale: 1.7 }, jack: { scale: 1.9 }, horse: { scale: 2.4 }, rover: { scale: 1.7 }, bat: { scale: 2.6 }, santa: { scale: 11 }, robot: { scale: 8.7 },
-  bus: { scale: 2.02 }, tent: { scale: 1.12 }, tent1: { scale: 1.12 }, sled0: { scale: 1.18 }, sled1: { scale: 1.85 }, car0: { scale: 1.85 }, car1: { scale: 1.59 }, car2: { scale: 1.46 }, car3: { scale: 2.38 }, car4: { scale: 1.72 }, tank: { scale: 2.81 }, sleigh: { scale: 2.4, clip: 'fly' }, icicles: { scale: 1, still: true }, benchdrum: { scale: 2.2, clip: 'work', lift: .66, join: true }, benchhorse: { scale: 2, clip: 'work', lift: .66, join: true }, benchtrain: { scale: 1.9, clip: 'work', lift: .66, join: true }, benchrobot: { scale: 2, clip: 'work', lift: .66, join: true }, benchgift: { scale: 2, clip: 'work', lift: .66, join: true }, claw: { scale: 1 }, sling: { scale: 1, still: true }, slingpad: { scale: 3, still: true, file: 'sling' }, santaseat: { scale: .8, clip: 'drive' }, popcorn: { scale: 1.47 }, boat: { scale: 2.61 }, minecart: { scale: 3.24 }, sat: { scale: 2.06 }, gondola: { scale: 1.7 }, lift: { scale: 2.5, clip: 'sway' }, train: { scale: 0.97 } }
+const MODELS = { bear: { scale: 2 }, deer: { scale: 2.1 }, goat: { scale: 2 }, yeti: { scale: 2.5 }, reindeer: { scale: 2.6, join: true },
+  snowman: { scale: 2.5 }, toypenguin: { scale: 3.1, join: true }, hpenguin: { scale: 3.1 }, seal: { scale: 2.5 }, mammoth: { scale: 1.9 }, sabre: { scale: 2.5 }, ski0: { scale: 1.9 }, ski1: { scale: 1.9 }, ski2: { scale: 1.9 }, elf: { scale: 1.55, clip: 'walk' },
+  duck: { scale: 4, join: true }, ragdoll: { scale: 1.8, join: true }, teddy: { scale: 1.7, join: true }, jack: { scale: 1.9, join: true }, horse: { scale: 2.4, join: true }, rover: { scale: 1.7 }, bat: { scale: 2.6 }, santa: { scale: 11 }, robot: { scale: 8.7 },
+  bus: { scale: 2.02 }, tent: { scale: 1.12 }, tent1: { scale: 1.12 }, sled0: { scale: 1.18 }, sled1: { scale: 1.85 }, car0: { scale: 1.85 }, car1: { scale: 1.59 }, car2: { scale: 1.46 }, car3: { scale: 2.38 }, car4: { scale: 1.72 }, tank: { scale: 2.81 }, sleigh: { scale: 2.4, clip: 'fly' }, icicles: { scale: 1, still: true }, benchdrum: { scale: 2.2, clip: 'work', lift: .66, join: true }, benchhorse: { scale: 2, clip: 'work', lift: .66, join: true }, benchtrain: { scale: 1.9, clip: 'work', lift: .66, join: true }, benchrobot: { scale: 2, clip: 'work', lift: .66, join: true }, benchgift: { scale: 2, clip: 'work', lift: .66, join: true }, claw: { scale: 1 }, sling: { scale: 1, still: true }, slingpad: { scale: 3, still: true, file: 'sling' }, santaseat: { scale: .8, clip: 'drive' }, popcorn: { scale: 1.47 }, boat: { scale: 2.61 }, minecart: { scale: 3.24 }, sat: { scale: 2.06 }, gondola: { scale: 1.7 }, lift: { scale: 2.5, clip: 'sway' }, train: { scale: 0.97, join: true } }
 const TOY_MODEL = { 'n-train': 'train', 'n-duck': 'duck', 'n-bear': 'teddy', 'n-jack': 'jack', 'n-horse': 'horse', doll: 'ragdoll', penguin: 'toypenguin' }
 const KIND_MODEL = { [BEAR]: 'bear', [DEER]: 'deer', [GOAT]: 'goat', [YETI]: 'yeti', [SNOWMAN]: 'snowman', [PENGUIN]: 'hpenguin', [SEAL]: 'seal', [MAMMOTH]: 'mammoth', [SABRE]: 'sabre', [ELF]: 'elf', [ROVER]: 'rover', [BAT]: 'bat', [TANK]: 'tank', [BUS]: 'bus', [TENT]: 'tent', [POPCORN]: 'popcorn', [BOAT]: 'boat', [MINECART]: 'minecart', [SAT]: 'sat', [GONDOLA]: 'gondola', [LIFT]: 'lift' }
+const BOWL_TOYS = ['train', 'duck', 'teddy', 'jack', 'horse', 'ragdoll', 'toypenguin'], inBowl = o => !!bowl && o.z >= bowl.z0 && (o.k === TOY || o.k === PRESENT)      // in the Snow Bowl every toy is one of the modelled ones, and big
 const BENCH_MODEL = ['benchdrum', 'benchhorse', 'benchtrain', 'benchrobot', 'benchgift', 'benchdrum']      // which workbench pictures have a modelled elf to take their place; the rest follow as the models arrive
-const modelId = o => typeof o.k === 'string' ? (o.k === 'fly' ? 'reindeer' : o.k) : isBench(o) ? (o.gold ? undefined : BENCH_MODEL[(o.i + o.n) % 6]) : o.k === RAMP && o.aim && bowl ? 'slingpad' : o.k === SKIER ? 'ski' + o.i % 3 : o.k === CAR ? 'car' + o.i % 5 : o.k === SLED ? 'sled' + o.i % 2 : o.k === TENT && o.i % 2 ? 'tent1' : o.k === TOY ? TOY_MODEL[TOY_NAMES[o.i % TOY_NAMES.length]] : KIND_MODEL[o.k]
+const modelId = o => typeof o.k === 'string' ? (o.k === 'fly' ? 'reindeer' : o.k) : isBench(o) ? (o.gold ? undefined : BENCH_MODEL[(o.i + o.n) % 6]) : o.k === RAMP && o.aim && bowl ? 'slingpad' : inBowl(o) ? BOWL_TOYS[o.i % BOWL_TOYS.length] : o.k === SKIER ? 'ski' + o.i % 3 : o.k === CAR ? 'car' + o.i % 5 : o.k === SLED ? 'sled' + o.i % 2 : o.k === TENT && o.i % 2 ? 'tent1' : o.k === TOY ? TOY_MODEL[TOY_NAMES[o.i % TOY_NAMES.length]] : KIND_MODEL[o.k]
 const FACES_YOU = new Set([SKIER, ELF, SNOWMAN, SEAL])      // these stand still and look up the hill at the ball
 const MODEL_CAP = 16
 let loaderReady = null
@@ -1395,8 +1396,8 @@ function fetchModel(id) {
       if (n.isSkinnedMesh && n.geometry.attributes.normal) { const key = (M.join ? n.skeleton.bones[0].uuid + ':' + n.skeleton.bones.length : n.skeleton.uuid) + n.material.uuid; groups.has(key) ? groups.get(key).push(n) : groups.set(key, [n]) } })
     try { for (const list of groups.values()) if (list.length > 1) oneMesh(list) } catch {}      // if joining fails the separate parts still work
     if (M.lift) for (const c of gltf.scene.children) c.position.y += M.lift      // a model whose origin is not at its feet is stood on the ground
-    if (M.join) try { gltf.scene.updateMatrixWorld(true); const by = new Map(), boned = n => { for (let q = n.parent; q; q = q.parent) if (q.isBone) return true; return false }      // props that never move (a bench, paint pots, a toy on the table) are joined into one mesh per material, so a bench costs a couple of draws, not dozens
-      gltf.scene.traverse(n => { if (n.isMesh && !n.isSkinnedMesh && !boned(n) && n.geometry.attributes.normal && n.geometry.attributes.uv) by.has(n.material) ? by.get(n.material).push(n) : by.set(n.material, [n]) })
+    if (M.join) try { gltf.scene.updateMatrixWorld(true); const by = new Map(), boned = n => { for (let q = n.parent; q; q = q.parent) if (q.isBone) return true; return false }, names = new Set(gltf.animations.flatMap(a => a.tracks.map(tr => tr.name.split('.')[0]))), moved = n => { for (let q = n; q; q = q.parent) if (names.has(q.name)) return true; return false }      // props that never move (a bench, paint pots, a toy on the table) are joined into one mesh per material, so a bench costs a couple of draws, not dozens
+      gltf.scene.traverse(n => { if (n.isMesh && !n.isSkinnedMesh && !boned(n) && !moved(n) && n.geometry.attributes.normal && n.geometry.attributes.uv) by.has(n.material) ? by.get(n.material).push(n) : by.set(n.material, [n]) })
       for (const [mat, list] of by) { if (list.length < 2) continue; const P = [], Nn = [], U = []
         for (const n of list) { const g = n.geometry.clone().applyMatrix4(n.matrixWorld).toNonIndexed(); P.push(...g.attributes.position.array); Nn.push(...g.attributes.normal.array); U.push(...g.attributes.uv.array); n.parent.remove(n) }
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); const one = new THREE.Mesh(g, mat); one.frustumCulled = false; gltf.scene.add(one) } } catch {}
@@ -1411,8 +1412,8 @@ function modelFor(o) {
   const id = modelId(o), M = id && MODELS[id]; if (!M || !loaderReady) return null
   if (!M.asked) fetchModel(id)
   if (!M.ready) return null
-  if (typeof o.k !== 'string' && live.reduce((n, q) => n + (q.mesh && q.mesh.userData.model ? 1 : 0), 0) >= MODEL_CAP) return null      // beyond the cap a character keeps its painted picture, to protect the frame rate
-  const root = THREE.SkeletonUtils.clone(M.scene); root.scale.setScalar(M.scale); root.userData.model = M
+  if (typeof o.k !== 'string' && live.reduce((n, q) => n + (q.mesh && q.mesh.userData.model ? 1 : 0), 0) >= (arena ? 34 : MODEL_CAP)) return null      // beyond the cap a character keeps its painted picture, to protect the frame rate
+  const root = THREE.SkeletonUtils.clone(M.scene); root.scale.setScalar(M.scale * (typeof o.k !== 'string' && inBowl(o) ? 1.9 : 1)); root.userData.model = M
   if (M.walk) { const mixer = root.userData.mixer = new THREE.AnimationMixer(root); mixer.clipAction(M.walk).play() }
   return root
 }
@@ -2245,6 +2246,7 @@ function smash(o) {
   if (o.k === FIREWORK) { boost = 2.2; flashScreen(['#ff6fa3', '#ffe058', '#63cdbd', '#5fa8e8'][o.i % 4], .35); tell('FIREWORKS!  WHOOSH', 1); sfx.whoosh() }      // a crate of rockets goes off under the ball
   if ((o.k === SKIER || o.k === ELF) && random() < .35) sfx.scream()
   if (isBench(o) && !o.gold) { burst('bandpass', 1400, 1.4, .45, .16); burst('highpass', 5000, 1, .18, .3, .03); thump(120, .35, .14) }      // a bench goes off with a pop
+  if (arena && inBowl(o)) { burst('bandpass', 1100, 1.3, .5, .2); burst('lowpass', 700, .8, .6, .35, .01, 150); thump(110, .5, .22); shake = max(shake, .25); if (o.mesh) { vec.copy(o.mesh.position); vec.y += 2; cloud(vec, 22, 4, 5, 3) } }      // a toy in the bowl goes off like a firecracker
   if (o.gold) { goldMult = 3; flashScreen('#ffd24a', .35); sfx.coin() }
   if (o.burn) { s *= .9; combo = 0; flashScreen('#ff7a1f', .3); tell('HOT TOY!  IT WAS ON FIRE', 1.1) }
   reward(o.k, o.gold ? 'GOLD HOUSE ×3' : isBench(o) ? 'ELF WORKBENCH' : world === 'city' && o.z > townAt && o.k === HOUSE ? (o.n % 2 ? 'FIRE STATION' : 'APARTMENTS') : world === 'city' && o.z > townAt && o.k === LODGE ? 'OFFICE TOWER' : world === 'city' && o.k === CAR && o.n % 2 === 0 ? 'TAXI' : world === 'fair' && o.k === LODGE ? (o.n % 2 ? 'CAROUSEL' : 'CIRCUS TENT') : world === 'fair' && o.k === HOUSE ? (o.n % 2 ? 'TICKET BOOTH' : 'COCOA STALL') : o.k === HOUSE && world === 'candy' ? 'GINGERBREAD HOUSE' : o.k === HOUSE && world === 'pole' ? (o.n % 2 ? 'ELF HOME' : 'ELF WORKSHOP') : o.k === LODGE && world === 'candy' ? 'PAGODA' : o.k === LODGE && world === 'pole' ? "SANTA'S HALL" : o.k === SNOWMAN && world === 'candy' ? 'MOCHI' : o.k === HOUSE && mtn ? 'CABIN' : o.k === SHOP ? stores[o.n] : o.k === CAR && o.i % 2 === 0 ? 'SNOW VAN' : NAME[o.k])
@@ -2469,12 +2471,18 @@ function arenaStep(dt) {
         if (!B.burned && A.air < 1.5 && abs(da) < .16 + 3 / rho && rho < 78) { B.burned = true; s *= .8; combo = 0; flashScreen('#ff7a1f', .35); tell('SCORCHED!', 1); sfx.melt() } }
       if (B.t <= 0) { B.state = 'idle'; B.t = 1.4 + B.hp * .35 } }
     else if (B.state === 'dizzy' && B.t <= 0) { B.state = 'idle'; B.t = 1 } }
-  if (!B.done && clock > (A.deer ??= clock + 6) && !flock.length) { const hits = 4 - B.hp, cnt = min(flyers.length, 3 + hits); A.deer = clock + max(4.5, 8.5 - hits * 1.4); const n = speed || 1, ux = A.vx / n, uz = A.vz / n, tx = A.p.x + A.vx * 1.5, tz = A.p.z + A.vz * 1.5      // the reindeer dive in from ahead, straight down the ball's line; every hit on Santa brings more of them, more often
-    flock = Array.from({ length: cnt }, (_, i) => { const lat = (i - (cnt - 1) / 2) * 2.7, back = 62 + (i % 3) * 8 + (i > 2 ? 14 : 0); return { w: new THREE.Vector3(tx + ux * back + uz * lat, 0, tz + uz * back - ux * lat), dx: -ux, dz: -uz, hit: false, far: 0, by: false } }); tell('REINDEER INCOMING!', 1.4); sfx.deer(cnt) }
-  for (const q of flock) { q.w.x += q.dx * 40 * dt; q.w.z += q.dz * 40 * dt; q.far += 40 * dt; q.w.y = bowl.y + bowlBank(R0 - min(lip, Math.hypot(q.w.x - c.x, q.w.z - c.z))) + 1.4
-    if (!q.by && Math.hypot(q.w.x - A.p.x, q.w.z - A.p.z) < 9) { q.by = true; if (!flock.some(o => o !== q && o.by && o.far > q.far - 12)) sfx.swish() }
-    if (!q.hit && A.air < 1.5 && Math.hypot(q.w.x - A.p.x, q.w.z - A.p.z) < 2.2 + rb * .7) { q.hit = true; s *= .86; A.vx *= .75; A.vz *= .75; combo = 0; shake = max(shake, .45); flashScreen('#ff465a', .3); tell('REINDEER!', .9); sfx.bonk(); puff(14, 2, 1.5) } }
-  if (flock.length && flock.every(q => q.far > 150)) flock = []
+  if (!B.done && clock > (A.deer ??= clock + 5) && !flock.length) { const hits = 4 - B.hp, cnt = min(flyers.length, 3 + hits); A.deer = 1e9; const n = speed || 1, ux = A.vx / n, uz = A.vz / n      // the reindeer swoop down out of the sky ahead and hunt the ball round the bowl; every hit on Santa brings more of them, sooner
+    flock = Array.from({ length: cnt }, (_, i) => { const a = (i - (cnt - 1) / 2) * .24, fx = ux * cos(a) - uz * sin(a), fz = uz * cos(a) + ux * sin(a), back = 92 + (i % 2) * 12; return { w: new THREE.Vector3(A.p.x + fx * back, 0, A.p.z + fz * back), dx: -fx, dz: -fz, up: 24 + i * 2, hit: false, far: 0, by: false, life: 8 + i * .35, off: (i - (cnt - 1) / 2) * 3.4, gone: 0 } }); tell('REINDEER INCOMING!', 1.4); sfx.deer(cnt) }
+  for (const q of flock) { const sp = q.gone ? 36 : 24 + (4 - B.hp) * 2.2; q.life -= dt
+    if (!q.gone && (q.life <= 0 || B.done)) q.gone = 1e-3
+    if (q.gone) { q.gone += dt; q.up += (8 + q.gone * 22) * dt }      // done hunting: it pulls up and away over the rim
+    else { q.up = max(0, q.up - 20 * dt); const d0 = Math.hypot(A.p.x - q.w.x, A.p.z - q.w.z) || 1, k = min(1, d0 / 22) * q.off, tx = A.p.x + A.vx * min(.6, d0 / 60) - q.dz * k, tz = A.p.z + A.vz * min(.6, d0 / 60) + q.dx * k      // each holds its place in the line until it is close, then goes for the ball
+      let da = Math.atan2(tx - q.w.x, tz - q.w.z) - Math.atan2(q.dx, q.dz); da = Math.atan2(sin(da), cos(da)); const th = Math.atan2(q.dx, q.dz) + clamp(da, -1.7 * dt, 1.7 * dt); q.dx = sin(th); q.dz = cos(th) }
+    q.w.x += q.dx * sp * dt; q.w.z += q.dz * sp * dt; q.far += sp * dt; q.w.y = bowl.y + bowlBank(R0 - min(lip, Math.hypot(q.w.x - c.x, q.w.z - c.z))) + 2.4 + q.up
+    const near = Math.hypot(q.w.x - A.p.x, q.w.z - A.p.z)
+    if (!q.by && near < 11 && !q.gone) { q.by = true; sfx.swish() }
+    if (!q.hit && !q.gone && q.up < 2 && A.air < 2 && near < 3.2 + rb * .7) { q.hit = true; q.gone = 1e-3; s *= .9; A.vx *= .7; A.vz *= .7; combo = 0; shake = max(shake, .5); flashScreen('#ff465a', .3); tell('REINDEER!', .9); sfx.bonk(); puff(16, 2, 1.6) } }
+  if (flock.length && flock.every(q => q.gone > 2.2)) { flock = []; A.deer = clock + max(2.5, 5.5 - (4 - B.hp)) }
   for (const q of bombs) { if (q.boom > 0) q.boom -= dt; if (q.done) continue
     if ((q.t -= dt) > 0) continue
     q.done = true; q.boom = .4; shake = max(shake, .4); sfx.boom()
@@ -2942,8 +2950,9 @@ function draw(dt) {
 
   flyers.forEach((m, i) => {      // reindeer fly head-on, a little above the snow
     if ((world === 'pole' || world === 'shop') && !m.userData.model) { const mdl = modelFor({ k: 'fly' }); if (mdl) { scene.remove(m); m = flyers[i] = mdl; m.visible = false; scene.add(m) } }      // the 3D reindeer takes over once it has loaded
-    const q = flock[i]; m.visible = !!q && !q.hit && state !== 'home'
-    if (m.visible && q.w) { m.position.copy(q.w); m.position.y += .4 * sin(time * 7 + i); m.rotation.set(-.18, Math.atan2(q.dx, q.dz), 0); m.scale.setScalar(m.userData.model ? MODELS.reindeer.scale : 1.9); m.userData.mixer?.setTime(time * 1.3 + i * .4) }
+    const q = flock[i]; m.visible = !!q && (!q.hit || !!q.w) && state !== 'home'
+    if (m.visible && q.w) { m.position.copy(q.w); m.position.y += .5 * sin(time * 7 + i); m.rotation.set(q.gone ? -.55 : q.up > 1.5 ? .4 : -.12, Math.atan2(q.dx, q.dz), 0, 'YXZ'); m.scale.setScalar((m.userData.model ? MODELS.reindeer.scale : 1.9) * 2.1);      // twice life size in the bowl, nose down in the dive and up as it peels away
+      m.userData.mixer?.setTime(time * 1.3 + i * .4) }
     else if (m.visible) { pos(q.z, q.x, m.position).y += 1.3 + .4 * sin(time * 7 + i); m.rotation.set(-.18, headingAt(q.z) + PI, 0); m.scale.setScalar(m.userData.model ? MODELS.reindeer.scale : 1.9); m.userData.mixer?.setTime(time * 1.3 + i * .4) }
   })
   laneMark.visible = flock.length > 0 && flock[flock.length - 1].z > dist + 4 && state === 'play'

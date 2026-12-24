@@ -2189,7 +2189,7 @@ async function loadDaily(force) {
     daily = best; if (state === 'home') picker(); const end = $('dailyend'); if (end && !end.dataset.new) end.innerHTML = dailyLine(level, 'div')
   } catch {}
 }
-const dailyLine = (L, tag) => { const q = daily[L]; return q ? '<' + tag + ' class="daily">' + (tag === 'div' ? '<img src="hd-daily.png" alt="DAILY HIGH SCORE" onerror="this.replaceWith(this.alt + \' · \')">' : 'TODAY · ') + esc(q.name) + ' ' + (+q.score).toLocaleString() + '</' + tag + '>' : '' }
+const dailyLine = (L, tag) => { const q = daily[L]; return q ? '<' + tag + ' class="daily">' + (tag === 'div' ? '<img src="hd-daily.png" alt="DAILY HIGH SCORE" onerror="this.replaceWith(this.alt + \' · \')">' : 'TODAY · ') + esc(rude(q.name) ? 'PLAYER' : q.name) + ' ' + (+q.score).toLocaleString() + '</' + tag + '>' : '' }
 const BOARD_URL = 'https://fixwvlsdebnytxhaewtz.supabase.co/rest/v1/'
 const BOARD_KEY = 'sb_publishable_uaJ3IPfMgltdK_OCvuqWAw_TCKxB-s-'
 const boards = {}
@@ -2205,11 +2205,26 @@ async function loadBoard(L) {
   try { boards[L] = await boardCall('rpc/top_scores', { c: L }); boardUp = true } catch { boardUp = false }
   showBoard()
 }
+// Names for the score list are kept clean. Digits that stand in for letters are read as letters, stretched letters are allowed for ("FUUUCK"),
+// and spaces between single letters are ignored ("A S S"). A short list of innocent words that merely contain one (CLASS, TITAN, TEETH) is let through.
+const RUDE = ['FUCK', 'FUK', 'FCK', 'PHUCK', 'FUQ', 'SHIT', 'SHYT', 'BITCH', 'BIATCH', 'BICH', 'CUNT', 'KUNT', 'PUSSY', 'PUSY', 'PENIS', 'VAGINA', 'BOOB', 'WHORE', 'SLUT', 'NIGG', 'NIGA', 'FAGGOT', 'FAGOT', 'FAG', 'RETARD', 'PORN', 'DILDO', 'TWAT', 'WANK', 'BASTARD', 'JIZZ', 'BONER', 'TITTY', 'TITTIE', 'TITS', 'TITTS', 'NIPPLE', 'DOUCHE', 'SKANK', 'NAZI', 'HITLER', 'BUTT', 'BLOWJOB', 'HANDJOB', 'MILF', 'ORGASM', 'SPERM', 'SEMEN', 'SCROTUM', 'TESTICLE', 'PEDO', 'MOLEST', 'HORNY', 'KKK', 'STFU', 'WTF', 'MOFO', 'COCK', 'DICK', 'PISS', 'CRAP', 'DAMN', 'POOP', 'SEX', 'RAPE', 'TURD', 'ARSE', 'HELL', 'TEET', 'TEAT', 'ANUS', 'PRICK', 'CUMSHOT', 'CUMM', 'SCHLONG', 'QUEEF', 'THOT', 'HOOKER', 'BOLLOCK', 'BUGGER']
+const RUDE_OK = ['HELLO', 'SHELLY', 'SHELL', 'CHELL', 'HELLEN', 'HELLER', 'COCKTAIL', 'PEACOCK', 'HANCOCK', 'COCKPIT', 'COCKATOO', 'DICKENS', 'DICKSON', 'DICKINSON', 'GRAPE', 'DRAPE', 'SCRAPE', 'SCRAP', 'ESSEX', 'SUSSEX', 'BUTTERCUP', 'BUTTERFLY', 'BUTTER', 'BUTTON', 'BUTTE', 'PARSE', 'HOARSE', 'COARSE', 'ARSENAL', 'TEETH', 'TEETER', 'PRICKLY', 'FAGIN', 'TITAN', 'TITLE', 'TITUS']
+const RUDE_RE = RUDE.map(w => new RegExp(w.split('').join('+') + '+'))
+const ASS_END_OK = /^(B|CL|GL|GR|M|P|BR|L|S|C|T|COMP|BYP|SURP|TRESP|OUTCL|HAR|MOR|AM|KAUFM|SEAB|R|V|HAL|EL|NIK)AS+$/
+function rude(name) {
+  const flat = String(name).toUpperCase().replace(/[013457]/g, ch => ({ 0: 'O', 1: 'I', 3: 'E', 4: 'A', 5: 'S', 7: 'T' }[ch]))
+  const words = flat.split(/[^A-Z]+/).filter(Boolean), all = words.join('')
+  let rest = all; for (const ok of RUDE_OK) rest = rest.split(ok).join('.')      // innocent words are taken out before looking
+  if (RUDE_RE.some(re => re.test(rest))) return true
+  if ([all, ...words].some(w => /^(AS{2,}|AS{2,}ES|TIT+|CUM+|HOE+|ANAL|FU+|BJ|KYS)$/.test(w))) return true      // the short ones, when they stand as a word of their own or are the whole name
+  if (/^AS{2,}(?!AS+IN|IST|ET|IGN|URE|UME|EMBL|ORT|OCIAT|ERT|ES)/.test(all)) return true      // "ass" stuck on the front of something
+  return /AS{2,}$/.test(all) && !ASS_END_OK.test(all)      // ...or on the end, unless it is CLASS, GRASS, BASS and the like
+}
 const esc = v => String(v).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]))
 function boardRows(L, n) {
   const rows = (boards[L] || []).slice(0, n)
   if (!rows.length) return '<div class="note">' + (boards[L] ? 'NO SCORES YET · BE THE FIRST' : 'LOADING…') + '</div>'
-  return rows.map((q, i) => '<div class="row' + (q.name.toUpperCase() === save.name ? ' me' : '') + '"><span>' + (i + 1) + '</span><span>' + esc(q.name) + '</span><span>' + (+q.score).toLocaleString() + '</span></div>').join('')
+  return rows.map((q, i) => '<div class="row' + (q.name.toUpperCase() === save.name ? ' me' : '') + '"><span>' + (i + 1) + '</span><span>' + esc(rude(q.name) ? 'PLAYER' : q.name) + '</span><span>' + (+q.score).toLocaleString() + '</span></div>').join('')
 }
 const nameForm = () => '<form class="nameform"><input maxlength="12" placeholder="YOUR NAME" aria-label="Your name for the high score list" autocomplete="nickname" autocapitalize="characters" value="' + esc(save.name) + '"><button>POST</button></form><div class="note">2–12 LETTERS OR NUMBERS · EVERYONE CAN SEE IT</div>'
 function fitReport() {      // a result card never runs under the buttons: it stops above them and scrolls inside if it has to
@@ -2227,6 +2242,7 @@ function showBoard(askName) {
   fitReport()
 }
 async function postScore() {
+  if (save.name && rude(save.name)) { save.name = ''; store() }      // a name saved before the filter existed has to be picked again
   if (!save.name || score <= (save.sent[level] || 0)) return
   try {
     await boardCall('scores', { course: level, name: save.name, score, size: +s.toFixed(2) })
@@ -2245,6 +2261,7 @@ document.addEventListener('submit', e => {
   e.preventDefault()
   const box = e.target.querySelector('input'), name = box.value.trim().toUpperCase()
   if (!/^[A-Z0-9 _-]{2,12}$/.test(name)) { box.value = ''; box.placeholder = '2–12 LETTERS OR NUMBERS'; return }
+  if (rude(name)) { box.value = ''; box.placeholder = 'PICK ANOTHER NAME'; return }
   save.name = name; store()
   e.target.parentElement.innerHTML = ''      // drop the form so the list can redraw
   showBoard()

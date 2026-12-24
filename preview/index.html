@@ -453,7 +453,7 @@ function populate(L) {
   // gold coins are rare: a handful per course, one at a time, each in a different spot every run
   for (let z = 260 + R() * 160; z < C.len - 140; z += 300 + R() * 260) { if (C.mtn && (blocked(z) || blocked(z + 10))) continue
     coins.push({ z, x: (R() - .5) * 12, got: false }) }
-  arena = null; hurt = null; stopVictory(); twin = null; thumb = null; showStick(); shells = []; toldTank = false; belts = []; mallets = []; bosses = []; coals = []; bowl = aim = flight = cut = null; bombs = []
+  if (slingM) slingM.visible = false; arena = null; hurt = null; stopVictory(); twin = null; thumb = null; showStick(); shells = []; toldTank = false; belts = []; mallets = []; bosses = []; coals = []; bowl = aim = flight = cut = null; bombs = []
   if (C.world === 'shop') {
     { const z0 = C.len - RING, c = new THREE.Vector3(); for (let i = z0; i < C.len; i++) { c.x += px[i] / RING; c.z += pz[i] / RING }
       world = 'shop'; bowl = { z0, R: RING / (2 * PI), c, y: py[z0], inS: 1 }
@@ -1359,7 +1359,7 @@ function toyFor(o) {
 const MODELS = { bear: { scale: 2 }, deer: { scale: 2.1 }, goat: { scale: 2 }, yeti: { scale: 2.5 }, reindeer: { scale: 2.6 },
   snowman: { scale: 2.5 }, toypenguin: { scale: 3.1 }, hpenguin: { scale: 3.1 }, seal: { scale: 2.5 }, mammoth: { scale: 1.9 }, sabre: { scale: 2.5 }, ski0: { scale: 1.9 }, ski1: { scale: 1.9 }, ski2: { scale: 1.9 }, elf: { scale: 1.55, clip: 'walk' },
   duck: { scale: 4 }, ragdoll: { scale: 1.8 }, teddy: { scale: 1.7 }, jack: { scale: 1.9 }, horse: { scale: 2.4 }, rover: { scale: 1.7 }, bat: { scale: 2.6 }, santa: { scale: 11 }, robot: { scale: 8.7 },
-  bus: { scale: 2.02 }, tent: { scale: 1.12 }, tent1: { scale: 1.12 }, sled0: { scale: 1.18 }, sled1: { scale: 1.85 }, car0: { scale: 1.85 }, car1: { scale: 1.59 }, car2: { scale: 1.46 }, car3: { scale: 2.38 }, car4: { scale: 1.72 }, tank: { scale: 2.81 }, sleigh: { scale: 2.4, clip: 'fly' }, icicles: { scale: 1, still: true }, claw: { scale: 1 }, santaseat: { scale: .8, clip: 'drive' }, popcorn: { scale: 1.47 }, boat: { scale: 2.61 }, minecart: { scale: 3.24 }, sat: { scale: 2.06 }, gondola: { scale: 1.7 }, lift: { scale: 2.5, clip: 'sway' }, train: { scale: 0.97 } }
+  bus: { scale: 2.02 }, tent: { scale: 1.12 }, tent1: { scale: 1.12 }, sled0: { scale: 1.18 }, sled1: { scale: 1.85 }, car0: { scale: 1.85 }, car1: { scale: 1.59 }, car2: { scale: 1.46 }, car3: { scale: 2.38 }, car4: { scale: 1.72 }, tank: { scale: 2.81 }, sleigh: { scale: 2.4, clip: 'fly' }, icicles: { scale: 1, still: true }, claw: { scale: 1 }, sling: { scale: 1, still: true }, santaseat: { scale: .8, clip: 'drive' }, popcorn: { scale: 1.47 }, boat: { scale: 2.61 }, minecart: { scale: 3.24 }, sat: { scale: 2.06 }, gondola: { scale: 1.7 }, lift: { scale: 2.5, clip: 'sway' }, train: { scale: 0.97 } }
 const TOY_MODEL = { 'n-train': 'train', 'n-duck': 'duck', 'n-bear': 'teddy', 'n-jack': 'jack', 'n-horse': 'horse', doll: 'ragdoll', penguin: 'toypenguin' }
 const KIND_MODEL = { [BEAR]: 'bear', [DEER]: 'deer', [GOAT]: 'goat', [YETI]: 'yeti', [SNOWMAN]: 'snowman', [PENGUIN]: 'hpenguin', [SEAL]: 'seal', [MAMMOTH]: 'mammoth', [SABRE]: 'sabre', [ELF]: 'elf', [ROVER]: 'rover', [BAT]: 'bat', [TANK]: 'tank', [BUS]: 'bus', [TENT]: 'tent', [POPCORN]: 'popcorn', [BOAT]: 'boat', [MINECART]: 'minecart', [SAT]: 'sat', [GONDOLA]: 'gondola', [LIFT]: 'lift' }
 const modelId = o => typeof o.k === 'string' ? (o.k === 'fly' ? 'reindeer' : o.k) : o.k === SKIER ? 'ski' + o.i % 3 : o.k === CAR ? 'car' + o.i % 5 : o.k === SLED ? 'sled' + o.i % 2 : o.k === TENT && o.i % 2 ? 'tent1' : o.k === TOY ? TOY_MODEL[TOY_NAMES[o.i % TOY_NAMES.length]] : KIND_MODEL[o.k]
@@ -1716,8 +1716,10 @@ const sfx = {
   wood: big => { const n = big ? 6 : 3                                                                         // trees and buildings splinter
     burst('lowpass', big ? 900 : 1500, .6, big ? .55 : .35, big ? .55 : .3); thump(big ? 55 : 75, big ? .5 : .3, big ? .5 : .28)
     for (let i = 0; i < n; i++) burst('bandpass', 900 + random() * 1800, 5, .22, .05, .02 + random() * (big ? .32 : .16)) },
+  hohoNo: 0,
   hoho: () => { if (!audio || mute) return
-    if (hohoBuf) { const src = audio.createBufferSource(), g = audio.createGain(); src.buffer = hohoBuf; src.playbackRate.value = .88; g.gain.value = 2.4; src.connect(g).connect(audio.destination); src.start(); if (musicGain && !save.musicOff) { const n = audio.currentTime; musicGain.gain.cancelScheduledValues(n); musicGain.gain.setValueAtTime(MUSIC_VOL * .25, n); musicGain.gain.linearRampToValueAtTime(MUSIC_VOL, n + 4.6) } return }      // the recorded "Ho ho ho, merry Christmas", a little slowed and deepened
+    if (hohoBuf) { const src = audio.createBufferSource(), g = audio.createGain(); src.buffer = clips.hoho5 && sfx.hohoNo++ % 2 ? clips.hoho5 : hohoBuf; src.playbackRate.value = .88;      // every other time it is five ho's and no greeting
+       g.gain.value = 2.4; src.connect(g).connect(audio.destination); src.start(); if (musicGain && !save.musicOff) { const n = audio.currentTime; musicGain.gain.cancelScheduledValues(n); musicGain.gain.setValueAtTime(MUSIC_VOL * .25, n); musicGain.gain.linearRampToValueAtTime(MUSIC_VOL, n + 4.6) } return }      // the recorded "Ho ho ho, merry Christmas", a little slowed and deepened
     if (!hohoBuf) { loadHoho(); sfx.roar(); return }
     const t0 = audio.currentTime, out = audio.createGain(), sh = audio.createWaveShaper(), cv = new Float32Array(256); for (let i = 0; i < 256; i++) { const v = i / 128 - 1; cv[i] = Math.tanh(v * 3.2) } sh.curve = cv; out.gain.value = .55; sh.connect(out).connect(audio.destination)
     for (let k = 0; k < 3; k++) { const at = t0 + k * .46, f0 = 92 - k * 12
@@ -1811,7 +1813,7 @@ const BOWL_LOOP = 10.183990929705216
 const clips = {}, clipAsked = {}      // one-shot recordings: Santa's "OUCH!" and the victory carol
 function loadClip(name, file) { if (!audio || clips[name] || clipAsked[name]) return; clipAsked[name] = true; const bad = () => { clipAsked[name] = false }
   fetch(file).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => audio.decodeAudioData(b, buf => { clips[name] = buf }, bad)).catch(bad) }
-function loadBowlClips() { loadClip('ouch', 'sfx-ouch.mp3'); loadClip('victory', 'music-victory.mp3') }
+function loadBowlClips() { loadClip('hoho5', 'sfx-hoho5.mp3'); loadClip('ouch', 'sfx-ouch.mp3'); loadClip('victory', 'music-victory.mp3') }
 let victory = null
 function stopVictory() { if (victory) { try { victory.src.stop() } catch {} victory = null } }
 function playVictory() { if (!audio || !musicGain || !clips.victory || victory) return; const src = audio.createBufferSource(), g = audio.createGain(); src.buffer = clips.victory; g.gain.value = 2; src.connect(g).connect(musicGain); src.start(audio.currentTime + .9); victory = { src, until: audio.currentTime + .9 + clips.victory.duration }      // a beat after he is hit, so the "OUCH!" is heard first
@@ -2286,7 +2288,7 @@ const claw = new THREE.Group(), clawCable = new THREE.Mesh(new THREE.CylinderGeo
 const shell3d = [0, 1, 2, 3, 4, 5].map(() => { const m = new THREE.Mesh(new THREE.SphereGeometry(.42, 10, 8), new THREE.MeshBasicMaterial({ color: 0x1c2230 })); m.add(new THREE.Mesh(new THREE.SphereGeometry(.2, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffa23a }))); m.children[0].position.z = .42; m.visible = false; m.frustumCulled = false; scene.add(m); return m })
 const twin3d = new THREE.Mesh(); twin3d.visible = false; twin3d.frustumCulled = false; scene.add(twin3d)
 const laser3d = [0, 1].map(() => { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xff2a2a, transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); m.visible = false; m.frustumCulled = false; scene.add(m); return m })
-const roofGeo = new THREE.PlaneGeometry(90, 90).rotateX(PI / 2); let claw3d = null
+const roofGeo = new THREE.PlaneGeometry(90, 90).rotateX(PI / 2); let claw3d = null, slingM = null      // the modelled candy-cane slingshot, once it has loaded
 const roof3d = new THREE.Mesh(); roof3d.visible = false; roof3d.frustumCulled = false; scene.add(roof3d)      // the workshop ceiling, whole and then smashed open
 const cutA = new THREE.Vector3(), cutL = new THREE.Vector3(), cutF = new THREE.Vector3(), cutR = new THREE.Vector3(), cutS = new THREE.Vector3(), cutB = new THREE.Vector3(), cutN = new THREE.Vector3()
 let cueGain = null
@@ -2391,7 +2393,7 @@ function bowlBoss(B, dt, rb, C) {
     if (air < 2 && abs(q.z - dist) < 3.2 + rb * .5 && abs(q.x - x) < 2.6 + rb * .6) { s *= .8; speed *= .7; combo = 0; flashScreen('#ff465a', .35); tell('BOOM!', .9); sfx.bonk() } }
   if (clock > B.nextFly && !flock.length) { const lane = clamp(x, -6, 6); flock = [0, 1, 2, 3].map(i => ({ z: dist + 150 + i * 13, x: lane + (i % 2 ? .7 : -.7), lane, hit: false })); B.nextFly = clock + 10; tell('REINDEER INCOMING!  CHANGE LANE', 1.5); sfx.whoosh() }
 }
-function startArena() { loadHoho(); loadBowlMusic(); loadBowlClips();
+function startArena() { modelFor({ k: 'sling' }); loadHoho(); loadBowlMusic(); loadBowlClips();
   const B = bosses[1], P = pos(dist, x, new THREE.Vector3()), f = pos(dist + 2, x, vec).sub(pos(dist, x, vec2)).setY(0).normalize()
   arena = { p: P, vx: f.x * 24, vz: f.z * 24, hx: f.x, hz: f.z, air: 0, vy: 0, refill: clock + 25 }
   items = items.filter(o => o.z < COURSES[level].len); for (const o of live) { scene.remove(o.mesh); o.mesh = null } live = []      // one lap of toys, every one of them standing, all in play at once
@@ -2444,7 +2446,7 @@ function arenaStep(dt) {
   for (let i = live.length - 1; i >= 0; i--) { const o = live[i]; if (o.hit) { scene.remove(o.mesh); o.mesh = null; live.splice(i, 1) } }
   // Santa, in the middle
   if (!B.done) { B.t -= dt
-    if (B.state === 'idle' && B.t <= 0) { B.state = 'wind'; B.atk = B.n % 3 === 1 ? 'fire' : 'bomb'; B.t = B.atk === 'fire' ? 2.5 : .8; B.atk === 'fire' ? sfx.hoho() : sfx.roar(); tell(B.n ? (B.atk === 'fire' ? 'HO HO HO!  DODGE THE FIRE' : 'BOMBS AWAY!') : 'RAM SANTA!', 1.2); B.n++ }
+    if (B.state === 'idle' && B.t <= 0) { B.state = 'wind'; B.atk = B.n % 3 === 1 ? 'fire' : 'bomb'; B.t = B.atk === 'fire' ? 2.5 : .8; B.atk === 'fire' ? sfx.hoho() : sfx.roar(); tell(B.n ? (B.atk === 'fire' ? 'HO HO HO!  DODGE THE FIRE' : B.n % 4 === 2 ? 'SOMEONE IS GETTING COAL IN THEIR STOCKING THIS YEAR!' : 'BOMBS AWAY!') : 'RAM SANTA!', B.n % 4 === 2 ? 2.2 : 1.2); B.n++ }
     else if (B.state === 'wind') { if (B.atk === 'fire') B.phi = Math.atan2(rx, rz)
       if (B.t <= 0) { B.state = 'throw'; B.t = B.atk === 'fire' ? 1.4 : .6; B.burned = false; B.atk === 'fire' ? sfx.fire(1.4) : sfx.lob(B.hp < 3 ? 3 : 2)
         if (B.atk === 'bomb') bombs = [0, 1, 2].slice(0, B.hp < 3 ? 3 : 2).map(i => { const tt = 1.25 + i * .3, wx = A.p.x + A.vx * tt * (i === 1 ? .55 : 1) + (random() - .5) * 5, wz = A.p.z + A.vz * tt * (i === 1 ? .55 : 1) + (random() - .5) * 5, dx = wx - c.x, dz = wz - c.z, dr = Math.hypot(dx, dz) || 1, cl = clamp(dr, 16, lip - 2)      // they land where the ball is heading
@@ -2479,7 +2481,7 @@ function aimStep(dt) {
   aim.t += dt; if (!aim.locked) aim.ang = aim.A * sin(aim.t * aim.w + aim.ph)
   if (!aim.locked && aim.t < aim.T) return
   const th = aim.th0 + aim.ang, P = bosses[1].p, D = Math.hypot(P.x - aim.from.x, P.z - aim.from.z) - 11
-  flight = { t: 0, T: .85, from: aim.from, to: new THREE.Vector3(aim.from.x + sin(th) * D, P.y + 24, aim.from.z + cos(th) * D), hit: abs(aim.ang) < aim.tol }
+  flight = { t: 0, T: .85, lift: slingM && arena ? 2.5 * RADIUS * s : 0, from: aim.from, to: new THREE.Vector3(aim.from.x + sin(th) * D, P.y + 24, aim.from.z + cos(th) * D), hit: abs(aim.ang) < aim.tol }
   aim = null; notice = 0; $('info').textContent = ''; sfx.whoosh(); burst('bandpass', 700, 6, .5, .18, 0, 2400); thump(150, .4, .15)
 }
 function hitSanta() { const B = bosses[1], C = COURSES[level]
@@ -2844,8 +2846,8 @@ function draw(dt) {
   if (arena) ballPos.copy(arena.p)
   ball.quaternion.normalize(); ball.position.copy(ballPos); ball.position.y += r + air; ball.scale.setScalar(r * (1 + .1 * pulse))      // swells for a moment on every smash
   shadow.position.copy(ballPos); shadow.position.y += .14; shadow.scale.setScalar(r * 1.05 / (1 + air * .12))
-  if (flight) { const u = flight.t / flight.T; ball.position.lerpVectors(flight.from, flight.to, u); ball.position.y += r + sin(u * PI) * 9; shadow.position.copy(ball.position).setY(bowl.floor + .2) }      // in the air, on its way to Santa
-  if (aim && arena) { const th = aim.th0 + aim.ang, pull = (.6 + 1.6 * min(1, aim.t / aim.T)) * (1 + r * .4); ball.position.x -= sin(th) * pull; ball.position.z -= cos(th) * pull; ball.position.y += .25 * r + .12 * sin(time * 38) * min(1, aim.t / aim.T) }      // drawn back in the slingshot, trembling as the band tightens
+  if (flight) { const u = flight.t / flight.T; ball.position.lerpVectors(flight.from, flight.to, u); ball.position.y += r + sin(u * PI) * 9 + (flight.lift || 0) * (1 - u) * (1 - u); shadow.position.copy(ball.position).setY(bowl.floor + .2) }      // in the air, on its way to Santa
+  if (aim && arena && !slingM) { const th = aim.th0 + aim.ang, pull = (.6 + 1.6 * min(1, aim.t / aim.T)) * (1 + r * .4); ball.position.x -= sin(th) * pull; ball.position.z -= cos(th) * pull; ball.position.y += .25 * r + .12 * sin(time * 38) * min(1, aim.t / aim.T) }      // drawn back in the slingshot, trembling as the band tightens
   if (hurt) { const h = hurt, w = h.t - .55      // the close-up: it sails in, smacks him, and drops away
     if (w < 0) { const u = h.t / .55; ball.position.copy(h.at).addScaledVector(h.dir, -(1 - u) * 13); ball.position.y += (1 - u) * (1 - u) * 3 }
     else { ball.position.copy(h.at).addScaledVector(h.dir, -w * 8); ball.position.y += w * 4 - w * w * 16; ball.scale.setScalar(r * (1 + .35 * exp(-w * 9))) }
@@ -2902,7 +2904,7 @@ function draw(dt) {
       camPos.set(ballPos.x - hx * back, 0, ballPos.z - hz * back); const cr = Math.hypot(camPos.x - c.x, camPos.z - c.z), want = max(ballPos.y + up + air * .6, bowl.y + bowlBank(bowl.R - min(cr, bowl.R + 24)) + 2.5 + r)
       camY = camY === null ? want : camY + (want - camY) * (1 - exp(-max(dt, .004) * 7)); camPos.y = camY; lookAt.set(ballPos.x + hx * (12 + 5 * r), ballPos.y - 2.4 - r * 1.3 + air * .55, ballPos.z + hz * (12 + 5 * r)) }      // on the bowl wall the camera stays square behind the ball, however high it climbs
     const B1 = bosses[1], warn = !f && (B1.lie ? B1.lie.t < 2.8 : !B1.done && B1.atk === 'fire' && (B1.state === 'wind' || (B1.state === 'throw' && B1.t > .9))); panK += ((warn ? 1 : 0) - panK) * (1 - exp(-max(dt, .004) * 5))
-    if (f) { const P = bosses[1].p; vec.set(P.x - f.x, 0, P.z - f.z).normalize(); camPos.copy(f).addScaledVector(vec, -(11 + 3 * r)); camPos.y = f.y + 6 + 2 * r; lookAt.copy(P); lookAt.y = P.y + 22 }
+    if (f) { const P = bosses[1].p; vec.set(P.x - f.x, 0, P.z - f.z).normalize(); camPos.copy(f).addScaledVector(vec, -(arena ? 15 + 5 * r : 11 + 3 * r)); camPos.y = f.y + 6 + 2 * r + (arena ? 2 + 2.4 * r : 0); lookAt.copy(P); lookAt.y = P.y + (arena && aim ? 13 : 22) }
     if (hurt) { const h = hurt, P = B1.p, zoom = 1 - .14 * min(1, h.t / 1.8), w = h.t - .55; tmpA.set(h.dir.z, 0, -h.dir.x)
       if (h.k) { camPos.copy(h.at).addScaledVector(h.dir, -42 * zoom).addScaledVector(tmpA, 9); camPos.y = h.at.y - 15; lookAt.set(P.x, h.at.y + 9, P.z) }      // from down low behind the ball, looking up into his face
       else { camPos.copy(h.at).addScaledVector(tmpA, 48 * zoom).addScaledVector(h.dir, -12); camPos.y = h.at.y + 5; lookAt.copy(h.at).addScaledVector(h.dir, 3); lookAt.y += 9 }      // side on: the ball comes in from one edge of the picture
@@ -2971,12 +2973,19 @@ function draw(dt) {
     laneFire.forEach((m, i) => { m.visible = !!B && !!B.santa && !B.done && B.state === 'slam' && B.lanes[i] && state !== 'home'      // Santa breathes fire down the lanes he lit up
       if (m.visible) { const len = clamp(B.z - dist + 6, 12, 60); bossPose(m, 'jet', 5); pos(B.z - len / 2, LANES[i], m.position).y += .3; m.rotation.set(0, headingAt(B.z - len / 2) + PI / 2, 0); m.rotateX(-1.15); m.scale.set(len / (5 * BOSS_ART.jet), .8 + .3 * sin(time * 25 + i), 1) } })      // laid almost flat along the lane, so it reads from above
     if (bowl && bosses[1] && bosses[1].on) { const B1 = bosses[1], c = B1.p, lay = (m, yaw) => m.quaternion.setFromAxisAngle(UP, yaw + PI).multiply(quat2.setFromAxisAngle(vec2.set(1, 0, 0), -PI / 2)), face = m => m.rotation.set(0, Math.atan2(camera.position.x - m.position.x, camera.position.z - m.position.z), 0)
-      { const on = arena && (aim || (flight && !hurt && flight.t < .45)), th = aim ? aim.th0 + aim.ang : flight ? Math.atan2(flight.to.x - flight.from.x, flight.to.z - flight.from.z) : 0; sling3d.visible = !!on; slingBands.forEach(b => { b.visible = !!on })
+      if (!slingM) { slingM = modelFor({ k: 'sling' }); if (slingM) { scene.add(slingM); slingM.visible = false; const mx = slingM.userData.mixer = new THREE.AnimationMixer(slingM); slingM.userData.acts = {}; for (const cl of slingM.userData.model.clips) { const a = slingM.userData.acts[cl.name] = mx.clipAction(cl); a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true } slingM.userData.socket = slingM.getObjectByName('Snowball_Socket') } }
+      if (slingM) { const on = arena && (aim || (flight && !hurt && flight.t < .7)); slingM.visible = !!on
+        if (on) { const th = aim ? aim.th0 + aim.ang : Math.atan2(flight.to.x - flight.from.x, flight.to.z - flight.from.z), S = r / .56, f = aim ? aim.from : flight.from, U = slingM.userData, name = aim ? 'pullback' : 'release', act = U.acts[name]
+          slingM.scale.setScalar(S); slingM.position.copy(f).addScaledVector(vec.set(sin(th), 0, cos(th)), .36 * S); slingM.rotation.set(0, th, 0)
+          if (act) { if (U.now !== name) { for (const k in U.acts) U.acts[k].stop(); act.reset().play(); U.now = name } const u = aim ? min(1, aim.t / min(aim.T, .9)) : 0; act.time = aim ? act.getClip().duration * (1 - (1 - u) * (1 - u)) : min(act.getClip().duration, flight.t); U.mixer.update(0) }      // the band is drawn back quickly and held; the clip's own snap plays on release
+          slingM.updateMatrixWorld(true)
+          if (aim && U.socket) { U.socket.getWorldPosition(ball.position); ball.position.x += sin(time * 41) * .03 * r; ball.position.y += sin(time * 37) * .03 * r; shadow.position.copy(ball.position).setY(aim.from.y + .14) } } }
+      else { const on = arena && (aim || (flight && !hurt && flight.t < .45)), th = aim ? aim.th0 + aim.ang : flight ? Math.atan2(flight.to.x - flight.from.x, flight.to.z - flight.from.z) : 0; sling3d.visible = !!on; slingBands.forEach(b => { b.visible = !!on })
         if (on) { const S = 1.15 * r + .5, f = aim ? aim.from : flight.from; sling3d.scale.setScalar(S); sling3d.position.copy(f).addScaledVector(vec.set(sin(th), 0, cos(th)), 1.2 + r * .9); sling3d.rotation.set(0, th, 0); const snap = aim ? 0 : flight.t
           slingBands.forEach((b, i) => { const sx = i ? 1.15 : -1.15; tmpA.set(sx * S, 2.7 * S, 0).applyAxisAngle(UP, th).add(sling3d.position)      // each band runs from a fork tip to the ball; once it is loosed they whip forward and quiver
             if (aim) tmpB.copy(ball.position).addScaledVector(vec2.set(cos(th), 0, -sin(th)), sx * r * .75); else tmpB.set(sx * S * .25, 2.7 * S, (.9 * exp(-snap * 9) * cos(snap * 60)) * S).applyAxisAngle(UP, th).add(sling3d.position)
             b.position.copy(tmpA).add(tmpB).multiplyScalar(.5); b.lookAt(tmpB); b.scale.set(.09 * S, .2 * S, tmpA.distanceTo(tmpB)) }) } }
-      if (aim) { const th = aim.th0 + aim.ang; bossPose(arrow3d, 'arrow', 9); arrow3d.visible = true; arrow3d.position.copy(aim.from).addScaledVector(vec.set(sin(th), 0, cos(th)), 8 + r * 2.5); arrow3d.position.y += .6; lay(arrow3d, th); arrow3d.scale.setScalar(.55 + .45 * (1 - aim.t / aim.T))      // it shrinks as the time runs out
+      if (aim) { const th = aim.th0 + aim.ang; bossPose(arrow3d, 'arrow', 9); arrow3d.visible = true; arrow3d.position.copy(aim.from).addScaledVector(vec.set(sin(th), 0, cos(th)), 7 + r * 2.6); arrow3d.position.y += .6; lay(arrow3d, th); arrow3d.scale.setScalar(.55 + .45 * (1 - aim.t / aim.T))      // it shrinks as the time runs out
         bossPose(bull3d, 'target', 14); bull3d.visible = true; bull3d.position.copy(c).addScaledVector(vec.set(sin(aim.th0), 0, cos(aim.th0)), -18); bull3d.position.y = c.y + 14; bull3d.rotation.set(0, aim.th0 + PI, 0) }
       bombs.forEach((q, i) => { if (i > 2) return
         if (!q.done) { const u = 1 - q.t / q.T, tg = target3d[i], bm = bomb3d[i]; bossPose(tg, 'target', 4.6); tg.visible = true; q.wp ? tg.position.copy(q.wp).setY(q.wp.y + .3) : pos(q.z - 2.3, q.x, tg.position).y += .25; lay(tg, q.wp ? 0 : headingAt(q.z)); tg.scale.setScalar(.8 + .2 * sin(time * 14))

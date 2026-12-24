@@ -1765,8 +1765,9 @@ const sfx = {
   deer: n => { burst('bandpass', 380, 1.3, .45, 1.1, 0, 3000)      // the flock coming: a rising rush of air and a rattle of harness bells
     for (let i = 0; i < 6 + n * 2; i++) burst('highpass', 6500, 1, .1 + .05 * (i % 2), .07, .12 + i * .085) },
   swish: () => { burst('bandpass', 1500, 1.8, .55, .4, 0, 260); burst('highpass', 6500, 1, .12, .06, .03) },      // one going past your ear
-  ouch: () => { if (!audio || mute) return; if (!clips.ouch) { loadBowlClips(); sfx.roar(); return }
-    const src = audio.createBufferSource(), g = audio.createGain(); src.buffer = clips.ouch; g.gain.value = 2.3; src.connect(g).connect(audio.destination); src.start()
+  ouchNo: 0,
+  ouch: () => { if (!audio || mute) return; const mine = [clips.ow, clips.ahh].filter(Boolean), buf = mine.length ? mine[sfx.ouchNo++ % mine.length] : clips.ouch; if (!buf) { loadBowlClips(); sfx.roar(); return }      // the recorded "Ow!" and "Ahhh!" take turns; the built one is only a fallback
+    const src = audio.createBufferSource(), g = audio.createGain(); src.buffer = buf; g.gain.value = 2.3; src.connect(g).connect(audio.destination); src.start()
     if (musicGain && !save.musicOff) { const n = audio.currentTime; musicGain.gain.cancelScheduledValues(n); musicGain.gain.setValueAtTime(MUSIC_VOL * .3, n); musicGain.gain.linearRampToValueAtTime(MUSIC_VOL, n + 1.3) } },
   roar: () => { if (!audio || mute) return      // a monster's growl: a low rasp that drops and shudders
     const at = audio.currentTime, o = audio.createOscillator(), f = audio.createBiquadFilter(), g = audio.createGain(), l = audio.createOscillator(), lg = audio.createGain()
@@ -1826,7 +1827,7 @@ const BOWL_LOOP = 10.183990929705216
 const clips = {}, clipAsked = {}      // one-shot recordings: Santa's "OUCH!" and the victory carol
 function loadClip(name, file) { if (!audio || clips[name] || clipAsked[name]) return; clipAsked[name] = true; const bad = () => { clipAsked[name] = false }
   fetch(file).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => audio.decodeAudioData(b, buf => { clips[name] = buf }, bad)).catch(bad) }
-function loadBowlClips() { loadClip('coal', 'sfx-coal.mp3'); loadClip('hoho5', 'sfx-hoho5.mp3'); loadClip('ouch', 'sfx-ouch.mp3'); loadClip('victory', 'music-victory.mp3') }
+function loadBowlClips() { loadClip('coal', 'sfx-coal.mp3'); loadClip('hoho5', 'sfx-hoho5.mp3'); loadClip('ow', 'sfx-ow.mp3'); loadClip('ahh', 'sfx-ahh.mp3'); loadClip('ouch', 'sfx-ouch.mp3'); loadClip('victory', 'music-victory.mp3') }
 let victory = null
 function stopVictory() { if (victory) { try { victory.src.stop() } catch {} victory = null } }
 function playVictory() { if (!audio || !musicGain || !clips.victory || victory) return; const src = audio.createBufferSource(), g = audio.createGain(); src.buffer = clips.victory; g.gain.value = 2; src.connect(g).connect(musicGain); src.start(audio.currentTime + .9); victory = { src, until: audio.currentTime + .9 + clips.victory.duration }      // a beat after he is hit, so the "OUCH!" is heard first

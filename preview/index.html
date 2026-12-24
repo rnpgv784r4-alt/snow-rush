@@ -1359,10 +1359,11 @@ function toyFor(o) {
 const MODELS = { bear: { scale: 2 }, deer: { scale: 2.1 }, goat: { scale: 2 }, yeti: { scale: 2.5 }, reindeer: { scale: 2.6 },
   snowman: { scale: 2.5 }, toypenguin: { scale: 3.1 }, hpenguin: { scale: 3.1 }, seal: { scale: 2.5 }, mammoth: { scale: 1.9 }, sabre: { scale: 2.5 }, ski0: { scale: 1.9 }, ski1: { scale: 1.9 }, ski2: { scale: 1.9 }, elf: { scale: 1.55, clip: 'walk' },
   duck: { scale: 4 }, ragdoll: { scale: 1.8 }, teddy: { scale: 1.7 }, jack: { scale: 1.9 }, horse: { scale: 2.4 }, rover: { scale: 1.7 }, bat: { scale: 2.6 }, santa: { scale: 11 }, robot: { scale: 8.7 },
-  bus: { scale: 2.02 }, tent: { scale: 1.12 }, tent1: { scale: 1.12 }, sled0: { scale: 1.18 }, sled1: { scale: 1.85 }, car0: { scale: 1.85 }, car1: { scale: 1.59 }, car2: { scale: 1.46 }, car3: { scale: 2.38 }, car4: { scale: 1.72 }, tank: { scale: 2.81 }, sleigh: { scale: 2.4, clip: 'fly' }, icicles: { scale: 1, still: true }, claw: { scale: 1 }, sling: { scale: 1, still: true }, santaseat: { scale: .8, clip: 'drive' }, popcorn: { scale: 1.47 }, boat: { scale: 2.61 }, minecart: { scale: 3.24 }, sat: { scale: 2.06 }, gondola: { scale: 1.7 }, lift: { scale: 2.5, clip: 'sway' }, train: { scale: 0.97 } }
+  bus: { scale: 2.02 }, tent: { scale: 1.12 }, tent1: { scale: 1.12 }, sled0: { scale: 1.18 }, sled1: { scale: 1.85 }, car0: { scale: 1.85 }, car1: { scale: 1.59 }, car2: { scale: 1.46 }, car3: { scale: 2.38 }, car4: { scale: 1.72 }, tank: { scale: 2.81 }, sleigh: { scale: 2.4, clip: 'fly' }, icicles: { scale: 1, still: true }, benchdrum: { scale: 2.2, clip: 'work', lift: .66, join: true }, benchhorse: { scale: 2, clip: 'work', lift: .66, join: true }, benchtrain: { scale: 1.9, clip: 'work', lift: .66, join: true }, benchrobot: { scale: 2, clip: 'work', lift: .66, join: true }, benchgift: { scale: 2, clip: 'work', lift: .66, join: true }, claw: { scale: 1 }, sling: { scale: 1, still: true }, santaseat: { scale: .8, clip: 'drive' }, popcorn: { scale: 1.47 }, boat: { scale: 2.61 }, minecart: { scale: 3.24 }, sat: { scale: 2.06 }, gondola: { scale: 1.7 }, lift: { scale: 2.5, clip: 'sway' }, train: { scale: 0.97 } }
 const TOY_MODEL = { 'n-train': 'train', 'n-duck': 'duck', 'n-bear': 'teddy', 'n-jack': 'jack', 'n-horse': 'horse', doll: 'ragdoll', penguin: 'toypenguin' }
 const KIND_MODEL = { [BEAR]: 'bear', [DEER]: 'deer', [GOAT]: 'goat', [YETI]: 'yeti', [SNOWMAN]: 'snowman', [PENGUIN]: 'hpenguin', [SEAL]: 'seal', [MAMMOTH]: 'mammoth', [SABRE]: 'sabre', [ELF]: 'elf', [ROVER]: 'rover', [BAT]: 'bat', [TANK]: 'tank', [BUS]: 'bus', [TENT]: 'tent', [POPCORN]: 'popcorn', [BOAT]: 'boat', [MINECART]: 'minecart', [SAT]: 'sat', [GONDOLA]: 'gondola', [LIFT]: 'lift' }
-const modelId = o => typeof o.k === 'string' ? (o.k === 'fly' ? 'reindeer' : o.k) : o.k === SKIER ? 'ski' + o.i % 3 : o.k === CAR ? 'car' + o.i % 5 : o.k === SLED ? 'sled' + o.i % 2 : o.k === TENT && o.i % 2 ? 'tent1' : o.k === TOY ? TOY_MODEL[TOY_NAMES[o.i % TOY_NAMES.length]] : KIND_MODEL[o.k]
+const BENCH_MODEL = ['benchdrum', 'benchhorse', 'benchtrain', 'benchrobot', 'benchgift', 'benchdrum']      // which workbench pictures have a modelled elf to take their place; the rest follow as the models arrive
+const modelId = o => typeof o.k === 'string' ? (o.k === 'fly' ? 'reindeer' : o.k) : isBench(o) ? (o.gold ? undefined : BENCH_MODEL[(o.i + o.n) % 6]) : o.k === SKIER ? 'ski' + o.i % 3 : o.k === CAR ? 'car' + o.i % 5 : o.k === SLED ? 'sled' + o.i % 2 : o.k === TENT && o.i % 2 ? 'tent1' : o.k === TOY ? TOY_MODEL[TOY_NAMES[o.i % TOY_NAMES.length]] : KIND_MODEL[o.k]
 const FACES_YOU = new Set([SKIER, ELF, SNOWMAN, SEAL])      // these stand still and look up the hill at the ball
 const MODEL_CAP = 16
 let loaderReady = null
@@ -1391,8 +1392,14 @@ function fetchModel(id) {
     gltf.scene.traverse(n => { if (!n.isMesh) return
       const q = lit(n.material); n.material = n.isSkinnedMesh ? q.skin : q.plain; n.frustumCulled = false
       const g = n.geometry.clone(); g.computeBoundingBox(); const c = g.boundingBox.getCenter(new THREE.Vector3()); g.translate(-c.x, -c.y, -c.z); M.pieces.push({ g, c, m: q.plain })      // each part, centred, ready to be thrown
-      if (n.isSkinnedMesh && n.geometry.attributes.normal) { const key = n.skeleton.uuid + n.material.uuid; groups.has(key) ? groups.get(key).push(n) : groups.set(key, [n]) } })
+      if (n.isSkinnedMesh && n.geometry.attributes.normal) { const key = (M.join ? n.skeleton.bones[0].uuid + ':' + n.skeleton.bones.length : n.skeleton.uuid) + n.material.uuid; groups.has(key) ? groups.get(key).push(n) : groups.set(key, [n]) } })
     try { for (const list of groups.values()) if (list.length > 1) oneMesh(list) } catch {}      // if joining fails the separate parts still work
+    if (M.lift) for (const c of gltf.scene.children) c.position.y += M.lift      // a model whose origin is not at its feet is stood on the ground
+    if (M.join) try { gltf.scene.updateMatrixWorld(true); const by = new Map(), boned = n => { for (let q = n.parent; q; q = q.parent) if (q.isBone) return true; return false }      // props that never move (a bench, paint pots, a toy on the table) are joined into one mesh per material, so a bench costs a couple of draws, not dozens
+      gltf.scene.traverse(n => { if (n.isMesh && !n.isSkinnedMesh && !boned(n) && n.geometry.attributes.normal && n.geometry.attributes.uv) by.has(n.material) ? by.get(n.material).push(n) : by.set(n.material, [n]) })
+      for (const [mat, list] of by) { if (list.length < 2) continue; const P = [], Nn = [], U = []
+        for (const n of list) { const g = n.geometry.clone().applyMatrix4(n.matrixWorld).toNonIndexed(); P.push(...g.attributes.position.array); Nn.push(...g.attributes.normal.array); U.push(...g.attributes.uv.array); n.parent.remove(n) }
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); const one = new THREE.Mesh(g, mat); one.frustumCulled = false; gltf.scene.add(one) } } catch {}
     M.scene = gltf.scene; M.clips = gltf.animations; M.walk = M.still ? null : gltf.animations.find(a => a.name === M.clip) || gltf.animations.find(a => a.name === 'walk') || gltf.animations[0]; M.ready = true; repaint()
   }, undefined, () => {}))
 }
@@ -1431,7 +1438,7 @@ function toModels() {
       // nearest first: anything still shown as a picture or a block becomes its 3D model as soon as one is free
   for (const q of rivals) if (q.mesh && !q.out && !q.mesh.userData.model) { const m = modelFor({ k: 'sled' + q.n % 2 }); if (m) { m.position.copy(q.mesh.position); scene.remove(q.mesh); q.mesh = m; scene.add(m) } }      // the racers ride real snowmobiles
   for (const o of live) { if (!o.mesh || o.mesh.userData.model || o.bonk || !MODELS[modelId(o)]) continue; const m = modelFor(o); if (!m) continue
-    m.position.copy(o.mesh.position); m.rotation.y = headingAt(o.z) + (FACES_YOU.has(o.k) || (o.k === CAR && o.i % 3 === 0) ? PI : 0); scene.remove(o.mesh); o.mesh = m; scene.add(m) }
+    m.position.copy(o.mesh.position); m.rotation.y = headingAt(o.z) + (isBench(o) ? PI + (o.x > 0 ? -.45 : .45) : FACES_YOU.has(o.k) || (o.k === CAR && o.i % 3 === 0) ? PI : 0); scene.remove(o.mesh); o.mesh = m; scene.add(m) }
 }
 let modelTick = 0
 function repaint() {
@@ -1447,7 +1454,7 @@ function addMesh(o) {
   const bench = isBench(o) && !o.gold && new THREE.Mesh(); if (bench) { bossPose(bench, 'bench' + (o.i + o.n) % 6, o.k === LODGE ? 6.4 : 5.2); const lamp = new THREE.Mesh(benchLamp ??= merge([['box', .1, .9, .1, 0, .45, 0, '#3a2a1a'], ['cone', .7, .45, .7, 0, 1.08, 0, '#ffd27a'], ['box', .24, .24, .24, 0, .8, 0, '#fff3c0']]), flat); lamp.position.set(o.i % 2 ? 1.5 : -1.5, 1.5, .3); bench.add(lamp) }      // a little table lamp on every bench      // on the factory floor: elves at their workbenches, facing up the line
   const m = modelFor(o) || bench || (o.k === TOY || CARD_OF[o.k] ? toyFor(o) : paintedFor(o)) || new THREE.Mesh(g.hard, flat); if (m.material === flat && g.soft) m.add(new THREE.Mesh(g.soft, snowMat))
   pos(o.z, o.x, m.position).y += bank(o.x, o.z) - (abs(o.x) > 11 ? .25 : 0)
-  m.rotation.y = headingAt(o.z) + (o.x < -11 && !bench ? PI : 0)      // buildings turn their shop front to the road
+  m.rotation.y = headingAt(o.z) + (m.userData.model && bench ? PI + (o.x > 0 ? -.45 : .45) : o.x < -11 && !bench ? PI : 0)      // buildings turn their shop front to the road
   if (o.k === CAR && o.i % 3 === 0) m.rotation.y += PI
   if (m.userData.model && FACES_YOU.has(o.k)) m.rotation.y = headingAt(o.z) + PI
   o.mesh = m; scene.add(m); live.push(o)
@@ -1564,10 +1571,11 @@ function shards(mesh, power) {
 }
 function breakUp(o, power) {
   const M = o.mesh && o.mesh.userData.model
-  if (M) { for (const p of M.pieces) { vec2.copy(p.c).multiplyScalar(M.scale).applyAxisAngle(UP, o.mesh.rotation.y).add(o.mesh.position); fling('box', M.scale, M.scale, M.scale, vec2, 0, power, 1.7, p.g, p.m) }      // head, body, legs, scarf: each part flies off on its own
+  if (M) { const skip = Math.ceil(M.pieces.length / 26); let pi = 0; for (const p of M.pieces) { if (pi++ % skip) continue; vec2.copy(p.c).multiplyScalar(M.scale).applyAxisAngle(UP, o.mesh.rotation.y).add(o.mesh.position); fling('box', M.scale, M.scale, M.scale, vec2, 0, power, 1.7, p.g, p.m) }      // head, body, legs, scarf: each part flies off on its own
     puff(10, 2, 1.2); return }
   const m = o.mesh, painted = m && m.material !== flat && m.material.map
   if (painted) shards(m, power)
+  if (isBench(o)) { puff(16, 2.5, 1.6); return }      // a workbench bursts into its own small pieces, not a building's slabs
   if (!painted || m.children.length) shatter(partsFor(o), m.position, m.rotation.y, 1, power)      // buildings also throw the solid pieces of their core
   else puff(10, 2, 1.2)
 }
@@ -2235,6 +2243,7 @@ function smash(o) {
   o.hit = true; smashed++
   if (o.k === FIREWORK) { boost = 2.2; flashScreen(['#ff6fa3', '#ffe058', '#63cdbd', '#5fa8e8'][o.i % 4], .35); tell('FIREWORKS!  WHOOSH', 1); sfx.whoosh() }      // a crate of rockets goes off under the ball
   if ((o.k === SKIER || o.k === ELF) && random() < .35) sfx.scream()
+  if (isBench(o) && !o.gold) { burst('bandpass', 1400, 1.4, .45, .16); burst('highpass', 5000, 1, .18, .3, .03); thump(120, .35, .14) }      // a bench goes off with a pop
   if (o.gold) { goldMult = 3; flashScreen('#ffd24a', .35); sfx.coin() }
   if (o.burn) { s *= .9; combo = 0; flashScreen('#ff7a1f', .3); tell('HOT TOY!  IT WAS ON FIRE', 1.1) }
   reward(o.k, o.gold ? 'GOLD HOUSE ×3' : isBench(o) ? 'ELF WORKBENCH' : world === 'city' && o.z > townAt && o.k === HOUSE ? (o.n % 2 ? 'FIRE STATION' : 'APARTMENTS') : world === 'city' && o.z > townAt && o.k === LODGE ? 'OFFICE TOWER' : world === 'city' && o.k === CAR && o.n % 2 === 0 ? 'TAXI' : world === 'fair' && o.k === LODGE ? (o.n % 2 ? 'CAROUSEL' : 'CIRCUS TENT') : world === 'fair' && o.k === HOUSE ? (o.n % 2 ? 'TICKET BOOTH' : 'COCOA STALL') : o.k === HOUSE && world === 'candy' ? 'GINGERBREAD HOUSE' : o.k === HOUSE && world === 'pole' ? (o.n % 2 ? 'ELF HOME' : 'ELF WORKSHOP') : o.k === LODGE && world === 'candy' ? 'PAGODA' : o.k === LODGE && world === 'pole' ? "SANTA'S HALL" : o.k === SNOWMAN && world === 'candy' ? 'MOCHI' : o.k === HOUSE && mtn ? 'CABIN' : o.k === SHOP ? stores[o.n] : o.k === CAR && o.i % 2 === 0 ? 'SNOW VAN' : NAME[o.k])

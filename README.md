@@ -1,4 +1,4 @@
-# Snow Rush: Avalanche
+# Snowball Crush
 
 A 3D low-poly downhill game that runs in any modern browser, on phone or desktop.
 Steer a rolling snowball down twelve winding alpine courses, grow it on fresh powder, and smash

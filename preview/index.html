@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Snowball Rush preview</title>
-<meta name="claude:search" content="Snowball Rush is a 3D low-poly downhill arcade game. You steer a rolling snowball down nine winding alpine courses, stay on fresh powder to grow it from a small ball into a road-filling avalanche, and smash snowmen, trees, cars, houses and ski lodges into flying debris for combo points. Chase camera, blue mountain sky, hills, sharp turns, ramps and speed boosts; similar to boulder-rolling rampage games.">
+<title>Snowball Crush preview</title>
+<meta name="claude:search" content="Snowball Crush is a 3D low-poly downhill arcade game. You steer a rolling snowball down nine winding alpine courses, stay on fresh powder to grow it from a small ball into a road-filling avalanche, and smash snowmen, trees, cars, houses and ski lodges into flying debris for combo points. Chase camera, blue mountain sky, hills, sharp turns, ramps and speed boosts; similar to boulder-rolling rampage games.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -119,7 +119,7 @@ button:disabled{opacity:.4}
     </div>
   </div>
   <div id="veil"></div>
-  <div id="logo"><img src="logo.png" alt="Snowball Rush"></div>
+  <div id="logo"><img src="logo.png" alt="Snowball Crush"></div>
   <div id="board" hidden></div>
   <div id="report" hidden></div>
   <div id="top">
@@ -147,7 +147,7 @@ button:disabled{opacity:.4}
 addEventListener('error', e => {
   if (window.gameRunning || (e.target && e.target !== window && e.target.tagName !== 'SCRIPT')) return      // only a failed script matters; a missing font does not
   const box = document.getElementById('fatal'); box.hidden = false
-  box.textContent = 'SNOWBALL RUSH COULD NOT START ON THIS DEVICE. ' + (window.THREE ? 'IT NEEDS 3D GRAPHICS (WEBGL), WHICH THIS BROWSER HAS TURNED OFF OR DOES NOT SUPPORT.' : 'THE 3D LIBRARY DID NOT LOAD. CHECK YOUR CONNECTION AND RELOAD.') + ' [' + (e.message || 'load error') + ']'
+  box.textContent = 'SNOWBALL CRUSH COULD NOT START ON THIS DEVICE. ' + (window.THREE ? 'IT NEEDS 3D GRAPHICS (WEBGL), WHICH THIS BROWSER HAS TURNED OFF OR DOES NOT SUPPORT.' : 'THE 3D LIBRARY DID NOT LOAD. CHECK YOUR CONNECTION AND RELOAD.') + ' [' + (e.message || 'load error') + ']'
 }, true)
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -2035,11 +2035,11 @@ function flashScreen(colr, strength) {
 // One small public table holds every player's runs. The key below is a publishable key: it can only
 // read scores and add new ones, so it is safe to ship in the page.
 // Sharing, and the tip about adding the game to the Home Screen
-const SHARE_URL = 'https://rnpgv784r4-alt.github.io/snow-rush/', SHARE_TEXT = 'Snowball Rush: roll a snowball downhill, grow it huge and smash cars, houses and even Santa\'s workshop. Free to play:'
+const SHARE_URL = 'https://rnpgv784r4-alt.github.io/snow-rush/', SHARE_TEXT = 'Snowball Crush: roll a snowball downhill, grow it huge and smash cars, houses and even Santa\'s workshop. Free to play:'
 function toast(msg) { const tip = $('tip'), was = tip.textContent; tip.textContent = msg; setTimeout(() => { if (tip.textContent === msg) tip.textContent = was }, 2600) }
 $('share').onclick = async () => {
   sfx.click()
-  try { if (navigator.share) { await navigator.share({ title: 'Snowball Rush', text: SHARE_TEXT, url: SHARE_URL }); return } } catch (e) { if (e && e.name === 'AbortError') return }      // closing the share sheet is not an error
+  try { if (navigator.share) { await navigator.share({ title: 'Snowball Crush', text: SHARE_TEXT, url: SHARE_URL }); return } } catch (e) { if (e && e.name === 'AbortError') return }      // closing the share sheet is not an error
   try { await navigator.clipboard.writeText(SHARE_TEXT + ' ' + SHARE_URL); toast('LINK COPIED · PASTE IT ANYWHERE') } catch { toast('SHARE THIS LINK: ' + SHARE_URL.replace('https://', '')) }
 }
 const standalone = () => navigator.standalone === true || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches

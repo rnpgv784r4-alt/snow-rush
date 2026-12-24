@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Snowball Rush</title>
-<meta name="claude:search" content="Snowball Rush is a 3D low-poly downhill arcade game. You steer a rolling snowball down nine winding alpine courses, stay on fresh powder to grow it from a small ball into a road-filling avalanche, and smash snowmen, trees, cars, houses and ski lodges into flying debris for combo points. Chase camera, blue mountain sky, hills, sharp turns, ramps and speed boosts; similar to boulder-rolling rampage games.">
+<title>Snowball Crush</title>
+<meta name="claude:search" content="Snowball Crush is a 3D low-poly downhill arcade game. You steer a rolling snowball down nine winding alpine courses, stay on fresh powder to grow it from a small ball into a road-filling avalanche, and smash snowmen, trees, cars, houses and ski lodges into flying debris for combo points. Chase camera, blue mountain sky, hills, sharp turns, ramps and speed boosts; similar to boulder-rolling rampage games.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -119,7 +119,7 @@ button:disabled{opacity:.4}
     </div>
   </div>
   <div id="veil"></div>
-  <div id="logo"><img src="logo.png" alt="Snowball Rush"></div>
+  <div id="logo"><img src="logo.png" alt="Snowball Crush"></div>
   <div id="board" hidden></div>
   <div id="report" hidden></div>
   <div id="top">
@@ -147,7 +147,7 @@ button:disabled{opacity:.4}
 addEventListener('error', e => {
   if (window.gameRunning || (e.target && e.target !== window && e.target.tagName !== 'SCRIPT')) return      // only a failed script matters; a missing font does not
   const box = document.getElementById('fatal'); box.hidden = false
-  box.textContent = 'SNOWBALL RUSH COULD NOT START ON THIS DEVICE. ' + (window.THREE ? 'IT NEEDS 3D GRAPHICS (WEBGL), WHICH THIS BROWSER HAS TURNED OFF OR DOES NOT SUPPORT.' : 'THE 3D LIBRARY DID NOT LOAD. CHECK YOUR CONNECTION AND RELOAD.') + ' [' + (e.message || 'load error') + ']'
+  box.textContent = 'SNOWBALL CRUSH COULD NOT START ON THIS DEVICE. ' + (window.THREE ? 'IT NEEDS 3D GRAPHICS (WEBGL), WHICH THIS BROWSER HAS TURNED OFF OR DOES NOT SUPPORT.' : 'THE 3D LIBRARY DID NOT LOAD. CHECK YOUR CONNECTION AND RELOAD.') + ' [' + (e.message || 'load error') + ']'
 }, true)
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -2052,11 +2052,11 @@ function flashScreen(colr, strength) {
 // One small public table holds every player's runs. The key below is a publishable key: it can only
 // read scores and add new ones, so it is safe to ship in the page.
 // Sharing, and the tip about adding the game to the Home Screen
-const SHARE_URL = 'https://rnpgv784r4-alt.github.io/snow-rush/', SHARE_TEXT = 'Snowball Rush: roll a snowball downhill, grow it huge and smash cars, houses and even Santa\'s workshop. Free to play:'
+const SHARE_URL = 'https://rnpgv784r4-alt.github.io/snow-rush/', SHARE_TEXT = 'Snowball Crush: roll a snowball downhill, grow it huge and smash cars, houses and even Santa\'s workshop. Free to play:'
 function toast(msg) { const tip = $('tip'), was = tip.textContent; tip.textContent = msg; setTimeout(() => { if (tip.textContent === msg) tip.textContent = was }, 2600) }
 $('share').onclick = async () => {
   sfx.click()
-  try { if (navigator.share) { await navigator.share({ title: 'Snowball Rush', text: SHARE_TEXT, url: SHARE_URL }); return } } catch (e) { if (e && e.name === 'AbortError') return }      // closing the share sheet is not an error
+  try { if (navigator.share) { await navigator.share({ title: 'Snowball Crush', text: SHARE_TEXT, url: SHARE_URL }); return } } catch (e) { if (e && e.name === 'AbortError') return }      // closing the share sheet is not an error
   try { await navigator.clipboard.writeText(SHARE_TEXT + ' ' + SHARE_URL); toast('LINK COPIED · PASTE IT ANYWHERE') } catch { toast('SHARE THIS LINK: ' + SHARE_URL.replace('https://', '')) }
 }
 const standalone = () => navigator.standalone === true || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches
@@ -2365,7 +2365,15 @@ function arenaStep(dt) {
   if (rho > lip) { A.p.x = c.x + rx / rho * lip; A.p.z = c.z + rz / rho * lip
     if (vr > 0) { if (vr > 9 && A.air <= 0) { A.air = .01; A.vy = min(27, vr * 1.2 + 6); score += 750; feed('BIG AIR', 750); tell('BIG AIR!', 1.1); sfx.whoosh(); shake = max(shake, .4) }      // over the lip with speed to spare: up it goes, and back down into the bowl
       A.vx -= 1.75 * vr * rx / rho; A.vz -= 1.75 * vr * rz / rho } }
-  if (rho < 13 && !B.done && vr < 0) { A.vx -= 1.7 * vr * rx / rho; A.vz -= 1.7 * vr * rz / rho; shake = max(shake, .35); thump(60, .4, .25); if (notice < .2) tell('OFF HIS BOOTS!', .8) }      // Santa's boots are in the way
+  if (B.lie) { const Lq = B.lie; Lq.t += dt
+    if (!B.down && Lq.t > 1.45) { B.down = true; shake = 1; flashScreen('#ffffff', .5); thump(32, .9, 1.1); burst('lowpass', 300, .8, .7, .9); sfx.land(); tell('TIMBER!  TAKE A VICTORY LAP', 3)      // he hits the ice: the whole bowl jumps
+      for (let k = 0; k <= 8; k++) for (const sd of [-1, 1]) { vec.set(c.x + Lq.x * Lq.len * k / 8 - Lq.z * sd * Lq.rad, bowl.floor + 2, c.z + Lq.z * Lq.len * k / 8 + Lq.x * sd * Lq.rad); cloud(vec, 6, 8, 7, 6) }      // snow thrown up all along both sides of him
+      for (const o of live) { if (o.hit || !o.mesh || !PTS[o.k]) continue; const w = o.wp ??= pos(o.z, o.x, new THREE.Vector3()), ox = w.x - c.x, oz = w.z - c.z, al = clamp(ox * Lq.x + oz * Lq.z, -2, Lq.len); if (Math.hypot(ox - Lq.x * al, oz - Lq.z * al) < Lq.rad) { o.hit = true; breakUp(o, 1.4) } }      // anything he lands on is flattened
+      if (A.air <= 0) { A.air = .01; A.vy = 9 } }
+    if (B.down) { const px0 = A.p.x - c.x, pz0 = A.p.z - c.z, al = clamp(px0 * Lq.x + pz0 * Lq.z, -2, Lq.len), qx = px0 - Lq.x * al, qz = pz0 - Lq.z * al, dq = Math.hypot(qx, qz) || .01, need = Lq.rad + rb * .8      // his body lies across the bowl: the ball rolls round it and bumps off it
+      if (dq < need) { A.p.x += qx / dq * (need - dq); A.p.z += qz / dq * (need - dq); const vn = (A.vx * qx + A.vz * qz) / dq; if (vn < 0) { A.vx -= 1.5 * vn * qx / dq; A.vz -= 1.5 * vn * qz / dq; if (vn < -8) { shake = max(shake, .25); thump(70, .3, .2) } }
+        rx = A.p.x - c.x; rz = A.p.z - c.z; rho = Math.hypot(rx, rz) || .01 } } }
+  if (rho < 13 && !B.down && vr < 0) { A.vx -= 1.7 * vr * rx / rho; A.vz -= 1.7 * vr * rz / rho; shake = max(shake, .35); thump(60, .4, .25); if (notice < .2) tell('OFF HIS BOOTS!', .8) }      // Santa's boots are in the way
   if (A.air > 0) { A.air += A.vy * dt; A.vy -= 30 * dt; if (A.air <= 0) { A.air = 0; A.vy = 0; sfx.land(); puff(18, 3 + rb, 1.4); shake = max(shake, .3) } }
   A.p.y = bowl.y + bowlBank(R0 - min(rho, lip)); speed = Math.hypot(A.vx, A.vz); air = A.air
   if (speed > 5) { const k = 1 - exp(-dt * 2.4), n = speed; A.hx += (A.vx / n - A.hx) * k; A.hz += (A.vz / n - A.hz) * k; const hn = Math.hypot(A.hx, A.hz) || 1; A.hx /= hn; A.hz /= hn }      // the camera swings round behind the ball's travel, gently, so the thumb's directions stay steady
@@ -2376,7 +2384,7 @@ function arenaStep(dt) {
     if (o.k === RAMP) { if (o.aim && clock > (o.cool || 0) && !B.done) { o.cool = clock + 5; startAim() } continue }
     if (!PTS[o.k]) continue
     if (s >= REQ[o.k]) smash(o); else { bonk(o); A.vx *= -.5; A.vz *= -.5 } }
-  if (clock > A.refill) { A.refill = clock + 25; for (const o of items) if (o.z >= bowl.z0 && (o.hit || o.bonk) && PTS[o.k] && o.k !== BOOST && o.k !== RAMP) { o.hit = o.bonk = false; if (!o.mesh) addMesh(o) } }      // fresh toys, so there is always snow to win back
+  if (clock > A.refill && !B.done) { A.refill = clock + 25; for (const o of items) if (o.z >= bowl.z0 && (o.hit || o.bonk) && PTS[o.k] && o.k !== BOOST && o.k !== RAMP) { o.hit = o.bonk = false; if (!o.mesh) addMesh(o) } }      // fresh toys, so there is always snow to win back
   for (let i = live.length - 1; i >= 0; i--) { const o = live[i]; if (o.hit) { scene.remove(o.mesh); o.mesh = null; live.splice(i, 1) } }
   // Santa, in the middle
   if (!B.done) { B.t -= dt
@@ -2421,7 +2429,8 @@ function flightStep(dt) {
   if ((flight.t += dt) < flight.T) return
   const B = bosses[1], C = COURSES[level]
   if (flight.hit) { B.hp--; B.state = 'dizzy'; B.t = 1.6; shake = .8; flashScreen('#ffffff', .4); thump(45, .7, .5); sfx.roar(); score += 5000; feed('DIRECT HIT', 5000)
-    if (B.hp <= 0) { B.done = true; B.end = 2.8; B.fall = 2; score += 20000; smashed++; feed('SANTA', 20000); tell('SANTA IS DOWN!', 2.6); bombs = []; flock = [] }
+    if (B.hp <= 0) { B.done = true; B.end = arena ? 11 : 2.8; B.fall = 2; if (arena) { const yaw = Math.atan2(flight.from.x - B.p.x, flight.from.z - B.p.z); B.lie = { yaw, x: -sin(yaw), z: -cos(yaw), len: 58, rad: 13, t: 0 } }      // in the bowl he topples over backwards, away from the ball, and stays where he lands
+      score += 20000; smashed++; feed('SANTA', 20000); tell('SANTA IS DOWN!', 2.6); bombs = []; flock = [] }
     else tell(B.hp + (B.hp > 1 ? ' MORE HITS!' : ' MORE HIT!'), 1.4) }
   else { tell('MISSED!', 1.2); sfx.bonk() }
   if (arena) { const A = arena, rx = A.p.x - bowl.c.x, rz = A.p.z - bowl.c.z, rho = Math.hypot(rx, rz) || 1; A.vx = -rz / rho * 20; A.vz = rx / rho * 20; A.air = 5; A.vy = 0; flight = null; return }      // it bounces back to where it launched from, rolling on round the bowl
@@ -2822,7 +2831,7 @@ function draw(dt) {
     if (!f && arena) { const A = arena, hn = Math.hypot(A.hx, A.hz) || 1, hx = A.hx / hn, hz = A.hz / hn      // the usual chase view, behind wherever the ball is heading
       camPos.set(ballPos.x - hx * back, 0, ballPos.z - hz * back); const cr = Math.hypot(camPos.x - c.x, camPos.z - c.z), want = max(ballPos.y + up + air * .6, bowl.y + bowlBank(bowl.R - min(cr, bowl.R + 24)) + 2.5 + r)
       camY = camY === null ? want : camY + (want - camY) * (1 - exp(-max(dt, .004) * 7)); camPos.y = camY; lookAt.set(ballPos.x + hx * (12 + 5 * r), ballPos.y - 2.4 - r * 1.3 + air * .55, ballPos.z + hz * (12 + 5 * r)) }      // on the bowl wall the camera stays square behind the ball, however high it climbs
-    const B1 = bosses[1], warn = !f && !B1.done && B1.atk === 'fire' && (B1.state === 'wind' || (B1.state === 'throw' && B1.t > .9)); panK += ((warn ? 1 : 0) - panK) * (1 - exp(-max(dt, .004) * 5))
+    const B1 = bosses[1], warn = !f && (B1.lie ? B1.lie.t < 2.8 : !B1.done && B1.atk === 'fire' && (B1.state === 'wind' || (B1.state === 'throw' && B1.t > .9))); panK += ((warn ? 1 : 0) - panK) * (1 - exp(-max(dt, .004) * 5))
     if (f) { const P = bosses[1].p; vec.set(P.x - f.x, 0, P.z - f.z).normalize(); camPos.copy(f).addScaledVector(vec, -(11 + 3 * r)); camPos.y = f.y + 6 + 2 * r; lookAt.copy(P); lookAt.y = P.y + 22 }
     else if (panK > .01) { const P = B1.p; vec.set(P.x - ballPos.x, 0, P.z - ballPos.z).normalize(); const far = Math.hypot(P.x - ballPos.x, P.z - ballPos.z); tmpB.copy(ballPos).addScaledVector(vec, -(16 + 4 * r + max(0, 45 - far) * .5)); tmpB.y = ballPos.y + 9 + 2 * r; camPos.lerp(tmpB, panK); tmpA.copy(ballPos).lerp(P, .35); tmpA.y = ballPos.y + r + (P.y + 26 - ballPos.y) * .42; lookAt.lerp(tmpA, panK) }      // far enough back that the ball and Santa are both in the picture, however close to him it is      // as he draws breath for HO-HO-HO the camera pulls back to show the ball and him together
   }
@@ -2856,7 +2865,7 @@ function draw(dt) {
       coinMesh.setColorAt(i, col.setScalar(.72 + .28 * face + 1.4 * max(0, face - .93) / .07 * .5)) }); coinMesh.instanceMatrix.needsUpdate = true; if (coinMesh.instanceColor) coinMesh.instanceColor.needsUpdate = true }
   for (const m of goldMats) m.color.setScalar(1 + .16 * sin(time * 5))      // gold shimmers
   if (world === 'shop') {
-    const B = bowl && bowl.shown ? (bosses[1].on && (!bosses[1].done || bosses[1].fall > 0) ? bosses[1] : null) : bosses.find(b => b.on && (!b.done || b.fall > 0)); boss3d.visible = !!B && state !== 'home'      // in the bowl there is only Santa
+    const B = bowl && bowl.shown ? (bosses[1].on && (!bosses[1].done || bosses[1].fall > 0 || bosses[1].lie) ? bosses[1] : null) : bosses.find(b => b.on && (!b.done || b.fall > 0)); boss3d.visible = !!B && state !== 'home'      // in the bowl there is only Santa
     // 3D bosses take over from the painted ones once their models have loaded. A model with its own clips (wind-up, slam, dizzy, defeat) plays them; one with only a walk is posed by leaning it.
     for (const id of ['robot', 'santa']) if (!boss3ds[id] && bosses.some(b => b.on && !!b.santa === (id === 'santa'))) { const m = modelFor({ k: id }); if (m) { boss3ds[id] = m; m.visible = false; scene.add(m)
         const mixer = m.userData.mixer; mixer.stopAllAction(); m.userData.acts = {}; for (const c of m.userData.model.clips) m.userData.acts[c.name] = mixer.clipAction(c); m.userData.now = null } }
@@ -2871,8 +2880,8 @@ function draw(dt) {
         const own = !!A[want]      // no clip of its own for this state: lean the whole figure instead
         if (B.bowl) { b3.position.copy(B.p); b3.position.y += wind ? 1.5 : 0; b3.scale.setScalar((b3.userData.s0 ??= b3.scale.x) * 3) }      // in the bowl he stands in the middle, enormous, turning to watch the ball
         else pos(B.z, B.x, b3.position).y += (wind && !own ? 1.4 : 0) + (own ? 0 : abs(sin(clock * 3.2)) * .35)
-        b3.rotation.set(0, B.bowl ? (arena && B.atk === 'fire' && B.state === 'throw' ? B.phi : Math.atan2(ballPos.x - B.p.x, ballPos.z - B.p.z)) : headingAt(B.z) + PI, 0); if (!own) { b3.rotateX(B.done ? -(2 - B.fall) * .6 : wind ? -.3 : slam ? .42 : 0); b3.rotateZ(dizzy ? sin(clock * 9) * .28 : sin(clock * 2.1) * .04) }
-        if (B.done && B.fall < (own ? .15 : .9)) { B.broke = true; const M = b3.userData.model      // beaten: he comes apart piece by piece
+        b3.rotation.set(0, B.bowl ? (B.lie ? B.lie.yaw : arena && B.atk === 'fire' && B.state === 'throw' ? B.phi : Math.atan2(ballPos.x - B.p.x, ballPos.z - B.p.z)) : headingAt(B.z) + PI, 0); if (!own) { b3.rotateX(B.done ? -(2 - B.fall) * .6 : wind ? -.3 : slam ? .42 : 0); b3.rotateZ(dizzy ? sin(clock * 9) * .28 : sin(clock * 2.1) * .04) }
+        if (B.done && !B.lie && B.fall < (own ? .15 : .9)) { B.broke = true; const M = b3.userData.model      // beaten: he comes apart piece by piece
           for (const p of M.pieces) { const k = b3.scale.x; vec2.copy(p.c).multiplyScalar(k).applyAxisAngle(UP, b3.rotation.y).add(b3.position); fling('box', k, k, k, vec2, 0, 2.2, 2.6, p.g, p.m) } } } }
     if (B && !b3) { if (B.done) B.fall -= dt
       const pose = B.done || B.state === 'dizzy' ? 'dizzy' : B.state === 'wind' ? 'up' : B.state === 'slam' ? (B.santa ? 'throw' : 'slam') : B.state === 'throw' ? 'throw' : 'idle'

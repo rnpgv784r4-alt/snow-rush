@@ -573,7 +573,7 @@ const THEMES = {
 }
 const sunLight = new THREE.DirectionalLight(0xffe6c2, .95)      // warm key light
 sunLight.position.copy(SUN); scene.add(sunLight)
-let quality = min(devicePixelRatio, 2), slow = 0      // rendering resolution; stepped down automatically if the device can't keep up
+let quality = min(devicePixelRatio, matchMedia('(pointer: coarse)').matches ? 1.5 : 2), slow = 0      // rendering resolution; stepped down automatically if the device can't keep up
 function resize() {
   renderer.setPixelRatio(quality)
   renderer.setSize(innerWidth, innerHeight, false)
@@ -2739,6 +2739,7 @@ function update(dt) {
 // ───────────────────────── main loop ─────────────────────────
 function frame(now) {
   requestAnimationFrame(frame)      // asked for first: whatever goes wrong in one frame, the next still comes
+  if (now - last < (state === 'play' ? 12 : 28)) return      // to keep phones cool: never more than 60 pictures a second in play (fast screens offer 120), and 30 behind the menus
   const raw = (now - last) / 1000 || 0
   if (state === 'play' && raw < .2) {      // more than a second's worth of frames slower than 40 a second: step the resolution down
     slow = raw > .025 ? slow + 1 : max(0, slow - .25)
@@ -2778,7 +2779,7 @@ function draw(dt) {
     o.mesh.rotation.y = along ? headingAt(o.z) + ((o.k === CAR && o.i % 3 === 0) || o.k === TANK || (o.k === SKIER && !model) ? PI : 0) : model ? headingAt(o.z) - (o.dir || 1) * PI / 2 : headingAt(o.z) + (o.mesh.material === flat ? 0 : PI) }
   for (const o of live) if ([DEER, BEAR, GOAT, YETI, TOY, ROVER, SAT, UFO, PENGUIN, BAT, MAMMOTH, SABRE].includes(o.k) && !o.bonk) {
     pos(o.z, o.x, o.mesh.position).y += bank(o.x, o.z)
-    if (o.mesh.userData.model) { o.mesh.rotation.y = o.k === YETI || o.k === SABRE ? headingAt(o.z) + PI : o.k === BAT ? headingAt(o.z) + PI + o.dir * PI / 4 : headingAt(o.z) - o.dir * PI / 2; if (o.k === BAT) o.mesh.position.y += 1.3 + .5 * sin(time * 5 + o.i); if (o.k === SAT) o.mesh.position.y += 2.6 + .4 * sin(time * 2 + o.i); continue }      // real models walk on their own legs
+    if (o.mesh.userData.model) { o.mesh.rotation.y = o.k === YETI || o.k === SABRE ? headingAt(o.z) + PI : o.k === BAT ? headingAt(o.z) + PI + o.dir * .25 : headingAt(o.z) - o.dir * PI / 2; if (o.k === BAT) o.mesh.position.y += 1.3 + .5 * sin(time * 5 + o.i); if (o.k === SAT) o.mesh.position.y += 2.6 + .4 * sin(time * 2 + o.i); continue }      // real models walk on their own legs
     if (o.k === YETI) { o.mesh.rotation.y = headingAt(o.z) + PI; o.mesh.rotation.z = sin(time * 4) * .08; continue }      // faces up the hill, arms raised
     o.mesh.rotation.y = o.mesh.material !== flat || o.k === BAT ? headingAt(o.z) : headingAt(o.z) - o.dir * PI / 2      // painted figures always face up the hill, and a bat always shows its full wingspan
     if (o.k === BAT) { o.mesh.position.y += .9 + .5 * sin(time * 5 + o.i); o.mesh.scale.x = .75 + .25 * sin(time * 16 + o.i); continue }      // flapping

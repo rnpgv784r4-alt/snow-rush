@@ -235,6 +235,7 @@ const RING = 402, bowlH = q => 20.8 * ((30 - clamp(q, -25, 30)) / 55) ** 2, bowl
 let shells = [], toldTank = false      // tank shells in flight
 let bowlCut = null, panK = 0
 let twin = null      // the other half of a ball the robot's lasers have cut in two
+let fallOff = null      // on Knife Ridge, rolling off the ridge is the end of the run: the ball slides away down the flank
 let hurt = null, hurtNo = 0      // a short close-up of the snowball hitting Santa, from one of two angles, taken in turn
 let arena = null      // the Snow Bowl is free-roaming: the ball rolls anywhere on the bowl wall, steered by turning, with Santa in the middle
 let cut = null      // the scoop cutscene: Santa's sleigh grabs the ball with a claw, bursts through the roof and drops it in the Snow Bowl
@@ -453,7 +454,7 @@ function populate(L) {
   // gold coins are rare: a handful per course, one at a time, each in a different spot every run
   for (let z = 260 + R() * 160; z < C.len - 140; z += 300 + R() * 260) { if (C.mtn && (blocked(z) || blocked(z + 10))) continue
     coins.push({ z, x: (R() - .5) * 12, got: false }) }
-  if (slingM) slingM.visible = false; arena = null; hurt = null; stopVictory(); twin = null; thumb = null; showStick(); shells = []; toldTank = false; belts = []; mallets = []; bosses = []; coals = []; bowl = aim = flight = cut = null; bombs = []
+  if (slingM) slingM.visible = false; fallOff = null; arena = null; hurt = null; stopVictory(); twin = null; thumb = null; showStick(); shells = []; toldTank = false; belts = []; mallets = []; bosses = []; coals = []; bowl = aim = flight = cut = null; bombs = []
   if (C.world === 'shop') {
     { const z0 = C.len - RING, c = new THREE.Vector3(); for (let i = z0; i < C.len; i++) { c.x += px[i] / RING; c.z += pz[i] / RING }
       world = 'shop'; bowl = { z0, R: RING / (2 * PI), c, y: py[z0], inS: 1 }
@@ -2529,6 +2530,8 @@ function update(dt) {
   if (aim) return aimStep(dt)
   if (flight) return flightStep(dt)
   if (arena) return arenaStep(dt)
+  if (fallOff) { const F = fallOff; F.t += dt; x += F.side * (7 + F.t * 20) * dt; speed *= exp(-dt * 1.5); shake = max(shake, .12); if (random() < .5) puff(1, 1, 1.4)      // no way back: it tumbles down the mountainside
+    if (F.t > 1.6) { fallOff = null; s = 0; overTitle = 'WIPED OUT!'; store(); mode('over'); sfx.bonk() } return }
   const C = COURSES[level], zi = min(N - 1, floor(dist)), bend = kap[zi] * (bowl && dist > bowl.z0 - 30 ? 0 : 1),      // the ring never straightens, so it pulls outward only gently
   grade = clamp(gr[zi], C.coaster ? -.05 : 0, C.coaster ? .5 : .2), rb = RADIUS * s
   clock += dt
@@ -2568,7 +2571,8 @@ function update(dt) {
   wind = 0
   if (mtn && rid[zi] > 0 && !air) {
     if (C.wind) { wind = 5.5 * sin(clock * .8) * rid[zi] * (C.coaster && grade > .2 ? .3 : 1); x += wind * dt }
-    if (rid[zi] > .6 && abs(x) > 7.2) {
+    if (C.coaster && rid[zi] > .6 && abs(x) > 7.2) { fallOff = { t: 0, side: sign(x) }; combo = 0; shake = .5; flashScreen('#ffffff', .35); tell('OFF THE RIDGE!', 1.6); sfx.whoosh(); sfx.scream?.() }
+    else if (rid[zi] > .6 && abs(x) > 7.2) {
       s *= .75; speed *= .45; x = 0; v = 0; combo = 0; shake = .45
       flashScreen('#ffffff', .6); tell('FELL OFF THE RIDGE!', 1.3); sfx.bonk(); puff(20, 3, 1.6)
     }

@@ -259,10 +259,12 @@ let shake = 0, notice = 0, roll = 0, pulse = 0
 let keys = {}, finger = null, side = 0
 let thumb = null      // the Snow Bowl's thumb-thumb: where the thumb went down, and how far it has been dragged from there
 const stickRing = document.createElement('div'), stickKnob = document.createElement('div')
-stickRing.style.cssText = 'position:fixed;width:124px;height:124px;margin:-62px 0 0 -62px;border-radius:50%;border:3px solid rgba(255,255,255,.55);background:rgba(20,30,70,.22);pointer-events:none;z-index:6;display:none'
-stickKnob.style.cssText = 'position:fixed;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:rgba(255,210,74,.9);box-shadow:0 2px 8px rgba(0,0,0,.4);pointer-events:none;z-index:7;display:none'
+stickRing.style.cssText = 'position:fixed;width:156px;height:156px;margin:-78px 0 0 -78px;border-radius:50%;border:4px solid rgba(255,255,255,.75);background:radial-gradient(circle,rgba(20,30,70,.5) 0 40%,rgba(20,30,70,.28) 41% 100%);box-shadow:0 4px 14px rgba(0,0,0,.35),inset 0 0 0 10px rgba(255,255,255,.08);pointer-events:none;z-index:6;display:none'
+stickKnob.style.cssText = 'position:fixed;width:72px;height:72px;margin:-36px 0 0 -36px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3b8,#ffd24a 45%,#d98a12);border:3px solid rgba(120,60,0,.6);box-shadow:0 5px 12px rgba(0,0,0,.5);pointer-events:none;z-index:7;display:none'
 document.body.append(stickRing, stickKnob)
-const showStick = () => { const on = !!thumb && !!arena && state === 'play'; stickRing.style.display = stickKnob.style.display = on ? 'block' : 'none'; if (on) { stickRing.style.left = thumb.ox + 'px'; stickRing.style.top = thumb.oy + 'px'; stickKnob.style.left = thumb.ox + thumb.x * 52 + 'px'; stickKnob.style.top = thumb.oy + thumb.y * 52 + 'px' } }
+const stickAt = () => [innerWidth / 2, innerHeight - 150], STICK = 58      // the joystick sits in one place, at the bottom of the screen, for the whole bowl fight
+const showStick = () => { const on = !!arena && !cut && !aim && !flight && state === 'play'; stickRing.style.display = stickKnob.style.display = on ? 'block' : 'none'; if (on) { const [bx, by] = stickAt(); stickRing.style.left = bx + 'px'; stickRing.style.top = by + 'px'; stickKnob.style.left = bx + (thumb ? thumb.x : 0) * STICK + 'px'; stickKnob.style.top = by + (thumb ? thumb.y : 0) * STICK + 'px'; stickKnob.style.transform = thumb ? 'scale(1.1)' : '' } }
+const stickMove = e => { let dx = (e.clientX - thumb.ox) / STICK, dy = (e.clientY - thumb.oy) / STICK; const m = Math.hypot(dx, dy); if (m > 1) { dx /= m; dy /= m } thumb.x = dx; thumb.y = dy; showStick() }
 const touches = new Map()      // every finger on the glass and which way it steers
 let items = [], first = 0, spawned = 0, live = []
 let trees = [], treeFirst = 0, treeBack = 0
@@ -2129,8 +2131,8 @@ $('courses').onclick = () => { choose(level); mode('home') }
 const stepCourse = d => choose(ORDER[clamp(ORDER.indexOf(level) + d, 0, ORDER.length - 1)])
 $('prev').onclick = () => { stepCourse(-1); sfx.click() }
 $('nextc').onclick = () => { stepCourse(1); sfx.click() }
-view.onpointerdown = e => { if (cut) { if (cut.t > .6) cut.t = max(cut.t, TL - .05); return } if (aim) { aim.locked = true; return } if (state !== 'play') return; if (arena) { thumb = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0 }; try { view.setPointerCapture(e.pointerId) } catch {} showStick(); return } touches.set(e.pointerId, e.clientX < innerWidth / 2 ? -1 : 1); finger = e.pointerId; try { view.setPointerCapture(finger) } catch {} side = touches.get(finger) }      // the newest touch steers, so a second thumb takes over at once
-view.onpointermove = e => { if (thumb && thumb.id === e.pointerId) { let dx = (e.clientX - thumb.ox) / 52, dy = (e.clientY - thumb.oy) / 52; const m = Math.hypot(dx, dy); if (m > 1) { dx /= m; dy /= m } thumb.x = dx; thumb.y = dy; showStick(); return } if (finger === e.pointerId) side = e.clientX < innerWidth / 2 ? -1 : 1 }
+view.onpointerdown = e => { if (cut) { if (cut.t > .6) cut.t = max(cut.t, TL - .05); return } if (aim) { aim.locked = true; return } if (state !== 'play') return; if (arena) { const [bx, by] = stickAt(), on = Math.hypot(e.clientX - bx, e.clientY - by) < 120; thumb = { id: e.pointerId, ox: on ? bx : e.clientX, oy: on ? by : e.clientY, x: 0, y: 0 }; try { view.setPointerCapture(e.pointerId) } catch {} stickMove(e); return } touches.set(e.pointerId, e.clientX < innerWidth / 2 ? -1 : 1); finger = e.pointerId; try { view.setPointerCapture(finger) } catch {} side = touches.get(finger) }      // the newest touch steers, so a second thumb takes over at once
+view.onpointermove = e => { if (thumb && thumb.id === e.pointerId) { stickMove(e); return } if (finger === e.pointerId) side = e.clientX < innerWidth / 2 ? -1 : 1 }
 view.onpointercancel = view.onpointerup = e => { if (thumb && thumb.id === e.pointerId) { thumb = null; showStick() } touches.delete(e.pointerId); if (e.pointerId !== finger) return; const left = [...touches.keys()]; finger = left.length ? left[left.length - 1] : null; side = finger === null ? 0 : touches.get(finger) }      // lifting one thumb hands steering back to the one still down
 onkeydown = e => {
   if (e.repeat || e.target.tagName === 'INPUT') return      // typing a name must not start or steer the game
@@ -2320,7 +2322,7 @@ function startArena() {
   items = items.filter(o => o.z < COURSES[level].len); for (const o of live) { scene.remove(o.mesh); o.mesh = null } live = []      // one lap of toys, every one of them standing, all in play at once
   const at = items.findIndex(o => o.z >= bowl.z0); first = spawned = at < 0 ? items.length : at
   for (const o of items) if (o.z >= bowl.z0) { o.hit = o.bonk = false; o.wp = null }
-  dist = bowl.z0 + 1; x = 0; v = 0; flock = []; bombs = []; B.p.copy(bowl.c); B.p.y = bowl.floor; B.phi = 0; thumb = null; setTimeout(() => { if (arena) tell('DRAG YOUR THUMB TO ROLL', 2.6) }, 2600)
+  dist = bowl.z0 + 1; x = 0; v = 0; flock = []; bombs = []; B.p.copy(bowl.c); B.p.y = bowl.floor; B.phi = 0; thumb = null; setTimeout(() => { if (arena) tell('USE THE JOYSTICK TO ROLL', 2.6) }, 2600)
 }
 function arenaStep(dt) {
   const A = arena, B = bosses[1], c = bowl.c, R0 = bowl.R, rb = RADIUS * s; clock += dt
@@ -2331,8 +2333,8 @@ function arenaStep(dt) {
   if (A.air <= 0) {
     // the thumb-thumb: push it the way the ball should go, as seen on screen. Up is away from the camera, down brakes, left and right carve.
     let jx = thumb ? thumb.x : dir, jy = thumb ? thumb.y : (+!!(keys.ArrowDown || keys.KeyS) - !!(keys.ArrowUp || keys.KeyW)); const jm = Math.hypot(jx, jy); if (jm > 1) { jx /= jm; jy /= jm }
-    const cn = Math.hypot(A.hx, A.hz) || 1, fx = A.hx / cn, fz = A.hz / cn, push = 27
-    A.vx += (fx * -jy + fz * jx) * push * dt; A.vz += (fz * -jy - fx * jx) * push * dt
+    const cn = Math.hypot(A.hx, A.hz) || 1, fx = A.hx / cn, fz = A.hz / cn, push = 34
+    A.vx += (fx * -jy - fz * jx) * push * dt; A.vz += (fz * -jy + fx * jx) * push * dt
     const g = 26 * bowlSlope(R0 - rho); A.vx -= rx / rho * g * dt; A.vz -= rz / rho * g * dt      // the wall pulls it down toward the middle: downhill it gathers speed, uphill it loses it
     const drag = exp(-dt * (.12 + (jm < .1 ? .1 : 0))); A.vx *= drag; A.vz *= drag
     sp = Math.hypot(A.vx, A.vz) || .01; const top = boost > 0 ? 50 : 41; if (sp > top) { A.vx *= top / sp; A.vz *= top / sp; sp = top }
@@ -2792,7 +2794,7 @@ function draw(dt) {
   if (bowl && bosses[1] && bosses[1].on) { const c = bowl.c, f = aim ? aim.from : flight ? flight.from : null      // in the bowl the camera turns inward, to keep Santa in view
     if (!f && arena) { const A = arena, hn = Math.hypot(A.hx, A.hz) || 1, hx = A.hx / hn, hz = A.hz / hn      // the usual chase view, behind wherever the ball is heading
       camPos.set(ballPos.x - hx * back, 0, ballPos.z - hz * back); const cr = Math.hypot(camPos.x - c.x, camPos.z - c.z), want = max(ballPos.y + up + air * .6, bowl.y + bowlBank(bowl.R - min(cr, bowl.R + 24)) + 2.5 + r)
-      camY = camY === null ? want : camY + (want - camY) * (1 - exp(-max(dt, .004) * 7)); camPos.y = camY; lookAt.set(ballPos.x + hx * (12 + 5 * r), ballPos.y + r * .5 + air * .55, ballPos.z + hz * (12 + 5 * r)) }      // on the bowl wall the camera stays square behind the ball, however high it climbs
+      camY = camY === null ? want : camY + (want - camY) * (1 - exp(-max(dt, .004) * 7)); camPos.y = camY; lookAt.set(ballPos.x + hx * (12 + 5 * r), ballPos.y - 2.4 - r * 1.3 + air * .55, ballPos.z + hz * (12 + 5 * r)) }      // on the bowl wall the camera stays square behind the ball, however high it climbs
     const B1 = bosses[1], warn = !f && !B1.done && B1.atk === 'fire' && (B1.state === 'wind' || (B1.state === 'throw' && B1.t > .9)); panK += ((warn ? 1 : 0) - panK) * (1 - exp(-max(dt, .004) * 5))
     if (f) { const P = bosses[1].p; vec.set(P.x - f.x, 0, P.z - f.z).normalize(); camPos.copy(f).addScaledVector(vec, -(11 + 3 * r)); camPos.y = f.y + 6 + 2 * r; lookAt.copy(P); lookAt.y = P.y + 22 }
     else if (panK > .01) { const P = B1.p; vec.set(P.x - ballPos.x, 0, P.z - ballPos.z).normalize(); const far = Math.hypot(P.x - ballPos.x, P.z - ballPos.z); tmpB.copy(ballPos).addScaledVector(vec, -(16 + 4 * r + max(0, 45 - far) * .5)); tmpB.y = ballPos.y + 9 + 2 * r; camPos.lerp(tmpB, panK); tmpA.copy(ballPos).lerp(P, .35); tmpA.y = ballPos.y + r + (P.y + 26 - ballPos.y) * .42; lookAt.lerp(tmpA, panK) }      // far enough back that the ball and Santa are both in the picture, however close to him it is      // as he draws breath for HO-HO-HO the camera pulls back to show the ball and him together

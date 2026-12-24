@@ -1717,6 +1717,9 @@ const sfx = {
     burst('lowpass', big ? 900 : 1500, .6, big ? .55 : .35, big ? .55 : .3); thump(big ? 55 : 75, big ? .5 : .3, big ? .5 : .28)
     for (let i = 0; i < n; i++) burst('bandpass', 900 + random() * 1800, 5, .22, .05, .02 + random() * (big ? .32 : .16)) },
   hohoNo: 0,
+  coal: () => { if (!audio || mute) return; if (!clips.coal) { sfx.roar(); return }      // "Someone is getting coal in their stocking this year!"
+    const src = audio.createBufferSource(), g = audio.createGain(); src.buffer = clips.coal; g.gain.value = 2.2; src.connect(g).connect(audio.destination); src.start()
+    if (musicGain && !save.musicOff) { const n = audio.currentTime; musicGain.gain.cancelScheduledValues(n); musicGain.gain.setValueAtTime(MUSIC_VOL * .25, n); musicGain.gain.setValueAtTime(MUSIC_VOL * .25, n + 3.6); musicGain.gain.linearRampToValueAtTime(MUSIC_VOL, n + 4.8) } },
   hoho: () => { if (!audio || mute) return
     if (hohoBuf) { const src = audio.createBufferSource(), g = audio.createGain(); src.buffer = clips.hoho5 && sfx.hohoNo++ % 2 ? clips.hoho5 : hohoBuf; src.playbackRate.value = .88;      // every other time it is five ho's and no greeting
        g.gain.value = 2.4; src.connect(g).connect(audio.destination); src.start(); if (musicGain && !save.musicOff) { const n = audio.currentTime; musicGain.gain.cancelScheduledValues(n); musicGain.gain.setValueAtTime(MUSIC_VOL * .25, n); musicGain.gain.linearRampToValueAtTime(MUSIC_VOL, n + 4.6) } return }      // the recorded "Ho ho ho, merry Christmas", a little slowed and deepened
@@ -1813,7 +1816,7 @@ const BOWL_LOOP = 10.183990929705216
 const clips = {}, clipAsked = {}      // one-shot recordings: Santa's "OUCH!" and the victory carol
 function loadClip(name, file) { if (!audio || clips[name] || clipAsked[name]) return; clipAsked[name] = true; const bad = () => { clipAsked[name] = false }
   fetch(file).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => audio.decodeAudioData(b, buf => { clips[name] = buf }, bad)).catch(bad) }
-function loadBowlClips() { loadClip('hoho5', 'sfx-hoho5.mp3'); loadClip('ouch', 'sfx-ouch.mp3'); loadClip('victory', 'music-victory.mp3') }
+function loadBowlClips() { loadClip('coal', 'sfx-coal.mp3'); loadClip('hoho5', 'sfx-hoho5.mp3'); loadClip('ouch', 'sfx-ouch.mp3'); loadClip('victory', 'music-victory.mp3') }
 let victory = null
 function stopVictory() { if (victory) { try { victory.src.stop() } catch {} victory = null } }
 function playVictory() { if (!audio || !musicGain || !clips.victory || victory) return; const src = audio.createBufferSource(), g = audio.createGain(); src.buffer = clips.victory; g.gain.value = 2; src.connect(g).connect(musicGain); src.start(audio.currentTime + .9); victory = { src, until: audio.currentTime + .9 + clips.victory.duration }      // a beat after he is hit, so the "OUCH!" is heard first
@@ -2446,7 +2449,7 @@ function arenaStep(dt) {
   for (let i = live.length - 1; i >= 0; i--) { const o = live[i]; if (o.hit) { scene.remove(o.mesh); o.mesh = null; live.splice(i, 1) } }
   // Santa, in the middle
   if (!B.done) { B.t -= dt
-    if (B.state === 'idle' && B.t <= 0) { B.state = 'wind'; B.atk = B.n % 3 === 1 ? 'fire' : 'bomb'; B.t = B.atk === 'fire' ? 2.5 : .8; B.atk === 'fire' ? sfx.hoho() : sfx.roar(); tell(B.n ? (B.atk === 'fire' ? 'HO HO HO!  DODGE THE FIRE' : B.n % 4 === 2 ? 'SOMEONE IS GETTING COAL IN THEIR STOCKING THIS YEAR!' : 'BOMBS AWAY!') : 'RAM SANTA!', B.n % 4 === 2 ? 2.2 : 1.2); B.n++ }
+    if (B.state === 'idle' && B.t <= 0) { B.state = 'wind'; B.atk = B.n % 3 === 1 ? 'fire' : 'bomb'; B.t = B.atk === 'fire' ? 2.5 : .8; B.atk === 'fire' ? sfx.hoho() : B.n % 4 === 2 ? sfx.coal() : sfx.roar(); tell(B.n ? (B.atk === 'fire' ? 'HO HO HO!  DODGE THE FIRE' : B.n % 4 === 2 ? 'SOMEONE IS GETTING COAL IN THEIR STOCKING THIS YEAR!' : 'BOMBS AWAY!') : 'RAM SANTA!', B.n % 4 === 2 ? 2.2 : 1.2); B.n++ }
     else if (B.state === 'wind') { if (B.atk === 'fire') B.phi = Math.atan2(rx, rz)
       if (B.t <= 0) { B.state = 'throw'; B.t = B.atk === 'fire' ? 1.4 : .6; B.burned = false; B.atk === 'fire' ? sfx.fire(1.4) : sfx.lob(B.hp < 3 ? 3 : 2)
         if (B.atk === 'bomb') bombs = [0, 1, 2].slice(0, B.hp < 3 ? 3 : 2).map(i => { const tt = 1.25 + i * .3, wx = A.p.x + A.vx * tt * (i === 1 ? .55 : 1) + (random() - .5) * 5, wz = A.p.z + A.vz * tt * (i === 1 ? .55 : 1) + (random() - .5) * 5, dx = wx - c.x, dz = wz - c.z, dr = Math.hypot(dx, dz) || 1, cl = clamp(dr, 16, lip - 2)      // they land where the ball is heading

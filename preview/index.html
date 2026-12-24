@@ -2339,7 +2339,7 @@ function arenaStep(dt) {
     const drag = exp(-dt * (.12 + (jm < .1 ? .1 : 0))); A.vx *= drag; A.vz *= drag
     sp = Math.hypot(A.vx, A.vz) || .01; const top = boost > 0 ? 50 : 41; if (sp > top) { A.vx *= top / sp; A.vz *= top / sp; sp = top }
     if (boost > 0) { boost -= dt; A.vx += A.vx / sp * 30 * dt; A.vz += A.vz / sp * 30 * dt }
-    ball.quaternion.premultiply(quat.setFromAxisAngle(vec.set(A.vz / sp, 0, -A.vx / sp), sp * dt / rb))      // and it rolls
+    ball.quaternion.premultiply(quat.setFromAxisAngle(vec.set(A.vz, 0, -A.vx).normalize(), sp * dt / rb)).normalize()      // and it rolls
   }
   A.p.x += A.vx * dt; A.p.z += A.vz * dt; rx = A.p.x - c.x; rz = A.p.z - c.z; rho = Math.hypot(rx, rz) || .01
   const lip = R0 + 24, vr = (A.vx * rx + A.vz * rz) / rho
@@ -2741,7 +2741,7 @@ function draw(dt) {
   pulse = max(0, pulse - dt * 5)
   pos(dist, x, ballPos).y += bank(x, dist)
   if (arena) ballPos.copy(arena.p)
-  ball.position.copy(ballPos); ball.position.y += r + air; ball.scale.setScalar(r * (1 + .1 * pulse))      // swells for a moment on every smash
+  ball.quaternion.normalize(); ball.position.copy(ballPos); ball.position.y += r + air; ball.scale.setScalar(r * (1 + .1 * pulse))      // swells for a moment on every smash
   shadow.position.copy(ballPos); shadow.position.y += .14; shadow.scale.setScalar(r * 1.05 / (1 + air * .12))
   if (flight) { const u = flight.t / flight.T; ball.position.lerpVectors(flight.from, flight.to, u); ball.position.y += r + sin(u * PI) * 9; shadow.position.copy(ball.position).setY(bowl.floor + .2) }      // in the air, on its way to Santa
 

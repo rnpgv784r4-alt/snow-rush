@@ -2592,7 +2592,8 @@ function update(dt) {
   if (mtn && rid[zi] > 0 && !air) {
     if (C.wind) { wind = 5.5 * sin(clock * .8) * rid[zi] * (C.coaster && grade > .2 ? .3 : 1); x += wind * dt }
     if (C.coaster && abs(x) <= 7.2 && update.edge > 0) update.edge = max(0, update.edge - dt * .6)      // time spent hanging over the edge without steering back; it drains once you are safe
-    if (C.coaster && rid[zi] > .6 && abs(x) > 7.2 && abs(x) <= 10.8 && (update.edge = (update.edge || 0) + (side * x < 0 ? -dt : dt)) < 1.7) { update.edge = max(0, update.edge); if (v * x > 0) v *= exp(-5 * dt); v -= sign(x) * 8 * dt; x -= sign(x) * 2.2 * dt; speed -= speed * .5 * dt; shake = max(shake, .12); if (notice < .15) { tell('ON THE EDGE!  STEER BACK', .7); sfx.snow?.() } }      // over the lip but not gone: the ball teeters, slows, and is eased back toward the crest, so only a real mistake goes over
+    const safe = clamp((speed - 24) / 22, 0, 1)      // how much mercy the ridge shows: none at an easy pace, plenty when you arrive flat out off a plunge
+    if (C.coaster && rid[zi] > .6 && abs(x) > 7.2 && abs(x) <= 8 + 3 * safe && (update.edge = (update.edge || 0) + (side * x < 0 ? -dt : dt)) < .3 + 1.6 * safe) { update.edge = max(0, update.edge); if (v * x > 0) v *= exp(-(1 + 4.5 * safe) * dt); v -= sign(x) * (2 + 7 * safe) * dt; x -= sign(x) * (.4 + 2 * safe) * dt; speed -= speed * .5 * dt; shake = max(shake, .12); if (notice < .15) { tell('ON THE EDGE!  STEER BACK', .7); sfx.snow?.() } }      // over the lip but not gone: the ball teeters, slows, and is eased back toward the crest, so only a real mistake goes over
     else if (C.coaster && rid[zi] > .6 && abs(x) > 7.2) { update.edge = 0; fallOff = { t: 0, side: sign(x) }; combo = 0; shake = .5; flashScreen('#ffffff', .35); tell('OFF THE RIDGE!', 1.6); sfx.whoosh(); sfx.scream?.() }
     else if (rid[zi] > .6 && abs(x) > 7.2) {
       s *= .75; speed *= .45; x = 0; v = 0; combo = 0; shake = .45

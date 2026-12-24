@@ -2237,7 +2237,7 @@ onblur = () => { if (state === 'play') mode('pause') }
 function reward(k, name) {
   combo = min(8, combo + 1); chain = 1.8
   const gain = PTS[k] * combo * goldMult * (rush > 0 ? 3 : 1); goldMult = 1
-  score += gain; s = min(pipe ? PIPE_MAX : MAX_SIZE, s + GROW[k] * (world === 'shop' ? 1.5 : 1) * (s >= CAR_SIZE ? 1.25 : 1) / (.7 + .35 * s)); pulse = 1      // big balls gain less per smash
+  score += gain; s = min(pipe ? PIPE_MAX : arena ? max(s, 4.5) : MAX_SIZE, s + GROW[k] * (world === 'shop' ? 1.5 : 1) * (arena ? 2.4 : 1) * (s >= CAR_SIZE ? 1.25 : 1) / (.7 + .35 * s)); pulse = 1      // in the Snow Bowl every toy packs on a visible layer of snow, up to a seven-metre ball      // big balls gain less per smash
   feed(name, gain)
   sfx[HIT_SOUND[k]](k === LODGE)
 }

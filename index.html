@@ -165,7 +165,7 @@ const COURSES = [
   { n: 'Bunny Slope',     len: 700,  curv: .45, steep: .55, snow: .50, gap: .06, sp: 9.5 },
   { n: 'Mountain Halfpipe', len: 1400, curv: 1.0, steep: 1.3, snow: 0, gap: 0, sp: 9, pipe: true },   // a race down a twisting halfpipe
   { n: 'Clockwork Ridge', len: 950,  curv: .7, steep: 1.0, snow: .44, gap: .14, sp: 8.5, mtn: true, gaps: 3, ridges: 2, cliffs: 1, world: 'ridge', mounds: 1 },      // timing: ski lifts sweep across the trail, gaps need a ramp or a boost
-  { n: 'Frozen Harbor',   len: 1100, curv: .72, steep: .90, snow: .40, gap: .18, sp: 8, world: 'harbor' },      // a fishing port at sunset: penguins, seals and boats, and holes of open water in the ice
+  { n: 'Frozen Harbor',   len: 1100, curv: .72, steep: .90, snow: .40, gap: .18, sp: 8, world: 'harbor', lakeAt: 360 },      // a fishing port at sunset: penguins, seals and boats, and holes of open water in the ice
   { n: 'Winter Carnival', len: 1200, curv: .62, steep: .75, snow: .40, gap: .18, sp: 6.5, world: 'fair' },      // a night fair: tents, carousels and stalls to flatten, and firework crates that launch you
   { n: 'Ice Coil',        len: 1300, curv: 1.15, steep: .85, snow: .36, gap: .22, sp: 7.5, world: 'space', coil: .0145 },      // in space: one long spiral of ice, low gravity, and a frozen lake at the bottom
   { n: 'Crystal Cavern',  len: 1500, curv: .90, steep: 1.15, snow: .34, gap: .25, sp: 7, world: 'cavern', mounds: 1 },      // underground: glowing crystals, mine carts, bats, and lanterns for light
@@ -235,6 +235,7 @@ const RING = 402, bowlH = q => 20.8 * ((30 - clamp(q, -25, 30)) / 55) ** 2, bowl
 let shells = [], toldTank = false      // tank shells in flight
 let bowlCut = null, panK = 0
 let twin = null      // the other half of a ball the robot's lasers have cut in two
+let fallOff = null      // on Knife Ridge, rolling off the ridge is the end of the run: the ball slides away down the flank
 let hurt = null, hurtNo = 0      // a short close-up of the snowball hitting Santa, from one of two angles, taken in turn
 let arena = null      // the Snow Bowl is free-roaming: the ball rolls anywhere on the bowl wall, steered by turning, with Santa in the middle
 let cut = null      // the scoop cutscene: Santa's sleigh grabs the ball with a claw, bursts through the roof and drops it in the Snow Bowl
@@ -250,6 +251,7 @@ let belts = [], beltMesh = null, mallets = [], malletGroup = null, bosses = [], 
 let lifts = [], liftGroup = null                         // ski-lift lines crossing the trail, each with chairs or gondolas to time your way between
 let inTown = false, townAt = 1e9                                         // where a course turns from open country into city streets
 let lamps = [], lampPosts = null, lampGlow = null        // night courses: street lamps along the road and the pools of light under them
+let lakeAt = 0, poolGroup = null      // where a course's frozen lake begins (0: no lake), and the pictures of its fishing holes and thin ice
 let lava = [], lavaMesh = null                           // Candy Cane Land: pools of molten caramel, each { z, x, hw, hl }
 let flock = [], nextFly = 0, santa = { on: false, z: 0, x: 0, next: 0, cool: 0 }      // North Pole: diving reindeer and Santa's sleigh
 let av = 0, threat = 0, wind = 0, clock = 0              // avalanche position and closeness (0–1), current crosswind, game clock
@@ -320,6 +322,8 @@ function buildTrack(L) {
   if (C.world === 'shop') for (let i = 0; i < N; i++) gr[i] = (.035 + .085 * sin(i * .05) * (.6 + .4 * sin(i * .013))) * clamp((C.len - 30 - i) / 60, 0, 1)      // the belt climbs and dips like a factory line, flattening out at the doors
   if (C.world === 'shop') { const r0 = C.len - RING, KR = 2 * PI / RING; for (let i = r0 - 30; i < N; i++) { kap[i] = i < r0 ? KR * (i - r0 + 30) / 30 : KR; gr[i] = 0 } }      // one exact circle, level all the way round
   if (C.coil) for (let i = 0; i < N; i++) gr[i] = .004 + .11 * clamp((C.len - 200 - i) / 90, 0, 1)      // steep enough that each turn passes well below the last, then flat across the lake
+  lakeAt = C.lakeAt || 0
+  if (lakeAt) for (let i = 0; i < N; i++) { const k = clamp((lakeAt - i) / 50, 0, 1), e = k * k * (3 - 2 * k); gr[i] = max(gr[i] * 1.5, .075) * e; if (i > lakeAt) kap[i] *= .75 }      // Frozen Harbor: a steep hill down to the shore, then dead-flat ice all the way across the lake
   // mountain features, spread evenly down the course in a shuffled order
   rid = new Float32Array(N); cliffs = []; crevs = []
   if (C.mtn) {
@@ -397,7 +401,9 @@ function populate(L) {
     if (C.world === 'pole') k = pick < .16 ? ELF : pick < .32 ? PRESENT : pick < .46 ? TOY : pick < .56 ? NUTCRACKER : pick < .62 ? SNOWMAN : pick < .69 ? DEER : pick < .75 ? BEAR : pick < .8 ? ROCK : pick < .86 ? SKIER : pick < .94 ? BOOST : RAMP
     if (town(z)) k = pick < .34 ? CAR : pick < .47 ? BUS : pick < .59 ? HYDRANT : pick < .7 ? BARRIER : pick < .78 ? SNOWMAN : pick < .85 ? SKIER : pick < .95 ? BOOST : RAMP      // city traffic
     if (C.world === 'space') { k = pick < .26 ? CRYSTAL : pick < .4 ? ROVER : pick < .52 ? SAT : pick < .61 ? UFO : pick < .7 ? ROCK : pick < .86 ? BOOST : RAMP; if (z < 90 && (k === SAT || k === UFO)) k = CRYSTAL }
-    if (C.world === 'harbor') { k = pick < .22 ? PENGUIN : pick < .34 ? SEAL : pick < .5 ? CRATE : pick < .6 ? BOAT : pick < .68 ? SNOWMAN : pick < .74 ? SKIER : pick < .8 ? ROCK : pick < .92 ? BOOST : RAMP; if (z < 90 && (k === BOAT || k === SEAL)) k = PENGUIN }
+    if (C.world === 'harbor') { k = pick < .22 ? PENGUIN : pick < .34 ? SEAL : pick < .5 ? CRATE : pick < .6 ? BOAT : pick < .68 ? SNOWMAN : pick < .74 ? SKIER : pick < .8 ? ROCK : pick < .92 ? BOOST : RAMP; if (z < 90 && (k === BOAT || k === SEAL)) k = PENGUIN
+      if (C.lakeAt && z < C.lakeAt - 10) k = pick < .3 ? SNOWMAN : pick < .52 ? SKIER : pick < .66 ? CRATE : pick < .76 ? ROCK : pick < .9 ? BOOST : RAMP      // the hill above the harbour: snowmen, skiers, crates
+      else if (C.lakeAt) k = pick < .17 ? PENGUIN : pick < .27 ? SEAL : pick < .45 ? BOAT : pick < .57 ? SHOP : pick < .67 ? SLED : pick < .77 ? SKIER : pick < .83 ? CRATE : pick < .95 ? BOOST : RAMP }      // out on the ice: boats frozen in, fishing huts, snowmobiles, people, penguins and seals
     if (C.world === 'cavern') { k = pick < .24 ? CRYSTAL : pick < .38 ? STALAG : pick < .52 ? MINECART : pick < .66 ? BAT : pick < .74 ? ROCK : pick < .8 ? SKIER : pick < .92 ? BOOST : RAMP; if (z < 90 && (k === STALAG || k === MINECART)) k = CRYSTAL }
     if (C.world === 'iceage') { k = pick < .09 ? MAMMOTH : pick < .18 ? SABRE : pick < .26 ? BONES : pick < .38 ? CAVEROCK : pick < .54 ? SNOWMAN : pick < .68 ? DEER : pick < .74 ? BEAR : pick < .78 ? ROCK : pick < .9 ? BOOST : RAMP; if (z < 90 && ![SNOWMAN, DEER, BOOST, RAMP].includes(k)) k = SNOWMAN }
     if (C.world === 'fair') { k = pick < .14 ? SWAN : pick < .28 ? POPCORN : pick < .42 ? BALLOON : pick < .52 ? FIREWORK : pick < .62 ? SNOWMAN : pick < .72 ? SKIER : pick < .78 ? ELF : pick < .9 ? BOOST : RAMP; if (z < 90 && k === SWAN) k = BALLOON }
@@ -432,10 +438,16 @@ function populate(L) {
     items.push({ z: g.z - 3.4, x: (random() * 2 - 1) * 4.2, k: RAMP, i: ++n, n: 0, dir: 1, gap: g.L })      // a single ramp, somewhere different across the trail on every run
   }
   // Candy Cane Land: a pool of molten caramel every 90–130 m. Each leaves at least half the road clear, and some have a ramp to jump from.
+  if (C.lakeAt) items = items.filter(o => o.z < C.lakeAt - 12 || abs(o.x) <= 12 || (o.k === LODGE ? o.i % 2 === 0 && o.z > C.lakeAt + 60 : o.k === HOUSE || o.k === SHOP ? o.i % 3 === 0 : true))      // out on the ice the shoreline's rows of buildings thin out to a scatter of huts, and the big lots are icebreakers
+  if (C.lakeAt) { items = items.filter(o => abs(o.z - C.lakeAt + 6) > 12 || (o.k !== RAMP && abs(o.x) > 9 && abs(o.x) < 19 ? false : o.k !== RAMP)); items.push({ z: C.lakeAt - 8, x: 0, k: RAMP, i: ++n, n: 0, dir: 1 })      // a launch ramp at the shore, so the ball flies out onto the ice between two jetties
+    for (const [jz, jx] of [[C.lakeAt - 3, -14], [C.lakeAt - 3, 14], [C.lakeAt + 230, -16], [C.lakeAt + 470, 16]]) items.push({ z: jz, x: jx, k: CRATE, i: ++n, n: 0, dir: 1, jetty: true })
+    for (let gz = C.lakeAt + 110, gk = 0; gz < C.len - 120; gz += 190, gk++) { const gx = gk % 2 ? 6 : -6; items = items.filter(o => abs(o.x) > 11 || abs(o.z - gz) > 7 || abs(o.x - gx) > 5); items.push({ z: gz, x: gx, k: CRATE, i: ++n, n: 0, dir: 1, goal: true }, { z: gz - 9, x: gx + 2.5, k: SKIER, i: n += 2, n: 0, dir: 1 }, { z: gz - 14, x: gx - 3, k: SKIER, i: n += 2, n: 0, dir: 1 }) } }      // a hockey goal every so often, with a couple of skaters in front of it
+  if (C.lakeAt) for (let cz = C.lakeAt + 70, ck = 0; cz < C.len - 80; cz += 85 + R() * 30, ck++) items.push({ z: cz, x: (R() - .5) * 16, k: ROCK, i: ++n, n: 0, dir: ck % 2 ? 1 : -1, slide: 5 + R() * 4 })      // curling stones sliding back and forth across the trail
   lava = []
-  if (C.world === 'candy' || C.world === 'harbor' || C.world === 'iceage') for (let z = 170; z < C.len - 60; z += (C.world === 'harbor' ? 70 : 90) + R() * 40) {      // the harbor's pools are holes of open water in the ice
-    const l = { z, x: (R() - .5) * 9.5, hw: 2.1 + R() * 1.4, hl: 4.5 + R() * 3.5, water: C.world === 'harbor', tar: C.world === 'iceage' }
+  if (C.world === 'candy' || C.world === 'harbor' || C.world === 'iceage') for (let z = C.lakeAt ? C.lakeAt + 45 : 170, pn = 0; z < C.len - 60; z += (C.world === 'harbor' ? 52 : 90) + R() * 40, pn++) {      // the harbor's pools are holes of open water in the ice
+    const thin = !!C.lakeAt && pn % 2 === 1, rr = thin ? 4.2 + R() * 1.2 : 2.3 + R() * .7, l = C.lakeAt ? { z, x: (R() - .5) * 12, hw: rr, hl: rr, water: true, thin, pic: true } : { z, x: (R() - .5) * 9.5, hw: 2.1 + R() * 1.4, hl: 4.5 + R() * 3.5, water: C.world === 'harbor', tar: C.world === 'iceage' }      // on the lake: round fishing holes, and wider patches of thin ice that only a big ball breaks
     lava.push(l)
+    if (l.pic && !l.thin) items.push({ z: l.z + (R() - .5) * 2, x: l.x + (l.x > 0 ? -1 : 1) * (l.hw + 1.3), k: SKIER, i: ++n, n: 0, dir: 1, fisher: true })      // someone is fishing at every hole
     items = items.filter(o => abs(o.x) > 11 || abs(o.z - z) > l.hl + 3 || abs(o.x - l.x) > l.hw + 1.5)      // nothing stands in the caramel
     if (R() < .4 && abs(kap[z | 0]) < .004) items.push({ z: z - l.hl - 9, x: l.x, k: RAMP, i: ++n, n: 0, dir: 1 })
   }
@@ -453,7 +465,7 @@ function populate(L) {
   // gold coins are rare: a handful per course, one at a time, each in a different spot every run
   for (let z = 260 + R() * 160; z < C.len - 140; z += 300 + R() * 260) { if (C.mtn && (blocked(z) || blocked(z + 10))) continue
     coins.push({ z, x: (R() - .5) * 12, got: false }) }
-  if (slingM) slingM.visible = false; arena = null; hurt = null; stopVictory(); twin = null; thumb = null; showStick(); shells = []; toldTank = false; belts = []; mallets = []; bosses = []; coals = []; bowl = aim = flight = cut = null; bombs = []
+  if (slingM) slingM.visible = false; fallOff = null; arena = null; hurt = null; stopVictory(); twin = null; thumb = null; showStick(); shells = []; toldTank = false; belts = []; mallets = []; bosses = []; coals = []; bowl = aim = flight = cut = null; bombs = []
   if (C.world === 'shop') {
     { const z0 = C.len - RING, c = new THREE.Vector3(); for (let i = z0; i < C.len; i++) { c.x += px[i] / RING; c.z += pz[i] / RING }
       world = 'shop'; bowl = { z0, R: RING / (2 * PI), c, y: py[z0], inS: 1 }
@@ -502,6 +514,7 @@ function populate(L) {
   // pines: the ones standing in the deep snow beside the road are obstacles until the ball is big enough to flatten them
   for (let i = 4; i < (N - 60) / 3; i++) for (const sd of [-1, 1]) {
     const z = i * 3 + rnd(i * 9 + sd) * 2
+    if (C.lakeAt && z > C.lakeAt - 25) continue      // nothing grows out on the lake
     if (C.mtn && (rid[min(N - 1, i * 3)] > .15 || rnd(i * 41 + sd) > clamp((i * 3 / C.len - .2) * 1.7, 0, 1))) continue      // bare rock up high, forest lower down
     if (C.pipe) { if (rnd(i * 13 + sd) < .75) trees.push({ z, x: sd * (19 + rnd(i * 3 + sd) * 14), sc: 1.1 + rnd(i * 5 + sd) * 1.3 }); continue }   // pines line the rim
     if (C.world !== 'shop' && !built.has(sd * (i + 5000)) && rnd(i * 13 + sd) < .7) trees.push({ z, x: sd * (11.5 + rnd(i * 3 + sd) * 9.5), sc: 1 + rnd(i * 5 + sd) * .9, front: true })
@@ -529,6 +542,7 @@ function bank(lat, z) {      // on a knife ridge the sides fall away instead of 
   return k > 0 && a > 6.5 ? h * (1 - k) - (a - 6.5) * 1.7 * k : h
 }
 function bankBase(lat, z) {
+  if (lakeAt && z > lakeAt - 50 && !bankBase.raw) { bankBase.raw = true; const hill = bankBase(lat, z); bankBase.raw = false; const k = clamp((z - lakeAt + 50) / 50, 0, 1), a0 = abs(lat); return hill * (1 - k) + (a0 <= 24 ? 0 : -1.6 * min(1, (a0 - 24) / 3)) * k }      // out on the lake there are no banks at all: level ice, with the lake itself beyond the play area
   const a = abs(lat), n = sin(z * .07 + sign(lat) * 2) * .8 + sin(z * .19 + sign(lat)) * .5
   if (world === 'shop' && bowl && z >= bowl.z0 - 5) return bowlBank(lat * bowl.inS)
   if (world === 'shop') return a <= 8.4 ? 0 : -3.4 * min(1, (a - 8.4) / .6)      // the conveyor is a raised deck: the factory floor lies below it on both sides
@@ -553,7 +567,7 @@ const THEMES = {
   2: { top: '#6f9fe6', mid: '#a9c2f0', low: '#ffdca8', fog: '#f4e8e2', key: '#ffe0ae', keyI: 1.05, fill: '#d3deff', ground: '#b9a9c9', fillI: .8, far: '#b7b4dc', near: '#8f93c8',
        pano: 'pano-ridge.jpg', horizon: .405, tree: 'tex-ridgepine.png', thin: 1.25, nosun: true, flake: '#fff2dc' },
   3: { top: '#2f8ea6', mid: '#5fa9b4', low: '#ffb46a', fog: '#cfe2ea', key: '#ffcf9a', keyI: 1, fill: '#bfe2ee', ground: '#8fb6c8', fillI: .78, far: '#8fb4c4', near: '#5f8fa6',
-       pano: 'pano-harbor.jpg', horizon: .37, nosun: true, roadTint: '#a9dbe6', flake: '#fff0e0' },
+       pano: 'pano-lake.jpg', horizon: .56, nosun: true, roadTint: '#a9dbe6', flake: '#fff0e0' },
   6: { top: '#06173c', mid: '#0a2760', low: '#17509a', fog: '#0e2c68', key: '#a9d6ff', keyI: .62, fill: '#78aaea', ground: '#24408a', fillI: .78, far: '#2a4c98', near: '#162f70',
        pano: 'pano-cavern.jpg', horizon: .4, tall: 1.9, tree: 'tex-gem.png', thin: .97, tree2: 'tex-stalag.png', thin2: .68, glowTrees: true, unlit: '#9fb2e6', lamps: true, nosun: true, roadTint: '#86b6e6', flake: '#8fe8d8' },
   4: { top: '#07144e', mid: '#10267a', low: '#1c3c9c', fog: '#14307e', key: '#bccaff', keyI: .68, fill: '#93a6ee', ground: '#35489a', fillI: .82, far: '#3a55a8', near: '#1b2f78',
@@ -686,6 +700,7 @@ const beltMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.Do
 const padGeo = new THREE.PlaneGeometry(4.2, 4.2).rotateX(-PI / 2), padMat = new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: .45, depthWrite: false })
 const lake = new THREE.Mesh(new THREE.CircleGeometry(700, 48).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0x63b4f0 })); lake.visible = false; scene.add(lake)      // the frozen lake some courses finish on
 const lavaMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })
+const poolGeo = new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2), holeMat = new THREE.MeshBasicMaterial({ transparent: true, alphaTest: .35, depthWrite: false, color: 0xffffff }), thinMat = new THREE.MeshBasicMaterial({ transparent: true, alphaTest: .2, depthWrite: false, opacity: .92 })
 const lampGlowMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })
 const treeMat = new THREE.MeshBasicMaterial({ alphaTest: .5, side: THREE.DoubleSide, map: new THREE.CanvasTexture(paint(64, 128, (g) => {      // stand-in pine until the painted one loads
   g.fillStyle = '#5b3a2e'; g.fillRect(28, 100, 8, 28); for (let i = 0; i < 4; i++) { g.fillStyle = '#1c5a4c'; g.beginPath(); g.moveTo(32, i * 22); g.lineTo(6 + (3 - i) * 5, 44 + i * 22); g.lineTo(58 - (3 - i) * 5, 44 + i * 22); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(32, i * 22); g.lineTo(18, 22 + i * 22); g.lineTo(46, 22 + i * 22); g.fill() } })) })
@@ -890,7 +905,8 @@ function buildWorld() {
   for (const m of [ground, roadway, powder, gates, lavaMesh, lampGlow]) if (m) { scene.remove(m); m.geometry.dispose() }
   if (lampPosts) { scene.remove(lampPosts); lampPosts.dispose?.() }
   lavaMesh = lampGlow = lampPosts = null; lamps = []
-  lake.visible = !!theme0.lake; if (lake.visible) { lake.material.color.set(theme0.lake); pos(N - 1, 0, lake.position).y -= .4 }
+  lake.visible = !!theme0.lake || !!lakeAt; if (theme0.lake) { lake.material.map = null; lake.material.color.set(theme0.lake); lake.material.needsUpdate = true; pos(N - 1, 0, lake.position).y -= .4 }
+  if (lakeAt) { pos((lakeAt + COURSES[level].len) / 2 | 0, 0, lake.position).y = py[min(N - 1, lakeAt + 5)] + .07; lake.material.color.set('#ffffff'); art('tex-lakeice.jpg', tex => { tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(70, 70); lake.material.map = tex; lake.material.needsUpdate = true }, true) }      // one sheet of ice lying just over the flat ground, under the powder trail
   roadway = null
   for (const c of forest) for (const m of c.cards) { scene.remove(m); m.dispose?.() }
   forest = []
@@ -1080,7 +1096,11 @@ function buildWorld() {
     lampGlow = new THREE.Mesh(gg, lampGlowMat); lampGlow.frustumCulled = false; scene.add(lampGlow)
   }
   // molten caramel: glowing pools lying on the road, bright in the middle with a darker crust at the rim
-  if (lava.length) {
+  if (poolGroup) { scene.remove(poolGroup); poolGroup = null }
+  if (lava.length && lava[0].pic) { poolGroup = new THREE.Group(); scene.add(poolGroup)
+    for (const l of lava) { const m = l.mesh = new THREE.Mesh(poolGeo, l.thin ? thinMat : holeMat); pos(l.z, l.x, m.position).y += .2; m.rotation.y = headingAt(l.z) + l.z; m.scale.set(l.hw * 2.25, 1, l.hl * 2.25); m.frustumCulled = false; poolGroup.add(m) }
+    for (const [mat, f] of [[holeMat, 'tex-icehole.png'], [thinMat, 'tex-thinice.png']]) if (!mat.map) art(f, tex => { mat.map = tex; mat.needsUpdate = true }) }
+  else if (lava.length) {
     const LP = [], LC = [], LU = [], e = new THREE.Vector3()
     for (const l of lava) for (let k = 0; k < 18; k++) {
       const a0 = k / 18 * 2 * PI, a1 = (k + 1) / 18 * 2 * PI, wob = q => 1 + .12 * sin(q * 3 + l.z)
@@ -1359,12 +1379,12 @@ function toyFor(o) {
 const MODELS = { bear: { scale: 2 }, deer: { scale: 2.1 }, goat: { scale: 2 }, yeti: { scale: 2.5 }, reindeer: { scale: 2.6, join: true },
   snowman: { scale: 2.5 }, toypenguin: { scale: 3.1, join: true }, hpenguin: { scale: 3.1 }, seal: { scale: 2.5 }, mammoth: { scale: 1.9 }, sabre: { scale: 2.5 }, ski0: { scale: 1.9 }, ski1: { scale: 1.9 }, ski2: { scale: 1.9 }, elf: { scale: 1.55, clip: 'walk' },
   duck: { scale: 4, join: true }, ragdoll: { scale: 1.8, join: true }, teddy: { scale: 1.7, join: true }, jack: { scale: 1.9, join: true }, horse: { scale: 2.4, join: true }, rover: { scale: 1.7 }, bat: { scale: 2.6 }, santa: { scale: 11 }, robot: { scale: 8.7 },
-  bus: { scale: 2.02 }, tent: { scale: 1.12 }, tent1: { scale: 1.12 }, sled0: { scale: 1.18 }, sled1: { scale: 1.85 }, car0: { scale: 1.85 }, car1: { scale: 1.59 }, car2: { scale: 1.46 }, car3: { scale: 2.38 }, car4: { scale: 1.72 }, tank: { scale: 2.81 }, sleigh: { scale: 2.4, clip: 'fly' }, icicles: { scale: 1, still: true }, benchdrum: { scale: 2.2, clip: 'work', lift: .66, join: true }, benchhorse: { scale: 2, clip: 'work', lift: .66, join: true }, benchtrain: { scale: 1.9, clip: 'work', lift: .66, join: true }, benchrobot: { scale: 2, clip: 'work', lift: .66, join: true }, benchgift: { scale: 2, clip: 'work', lift: .66, join: true }, claw: { scale: 1 }, sling: { scale: 1, still: true }, slingpad: { scale: 3, still: true, file: 'sling' }, santaseat: { scale: .8, clip: 'drive' }, popcorn: { scale: 1.47 }, boat: { scale: 2.61 }, minecart: { scale: 3.24 }, sat: { scale: 2.06 }, gondola: { scale: 1.7 }, lift: { scale: 2.5, clip: 'sway' }, train: { scale: 0.97, join: true } }
+  bus: { scale: 2.02 }, tent: { scale: 1.12 }, tent1: { scale: 1.12 }, sled0: { scale: 1.18 }, sled1: { scale: 1.85 }, car0: { scale: 1.85 }, car1: { scale: 1.59 }, car2: { scale: 1.46 }, car3: { scale: 2.38 }, car4: { scale: 1.72 }, tank: { scale: 2.81 }, sleigh: { scale: 2.4, clip: 'fly' }, icicles: { scale: 1, still: true }, benchdrum: { scale: 2.2, clip: 'work', lift: .66, join: true }, benchhorse: { scale: 2, clip: 'work', lift: .66, join: true }, benchtrain: { scale: 1.9, clip: 'work', lift: .66, join: true }, benchrobot: { scale: 2, clip: 'work', lift: .66, join: true }, benchgift: { scale: 2, clip: 'work', lift: .66, join: true }, claw: { scale: 1 }, jetty: { scale: 3, still: true, join: true }, fish: { scale: 2.6, clip: 'jump', join: true }, goal: { scale: 2.2, still: true, join: true }, stone: { scale: 2.6, still: true, join: true }, skater: { scale: 1.9, clip: 'skate', join: true }, walker: { scale: 1.9, clip: 'walk', join: true }, fisher: { scale: 1.9, clip: 'fish', join: true }, icebreaker: { scale: 2.6, clip: 'bob', join: true }, hut0: { scale: 2.1, still: true, lift: 1.1, join: true }, hut1: { scale: 2.1, still: true, lift: 1.1, join: true }, sling: { scale: 1, still: true }, slingpad: { scale: 3, still: true, file: 'sling' }, santaseat: { scale: .8, clip: 'drive' }, popcorn: { scale: 1.47 }, boat: { scale: 2.61 }, minecart: { scale: 3.24 }, sat: { scale: 2.06 }, gondola: { scale: 1.7 }, lift: { scale: 2.5, clip: 'sway' }, train: { scale: 0.97, join: true } }
 const TOY_MODEL = { 'n-train': 'train', 'n-duck': 'duck', 'n-bear': 'teddy', 'n-jack': 'jack', 'n-horse': 'horse', doll: 'ragdoll', penguin: 'toypenguin' }
 const KIND_MODEL = { [BEAR]: 'bear', [DEER]: 'deer', [GOAT]: 'goat', [YETI]: 'yeti', [SNOWMAN]: 'snowman', [PENGUIN]: 'hpenguin', [SEAL]: 'seal', [MAMMOTH]: 'mammoth', [SABRE]: 'sabre', [ELF]: 'elf', [ROVER]: 'rover', [BAT]: 'bat', [TANK]: 'tank', [BUS]: 'bus', [TENT]: 'tent', [POPCORN]: 'popcorn', [BOAT]: 'boat', [MINECART]: 'minecart', [SAT]: 'sat', [GONDOLA]: 'gondola', [LIFT]: 'lift' }
 const BOWL_TOYS = ['train', 'duck', 'teddy', 'jack', 'horse', 'ragdoll', 'toypenguin'], inBowl = o => !!bowl && o.z >= bowl.z0 && (o.k === TOY || o.k === PRESENT)      // in the Snow Bowl every toy is one of the modelled ones, and big
 const BENCH_MODEL = ['benchdrum', 'benchhorse', 'benchtrain', 'benchrobot', 'benchgift', 'benchdrum']      // which workbench pictures have a modelled elf to take their place; the rest follow as the models arrive
-const modelId = o => typeof o.k === 'string' ? (o.k === 'fly' ? 'reindeer' : o.k) : isBench(o) ? (o.gold ? undefined : BENCH_MODEL[(o.i + o.n) % 6]) : o.k === RAMP && o.aim && bowl ? 'slingpad' : inBowl(o) ? BOWL_TOYS[o.i % BOWL_TOYS.length] : o.k === SKIER ? 'ski' + o.i % 3 : o.k === CAR ? 'car' + o.i % 5 : o.k === SLED ? 'sled' + o.i % 2 : o.k === TENT && o.i % 2 ? 'tent1' : o.k === TOY ? TOY_MODEL[TOY_NAMES[o.i % TOY_NAMES.length]] : KIND_MODEL[o.k]
+const modelId = o => typeof o.k === 'string' ? (o.k === 'fly' ? 'reindeer' : o.k) : isBench(o) ? (o.gold ? undefined : BENCH_MODEL[(o.i + o.n) % 6]) : o.jetty ? 'jetty' : o.goal ? 'goal' : o.slide ? 'stone' : lakeAt && o.z >= lakeAt && (o.k === SHOP || o.k === HOUSE) ? 'hut' + o.i % 2 : lakeAt && o.z >= lakeAt && o.k === SKIER ? (o.fisher ? 'fisher' : o.i % 2 ? 'skater' : 'walker') : lakeAt && o.z >= lakeAt && o.k === LODGE ? 'icebreaker' : o.k === RAMP && o.aim && bowl ? 'slingpad' : inBowl(o) ? BOWL_TOYS[o.i % BOWL_TOYS.length] : o.k === SKIER ? 'ski' + o.i % 3 : o.k === CAR ? 'car' + o.i % 5 : o.k === SLED ? 'sled' + o.i % 2 : o.k === TENT && o.i % 2 ? 'tent1' : o.k === TOY ? TOY_MODEL[TOY_NAMES[o.i % TOY_NAMES.length]] : KIND_MODEL[o.k]
 const FACES_YOU = new Set([SKIER, ELF, SNOWMAN, SEAL])      // these stand still and look up the hill at the ball
 const MODEL_CAP = 16
 let loaderReady = null
@@ -1433,6 +1453,7 @@ function layIcicles() {
   icicles.instanceMatrix.needsUpdate = true
 }
 function toModels() {
+  if (lakeAt && poolGroup) for (const l of lava) if (l.pic && !l.thin && !l.fish && l.z > dist - 20 && l.z < dist + 220) { const m = modelFor({ k: 'fish' }); if (!m) break; pos(l.z, l.x, m.position); m.userData.y0 = m.position.y; m.rotation.y = l.z; m.visible = false; poolGroup.add(m); l.fish = m }      // a fish for every hole in the ice
   if (world === 'cavern' && icicles && !icicles.userData.real && MODELS.icicles.ready) realIcicles()
 
   if (liftGroup) for (const l of lifts) if (l.cars && !l.chair) l.cars.forEach((m, i) => { if (m.userData.model) return; const g = modelFor({ k: 'gondola' }); if (!g) return; g.position.copy(m.position); liftGroup.remove(m); liftGroup.add(g); l.cars[i] = g })      // the lift lines carry the real gondola cabins
@@ -2250,7 +2271,7 @@ function smash(o) {
   if (arena && inBowl(o)) { burst('bandpass', 1100, 1.3, .5, .2); burst('lowpass', 700, .8, .6, .35, .01, 150); thump(110, .5, .22); shake = max(shake, .25); if (o.mesh) { vec.copy(o.mesh.position); vec.y += 2; cloud(vec, 22, 4, 5, 3) } }      // a toy in the bowl goes off like a firecracker
   if (o.gold) { goldMult = 3; flashScreen('#ffd24a', .35); sfx.coin() }
   if (o.burn) { s *= .9; combo = 0; flashScreen('#ff7a1f', .3); tell('HOT TOY!  IT WAS ON FIRE', 1.1) }
-  reward(o.k, o.gold ? 'GOLD HOUSE ×3' : isBench(o) ? 'ELF WORKBENCH' : world === 'city' && o.z > townAt && o.k === HOUSE ? (o.n % 2 ? 'FIRE STATION' : 'APARTMENTS') : world === 'city' && o.z > townAt && o.k === LODGE ? 'OFFICE TOWER' : world === 'city' && o.k === CAR && o.n % 2 === 0 ? 'TAXI' : world === 'fair' && o.k === LODGE ? (o.n % 2 ? 'CAROUSEL' : 'CIRCUS TENT') : world === 'fair' && o.k === HOUSE ? (o.n % 2 ? 'TICKET BOOTH' : 'COCOA STALL') : o.k === HOUSE && world === 'candy' ? 'GINGERBREAD HOUSE' : o.k === HOUSE && world === 'pole' ? (o.n % 2 ? 'ELF HOME' : 'ELF WORKSHOP') : o.k === LODGE && world === 'candy' ? 'PAGODA' : o.k === LODGE && world === 'pole' ? "SANTA'S HALL" : o.k === SNOWMAN && world === 'candy' ? 'MOCHI' : o.k === HOUSE && mtn ? 'CABIN' : o.k === SHOP ? stores[o.n] : o.k === CAR && o.i % 2 === 0 ? 'SNOW VAN' : NAME[o.k])
+  reward(o.k, o.gold ? 'GOLD HOUSE ×3' : isBench(o) ? 'ELF WORKBENCH' : o.jetty ? 'JETTY' : o.goal ? 'HOCKEY GOAL' : o.slide ? 'CURLING STONE' : lakeAt && o.z >= lakeAt && (o.k === SHOP || o.k === HOUSE) ? 'FISHING HUT' : lakeAt && o.z >= lakeAt && o.k === LODGE ? 'ICEBREAKER' : o.fisher ? 'ICE FISHER' : lakeAt && o.z >= lakeAt && o.k === SKIER ? (o.i % 2 ? 'SKATER' : 'WALKER') : world === 'city' && o.z > townAt && o.k === HOUSE ? (o.n % 2 ? 'FIRE STATION' : 'APARTMENTS') : world === 'city' && o.z > townAt && o.k === LODGE ? 'OFFICE TOWER' : world === 'city' && o.k === CAR && o.n % 2 === 0 ? 'TAXI' : world === 'fair' && o.k === LODGE ? (o.n % 2 ? 'CAROUSEL' : 'CIRCUS TENT') : world === 'fair' && o.k === HOUSE ? (o.n % 2 ? 'TICKET BOOTH' : 'COCOA STALL') : o.k === HOUSE && world === 'candy' ? 'GINGERBREAD HOUSE' : o.k === HOUSE && world === 'pole' ? (o.n % 2 ? 'ELF HOME' : 'ELF WORKSHOP') : o.k === LODGE && world === 'candy' ? 'PAGODA' : o.k === LODGE && world === 'pole' ? "SANTA'S HALL" : o.k === SNOWMAN && world === 'candy' ? 'MOCHI' : o.k === HOUSE && mtn ? 'CABIN' : o.k === SHOP ? stores[o.n] : o.k === CAR && o.i % 2 === 0 ? 'SNOW VAN' : NAME[o.k])
   if (o.k >= CAR && o.k !== SNOWMAN) { shake = max(shake, o.k === LODGE ? .5 : .22); flashScreen('#fff3b0', o.k === LODGE ? .3 : .12) }
   if (o.mesh) {
     if (o.k === CAR && !o.mesh.userData.model) tumble(o); else breakUp(o, o.k === LODGE ? 1.5 : 1)
@@ -2529,6 +2550,8 @@ function update(dt) {
   if (aim) return aimStep(dt)
   if (flight) return flightStep(dt)
   if (arena) return arenaStep(dt)
+  if (fallOff) { const F = fallOff; F.t += dt; x += F.side * (7 + F.t * 20) * dt; speed *= exp(-dt * 1.5); shake = max(shake, .12); if (random() < .5) puff(1, 1, 1.4)      // no way back: it tumbles down the mountainside
+    if (F.t > 1.6) { fallOff = null; s = 0; overTitle = 'WIPED OUT!'; store(); mode('over'); sfx.bonk() } return }
   const C = COURSES[level], zi = min(N - 1, floor(dist)), bend = kap[zi] * (bowl && dist > bowl.z0 - 30 ? 0 : 1),      // the ring never straightens, so it pulls outward only gently
   grade = clamp(gr[zi], C.coaster ? -.05 : 0, C.coaster ? .5 : .2), rb = RADIUS * s
   clock += dt
@@ -2537,7 +2560,7 @@ function update(dt) {
   // steeper slope and a heavier ball both mean more speed
   boost = max(0, boost - dt)
   deep = pipe || world === 'shop' ? 0 : clamp((abs(x) - roadW) / 3, 0, 1)     // 0 on the road, 1 out in the deep snow
-  const target = (min(pipe ? 46 : C.coaster ? 60 : 36, (pipe ? 19 : 11) + grade * 95 + s + level * .4) + (boost > 0 ? 9 : 0)) * (1 - (1 - DEEP_DRAG) * deep)
+  const target = (min(pipe ? 46 : C.coaster ? 60 : 36, (pipe ? 19 : 11) + grade * 95 + s + level * .4 + (lakeAt && dist > lakeAt ? 9 : 0)) + (boost > 0 ? 9 : 0)) * (1 - (1 - DEEP_DRAG) * deep)
   const bowlV = bowlOn() ? clamp(Math.sqrt(max(0, 26 * 26 - 40 * bowlBank(x * bowl.inS))), 10, 44) + (boost > 0 ? 9 : 0) : 0      // in the bowl, height is speed: down the dish it races, up the wall it labours
   speed += ((bowlV || target) - speed) * (1 - exp(-dt * (boost > 0 ? 3 : bowlV ? (air > 0 ? 0 : bowlV < speed ? .55 : 2.6) : target < speed ? (C.coaster ? .7 : 1.8) : C.coaster && grade > .2 ? 2.4 : .9)))      // a coaster drop picks up speed fast
   // bends throw the ball to the outside: steer into them
@@ -2568,7 +2591,8 @@ function update(dt) {
   wind = 0
   if (mtn && rid[zi] > 0 && !air) {
     if (C.wind) { wind = 5.5 * sin(clock * .8) * rid[zi] * (C.coaster && grade > .2 ? .3 : 1); x += wind * dt }
-    if (rid[zi] > .6 && abs(x) > 7.2) {
+    if (C.coaster && rid[zi] > .6 && abs(x) > 7.2) { fallOff = { t: 0, side: sign(x) }; combo = 0; shake = .5; flashScreen('#ffffff', .35); tell('OFF THE RIDGE!', 1.6); sfx.whoosh(); sfx.scream?.() }
+    else if (rid[zi] > .6 && abs(x) > 7.2) {
       s *= .75; speed *= .45; x = 0; v = 0; combo = 0; shake = .45
       flashScreen('#ffffff', .6); tell('FELL OFF THE RIDGE!', 1.3); sfx.bonk(); puff(20, 3, 1.6)
     }
@@ -2683,9 +2707,11 @@ function update(dt) {
   // molten caramel melts a ball of any size: nearly all of it for every second spent in a pool
   for (const l of lava) {
     if (air > 0 || abs(l.z - dist) > l.hl || ((l.z - dist) / l.hl) ** 2 + ((l.x - x) / l.hw) ** 2 > 1) continue
+    if (l.thin) { if (rb * 2 < 2.6) { if (!l.hot) { l.hot = true; burst('highpass', 3000, 1, .2, .25); if (notice < .2) tell('THIN ICE!  IT HELD', .9) } continue }      // a small ball skates across; a big one goes straight through
+      l.thin = false; l.hot = true; if (l.mesh) { l.mesh.material = holeMat; l.mesh.scale.multiplyScalar(.8) } s *= .72; speed *= .6; combo = 0; shake = max(shake, .5); flashScreen('#3fb4e0', .35); tell('THE ICE BROKE!', 1.3); burst('highpass', 2200, .8, .6, .35); thump(70, .6, .4); sfx.melt(); pos(dist, x, vec).y += 1; cloud(vec, 18, 4, 4, 2.4); continue }
     if (l.tar) { speed -= speed * 2.4 * dt; combo = 0; if (!l.hot) { l.hot = true; tell('TAR PIT!  STUCK', 1.2); sfx.snow() } continue }      // tar costs no snow, only speed
     s -= (l.water ? max(.3, s * .55) : max(.45, s * .95)) * dt; speed -= speed * .9 * dt; combo = 0; shake = max(shake, .2)      // open water is cold and slow, but kinder than lava
-    if (!l.hot) { l.hot = true; flashScreen(l.water ? '#3fb4e0' : '#ff7a1f', .3); tell(l.water ? 'SPLASH!  OPEN WATER' : 'LAVA!  STEER ROUND IT', 1.2); sfx.melt() }
+    if (!l.hot) { l.hot = true; flashScreen(l.water ? '#3fb4e0' : '#ff7a1f', .3); tell(l.pic ? 'SPLASH!  FISHING HOLE' : l.water ? 'SPLASH!  OPEN WATER' : 'LAVA!  STEER ROUND IT', 1.2); sfx.melt() }
     if (random() < .6) { pos(dist, x, vec).y += rb * .4; cloud(vec, 2, rb, 4, 1.2 + rb) }      // steam
   }
   for (const l of lifts) { if (abs(l.z - dist) > 2 + rb || air > 2.5) continue      // lift carriers: knock a small ball aside, or get flattened by a big one
@@ -2755,7 +2781,8 @@ function update(dt) {
   // deer bound across the road, bears amble along it
   for (let j = first; j < items.length && items[j].z < dist + 80; j++) {
     const o = items[j]
-    if (o.hit || o.bonk) continue
+    if (o.hit || o.bonk || o.fisher) continue
+    if (o.slide) { o.x += o.dir * o.slide * dt; if (abs(o.x) > 11) o.dir = -sign(o.x); if (o.mesh) o.mesh.rotation.y += dt * 2.5; continue }      // a curling stone glides from side to side, turning slowly
     if (o.k === YETI || o.k === SABRE) { o.x += clamp(x - o.x, -1, 1) * (o.k === SABRE ? 1.1 : 2.5) * dt; continue }      // the yeti steps into your path
     if (world !== 'shop' && o.z > 95 && o.mv !== clock && (o.k === SKIER || o.k === CAR || o.k === TANK || o.k === BUS || o.k === SLED)) { o.mv = clock      // skiers ski off down the hill, cars and tanks drive along the road
       const sp = o.k === SKIER ? 3.5 : o.k === TANK ? -1.6 : o.k === BUS ? 3 : o.k === SLED ? 5 : o.i % 3 === 0 ? -3 : 4.5
@@ -2883,6 +2910,8 @@ function draw(dt) {
     else { ball.position.copy(h.at).addScaledVector(h.dir, -w * 8); ball.position.y += w * 4 - w * w * 16; ball.scale.setScalar(r * (1 + .35 * exp(-w * 9))) }
     shadow.position.copy(ball.position).setY(bowl.floor + .2) }
 
+  if (lakeAt) for (const o of live) if (o.slide && o.mesh && !o.bonk && !o.hit) pos(o.z, o.x, o.mesh.position)
+  if (lakeAt) for (const l of lava) if (l.fish) { const ph = (time * .7 + l.z * .13) % 4.2, on = ph < 1.4 && abs(l.z - dist) < 170; l.fish.visible = on; if (on) { l.fish.userData.mixer?.setTime(ph); l.fish.position.y = l.fish.userData.y0 + sin(ph / 1.4 * PI) * 1.5; l.fish.rotation.x = (ph / 1.4 - .5) * 1.6 } }      // every few seconds it leaps out of its hole and drops back
   if (world !== 'shop') for (const o of live) { if (o.bonk || !o.mesh || o.z <= 95) continue
     const along = o.k === SKIER || o.k === CAR || o.k === TANK || o.k === BUS || o.k === SLED, across = (o.k === ELF || o.k === SEAL) && abs(o.x) < 11; if (!along && !across) continue
     pos(o.z, o.x, o.mesh.position).y += bank(o.x, o.z)

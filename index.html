@@ -164,21 +164,21 @@ const rnd = n => { const k = sin(n * 173.127) * 4393; return k - floor(k) }
 const COURSES = [
   { n: 'Bunny Slope',     len: 700,  curv: .45, steep: .55, snow: .50, gap: .06, sp: 9.5 },
   { n: 'Mountain Halfpipe', len: 1400, curv: 1.0, steep: 1.3, snow: 0, gap: 0, sp: 9, pipe: true },   // a race down a twisting halfpipe
-  { n: 'Clockwork Ridge', len: 950,  curv: .7, steep: 1.0, snow: .44, gap: .14, sp: 8.5, mtn: true, gaps: 3, ridges: 2, cliffs: 1, world: 'ridge' },      // timing: ski lifts sweep across the trail, gaps need a ramp or a boost
+  { n: 'Clockwork Ridge', len: 950,  curv: .7, steep: 1.0, snow: .44, gap: .14, sp: 8.5, mtn: true, gaps: 3, ridges: 2, cliffs: 1, world: 'ridge', mounds: 1 },      // timing: ski lifts sweep across the trail, gaps need a ramp or a boost
   { n: 'Frozen Harbor',   len: 1100, curv: .72, steep: .90, snow: .40, gap: .18, sp: 8, world: 'harbor' },      // a fishing port at sunset: penguins, seals and boats, and holes of open water in the ice
   { n: 'Winter Carnival', len: 1200, curv: .62, steep: .75, snow: .40, gap: .18, sp: 6.5, world: 'fair' },      // a night fair: tents, carousels and stalls to flatten, and firework crates that launch you
   { n: 'Ice Coil',        len: 1300, curv: 1.15, steep: .85, snow: .36, gap: .22, sp: 7.5, world: 'space', coil: .0145 },      // in space: one long spiral of ice, low gravity, and a frozen lake at the bottom
-  { n: 'Crystal Cavern',  len: 1500, curv: .90, steep: 1.15, snow: .34, gap: .25, sp: 7, world: 'cavern' },      // underground: glowing crystals, mine carts, bats, and lanterns for light
-  { n: 'Mammoth Valley',  len: 1700, curv: 1.1, steep: 1.0, snow: .31, gap: .28, sp: 6.5, world: 'iceage' },      // an ice-age valley: mammoths, sabre-tooth cats that stalk you, bone arches and tar pits
-  { n: 'Downtown Drop', len: 2000, curv: .85, steep: 1.2, snow: .32, gap: .26, sp: 6, world: 'city', town: .4 },      // mountain road for the first part, then straight into city streets at dusk
+  { n: 'Crystal Cavern',  len: 1500, curv: .90, steep: 1.15, snow: .34, gap: .25, sp: 7, world: 'cavern', mounds: 1 },      // underground: glowing crystals, mine carts, bats, and lanterns for light
+  { n: 'Mammoth Valley',  len: 1700, curv: 1.1, steep: 1.0, snow: .31, gap: .28, sp: 6.5, world: 'iceage', mounds: 1 },      // an ice-age valley: mammoths, sabre-tooth cats that stalk you, bone arches and tar pits
+  { n: 'Downtown Drop', len: 2000, curv: .85, steep: 1.2, snow: .32, gap: .26, sp: 6, world: 'city', town: .4, mounds: 1 },      // mountain road for the first part, then straight into city streets at dusk
   // mountain courses: cliffs to jump, crevasses to clear at speed, knife ridges with wind, and an avalanche to outrun.
   // They are open from the start (free) and keep their own numbers so saved scores stay attached to the right course.
-  { n: 'Summit Drop',     len: 1300, curv: .70, steep: 1.3, snow: .42, gap: .15, sp: 8.5, mtn: true, free: true, cliffs: 6 },
-  { n: 'Knife Ridge',     len: 1400, curv: .60, steep: 1.0, snow: .40, gap: .15, sp: 8.5, mtn: true, free: true, gaps: 3, ridges: 7, wind: true, coaster: .52 },      // no cliffs: seven roller-coaster ridges, each a plunge and then a climb
-  { n: 'Avalanche Chase', len: 1600, curv: .80, steep: 1.2, snow: .42, gap: .12, sp: 8, mtn: true, free: true, cliffs: 3, gaps: 4, chase: true },
+  { n: 'Summit Drop',     len: 1300, curv: .70, steep: 1.3, snow: .42, gap: .15, sp: 8.5, mtn: true, free: true, cliffs: 6, mounds: 1 },
+  { n: 'Knife Ridge',     len: 1400, curv: .60, steep: 1.0, snow: .40, gap: .15, sp: 8.5, mtn: true, free: true, gaps: 3, ridges: 7, wind: true, coaster: .52, mounds: 2 },      // no cliffs: seven roller-coaster ridges, each a plunge and then a climb
+  { n: 'Avalanche Chase', len: 1600, curv: .80, steep: 1.2, snow: .42, gap: .12, sp: 8, mtn: true, free: true, cliffs: 3, gaps: 4, chase: true, mounds: 2 },
   // two themed worlds, each with its own backdrop, palette, obstacles, hazards and song
   { n: 'Candy Cane Land', len: 1500, curv: .90, steep: .9, snow: .40, gap: .20, sp: 7.5, free: true, world: 'candy' },      // Japan under Mt Fuji: sweets to smash, pools of molten caramel to avoid
-  { n: 'North Pole',      len: 1700, curv: .85, steep: 1.0, snow: .36, gap: .22, sp: 7, free: true, world: 'pole' },         // night: diving reindeer and Santa's sleigh cannot be smashed, only dodged
+  { n: 'North Pole',      len: 1700, curv: .85, steep: 1.0, snow: .36, gap: .22, sp: 7, free: true, world: 'pole', mounds: 1 },         // night: diving reindeer and Santa's sleigh cannot be smashed, only dodged
   { n: "Santa's Workshop", len: 1900, curv: .85, steep: .8, snow: .34, gap: .5, sp: 6.5, world: 'shop' }      // the finale, indoors: conveyor belts, mallets, the tin robot, then Santa himself
 ]
 const ORDER = [0, 1, 9, 10, 11, 2, 3, 4, 5, 6, 7, 8, 12, 13, 14]      // the order courses appear in the picker
@@ -226,6 +226,7 @@ let state = 'home', last = 0, time = 0
 let level = 0, dist = 0, x = 0, v = 0, speed = 0
 let pipe = false, edge = 21, rivals = [], place = 1      // halfpipe race state; edge = how far out the ball can go
 let rid, cliffs = [], crevs = []                         // mountain features: ridge strength per metre, cliff and crevasse lists
+let mounds = [], moundMeshes = []                       // snow mounds: thick heaps of powder near the start of the harder courses; the first doubles the ball, a second makes it triple
 const CEILING = 4.6                                      // Crystal Cavern: how high the ball can jump before it hits the roof
 let jaws = [], fires = [], hazardGroup = null, toldJaws = false      // Santa's Workshop: nutcracker jaws across the belt, and elves with flamethrowers
 const boss3ds = {}
@@ -485,6 +486,9 @@ function populate(L) {
       items = items.filter(o => abs(o.x) > 11 || abs(o.z - z) > 5 || (o.k !== BOOST && o.k !== RAMP))
       for (const o of items) if (abs(o.x) < 9 && o.x * sd > -.5 && o.z > z - 3 && o.z < z + 9 && [TOY, PRESENT, NUTCRACKER].includes(o.k)) o.burn = true }
   }
+  mounds = []
+  for (let i = 0; i < (C.mounds || 0); i++) mounds.push({ z: 58 + i * 46, x: i ? 2 : -1.5, hw: 2.7, hl: 5, mult: i ? 1.5 : 2, used: false })
+  if (mounds.length) items = items.filter(o => abs(o.x) > 11 || !mounds.some(m => abs(o.z - m.z) < m.hl + 3 && abs(o.x - m.x) < m.hw + 2))      // nothing stands in a mound
   if (C.chase) for (const z of [C.len - 270, C.len - 140]) items.push({ z, x: 0, k: YETI, i: ++n, n: 0, dir: 1 })
   for (const o of items) if (PTS[o.k] && o.k !== BOOST) total++
   if (C.world !== 'shop') items.push({ z: C.len, x: 0, k: FINISH })      // the workshop ends when Santa is beaten, not at a line
@@ -948,6 +952,19 @@ function buildWorld() {
   }
   if (theme.powder) art(theme.powder, tex => { powderMat.map = tex; powderMat.needsUpdate = true }, true)
   powder = new THREE.Mesh(finish(), theme.powder ? powderMat : groundMat); powder.frustumCulled = false; scene.add(powder)
+  // snow mounds: drawn like a powder strip, but short and heaped up thick
+  for (const q of moundMeshes) { scene.remove(q); q.geometry.dispose() }
+  moundMeshes = []
+  for (const mo of mounds) {
+    const NX = 8, tall = (u, w) => 1.3 * (max(0, 1 - u * u) * max(0, 1 - w * w)) ** .7, wide = w => mo.hw * max(0, 1 - w * w) ** .3
+    for (let i = -mo.hl; i < mo.hl; i++) for (let j = 0; j < NX; j++) {
+      const u0 = 2 * j / NX - 1, u1 = 2 * (j + 1) / NX - 1, w0 = i / mo.hl, w1 = (i + 1) / mo.hl, z0 = mo.z + i, l0 = mo.x + u0 * wide(w0), m0 = mo.x + u1 * wide(w0), l1 = mo.x + u0 * wide(w1), m1 = mo.x + u1 * wide(w1)
+      pos(z0, l0, a).y += .08 + tall(u0, w0); pos(z0, m0, b).y += .08 + tall(u1, w0); pos(z0 + 1, l1, c).y += .08 + tall(u0, w1); pos(z0 + 1, m1, d).y += .08 + tall(u1, w1)
+      const rimK = max(abs(u0 + u1) / 2, abs(w0 + w1) / 2), shade = rimK > .8 ? '#b3d3f2' : rimK > .45 ? '#f1f6ff' : '#ffffff'
+      push(a, c, b, shade, 1, [l0, z0, l1, z0 + 1, m0, z0]); push(b, c, d, shade, 1, [m0, z0, l1, z0 + 1, m1, z0 + 1])
+    }
+    mo.mesh = new THREE.Mesh(finish(), theme.powder ? powderMat : groundMat); mo.mesh.frustumCulled = false; mo.mesh.visible = !mo.used; scene.add(mo.mesh); moundMeshes.push(mo.mesh)
+  }
 
   // halfpipe: red and blue gate poles along both lips make the walls and the turns easy to read
   if (pipe) {
@@ -1040,7 +1057,7 @@ function buildWorld() {
     for (let z = theme.lamps && townAt < 1e9 ? townAt + 10 : 40, k = 0; z < COURSES[level].len - 10; z += 30, k++) lamps.push({ z, x: (k % 2 ? 1 : -1) * (roadW + 1.6), side: k % 2 ? 1 : -1 })
     lampPosts = new THREE.InstancedMesh(lampGeo, flat, lamps.length)
     lamps.forEach((l, i) => {
-      pos(l.z, l.x, vec).y += bank(l.x, l.z) - .1; lampPosts.setMatrixAt(i, mtx.compose(vec, quat.setFromAxisAngle(UP, headingAt(l.z) + (l.side > 0 ? PI : 0)), vec2.setScalar(1)))
+      pos(l.z, l.x, vec).y += bank(l.x, l.z) - .1; lampPosts.setMatrixAt(i, mtx.compose(vec, quat.setFromAxisAngle(UP, headingAt(l.z) + (l.side > 0 ? 0 : PI)), vec2.setScalar(1)))      // the arm reaches in over the road, so the lantern hangs where its glow and its pool of light are
       l.head = pos(l.z, l.x - l.side * 1.5, new THREE.Vector3()); l.head.y += 5.5
       const cx = l.x - l.side * 5.5, at = (q, f, out) => { pos(l.z + sin(q) * 13 * f, cx + cos(q) * 9 * f, out); out.y += .14 + (abs(cx + cos(q) * 9 * f) > roadW ? bank(cx + cos(q) * 9 * f, l.z + sin(q) * 13 * f) : 0); return out }
       for (let s = 0; s < 14; s++) { const q0 = s / 14 * 2 * PI, q1 = (s + 1) / 14 * 2 * PI
@@ -2611,6 +2628,13 @@ function update(dt) {
   ball.quaternion.premultiply(quat.setFromAxisAngle(vec.set(cos(t), 0, -sin(t)), dz / rb))
   ball.quaternion.premultiply(quat.setFromAxisAngle(vec.set(sin(t), 0, cos(t)), (x - before) / rb))
 
+  // snow mounds: roll through one and the ball takes the whole heap with it
+  for (const m of mounds) { if (m.used || air > 1 || abs(m.z - dist) > m.hl + rb * .5 || abs(m.x - x) > m.hw + rb * .5) continue
+    m.used = true; s = min(MAX_SIZE, s * m.mult); pulse = 1; score += 500; feed('SNOW MOUND', 500)
+    if (m.mesh) m.mesh.visible = false
+    pos(m.z, m.x, vec).y += 1; cloud(vec, 14, 3, 4, 2.4); puff(16, 3, 1.4); flashScreen('#ffffff', .25); sfx.grow()
+    while (tier < UNLOCKS.length && s >= UNLOCKS[tier][0]) tier++      // the mound's own call-out stands in for the size call-outs it skips past
+    tell(m.mult >= 2 ? 'SNOW MOUND!  DOUBLE SIZE' : 'SNOW MOUND!  TRIPLE SIZE', 1.8) }
   // grow on powder, melt on bare road
   const mid = snC[zi], wid = snW[zi]
   const fast = s >= CAR_SIZE ? FAST_GROW : 1
@@ -2754,9 +2778,9 @@ function draw(dt) {
     o.mesh.rotation.y = along ? headingAt(o.z) + ((o.k === CAR && o.i % 3 === 0) || o.k === TANK || (o.k === SKIER && !model) ? PI : 0) : model ? headingAt(o.z) - (o.dir || 1) * PI / 2 : headingAt(o.z) + (o.mesh.material === flat ? 0 : PI) }
   for (const o of live) if ([DEER, BEAR, GOAT, YETI, TOY, ROVER, SAT, UFO, PENGUIN, BAT, MAMMOTH, SABRE].includes(o.k) && !o.bonk) {
     pos(o.z, o.x, o.mesh.position).y += bank(o.x, o.z)
-    if (o.mesh.userData.model) { o.mesh.rotation.y = o.k === YETI || o.k === SABRE ? headingAt(o.z) + PI : headingAt(o.z) - o.dir * PI / 2; if (o.k === BAT) o.mesh.position.y += 1.3 + .5 * sin(time * 5 + o.i); if (o.k === SAT) o.mesh.position.y += 2.6 + .4 * sin(time * 2 + o.i); continue }      // real models walk on their own legs
+    if (o.mesh.userData.model) { o.mesh.rotation.y = o.k === YETI || o.k === SABRE ? headingAt(o.z) + PI : o.k === BAT ? headingAt(o.z) + PI + o.dir * PI / 4 : headingAt(o.z) - o.dir * PI / 2; if (o.k === BAT) o.mesh.position.y += 1.3 + .5 * sin(time * 5 + o.i); if (o.k === SAT) o.mesh.position.y += 2.6 + .4 * sin(time * 2 + o.i); continue }      // real models walk on their own legs
     if (o.k === YETI) { o.mesh.rotation.y = headingAt(o.z) + PI; o.mesh.rotation.z = sin(time * 4) * .08; continue }      // faces up the hill, arms raised
-    o.mesh.rotation.y = o.mesh.material !== flat ? headingAt(o.z) : headingAt(o.z) - o.dir * PI / 2      // painted figures always face up the hill
+    o.mesh.rotation.y = o.mesh.material !== flat || o.k === BAT ? headingAt(o.z) : headingAt(o.z) - o.dir * PI / 2      // painted figures always face up the hill, and a bat always shows its full wingspan
     if (o.k === BAT) { o.mesh.position.y += .9 + .5 * sin(time * 5 + o.i); o.mesh.scale.x = .75 + .25 * sin(time * 16 + o.i); continue }      // flapping
     if (o.k === SAT || o.k === UFO) { o.mesh.position.y += 1 + .35 * sin(time * 2.5 + o.i); o.mesh.rotation.z = sin(time * 1.7 + o.i) * .1; continue }      // hovering
     if (o.k === TOY || o.k === ROVER || o.k === PENGUIN) { o.mesh.rotation.z = sin(time * 9 + o.i) * .16; o.mesh.position.y += abs(sin(time * 9 + o.i)) * .12; continue }      // wind-up waddle

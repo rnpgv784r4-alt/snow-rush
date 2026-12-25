@@ -627,7 +627,7 @@ const THEMES = {
   13: { top: '#041f52', mid: '#072d69', low: '#12409a', fog: '#0d3583', key: '#b9ceff', keyI: .66, fill: '#93a8ea', ground: '#35489a', fillI: .8, far: '#3a55a8', near: '#1b2f78',
         pano: 'pano-pole.jpg', horizon: .47, tree: 'tex-xmastree.png', night: true, unlit: '#b4c4f0', flake: '#dfe9ff' },
   11: { tall: 1.3, top: '#456ba2', mid: '#456ba2', low: '#a9c4e8', fog: '#bfd9f8', key: '#e6eeff', keyI: .86, fill: '#cfdcf6', ground: '#93a8cf', fillI: .78, far: '#8ea6d0', near: '#56709f',
-        pano: 'pano-avalanche.jpg?v=2', horizon: .5 },      // Avalanche!: a storm over a great mountain face, the village far below
+        pano: 'pano-avalanche.jpg?v=2', horizon: .5, turn: PI / 4 },      // Avalanche!: turned so the open valley and its village lie straight ahead, with the cliffs out to either side
   base: { top: '#06409f', mid: '#0a5ad8', low: '#98ccfd', fog: '#a6d2fd', key: '#ffecce', keyI: .98, fill: '#eef4ff', ground: '#93a8de', fillI: .72, far: '#8ea6d8', near: '#2f4a9a' },
 }
 const sunLight = new THREE.DirectionalLight(0xffe6c2, .95)      // warm key light
@@ -3236,5 +3236,5 @@ function draw(dt) {
 choose(level); mode('home'); loadModels(); requestAnimationFrame(frame)
 window.gameRunning = true
 </script>
-<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 6:00</div></body>
+<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 6:20</div></body>
 </html>

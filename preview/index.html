@@ -99,7 +99,7 @@ button:disabled{opacity:.4}
 #go{background:var(--gold);color:var(--ink);border:0;font-size:25px;width:min(270px,70vw);height:60px;text-shadow:none;box-shadow:0 5px 0 #b46a1c}
 #courses,#share2{height:38px;padding:0 18px;font-size:15px}
 #tip{font-size:15px;text-align:center;padding:0 8%}
-#news{max-width:90%;background:linear-gradient(180deg,#58c4f5,#2a8fd8);color:#fff;text-shadow:0 1px 2px #0b3a6b;border:1px solid #c9f0ff;box-shadow:0 0 12px #6fd0ff88;border-radius:6px;padding:4px 12px;font-size:13px;font-weight:700;line-height:1.3;text-align:center}#news[hidden]{display:none}
+#news{max-width:90%;background:linear-gradient(180deg,#58c4f5,#2a8fd8);color:#fff;text-shadow:0 1px 2px #0b3a6b;border:1px solid #c9f0ff;box-shadow:0 0 12px #6fd0ff88;border-radius:6px;padding:4px 12px;font-size:13px;font-weight:700;line-height:1.3;text-align:center;max-height:80px;overflow:hidden;transition:opacity .35s,transform .35s,max-height .35s,padding .35s,margin .35s,border-width .35s}#news[hidden]{display:none}#news.off{opacity:0;transform:translateY(26px);max-height:0;padding-top:0;padding-bottom:0;margin-bottom:-10px;border-width:0;box-shadow:none;pointer-events:none}
 @media(max-height:640px){#board{display:none}}
 @media(max-height:520px){#logo{top:2%}#logo img{width:auto;height:34vh}#menu{flex-direction:row;justify-content:center;flex-wrap:wrap;bottom:3%}#tip,#news{display:none}#report{top:58px;padding:8px;line-height:1.25}#report h1{font-size:30px}#go{height:46px;width:200px}}
 </style>
@@ -2125,6 +2125,7 @@ function picker() {
 }
 function choose(L) {
   level = clamp(L, 0, COURSES.length - 1)
+  $('news').classList.toggle('off', level !== 0)      // the announcement sits on the first course only and drops away as you browse the rest
   if (COURSE_SONG[level] !== songNo) { songNo = COURSE_SONG[level]; beatNo = 0 }
   pipe = !!COURSES[level].pipe; mtn = !!COURSES[level].mtn; roadW = mtn ? 6.5 : ROAD; setWorld(COURSES[level].world || 'base')
   edge = pipe ? 16.5 : world === 'shop' ? 19.5 : COURSES[level].aval ? 30 : 21; lowSide = 0; backUp = false; UNLOCKS = pipe ? UNLOCK_PIPE : mtn ? UNLOCK_MTN : world === 'candy' ? UNLOCK_CANDY : world === 'pole' || world === 'shop' ? UNLOCK_POLE : UNLOCK_ROAD
@@ -2149,7 +2150,7 @@ function mode(m) {
   $('hud').hidden = m === 'home'; $('prog').hidden = m === 'home'; $('place').hidden = m !== 'play'
   $('a2hs').hidden = true; if (m === 'over' || m === 'win') { if (!save.played) { save.played = 1; store() } } else if (m === 'home') homeScreenTip()
   $('pause').hidden = menu; $('share').hidden = !menu; $('veil').hidden = !menu; $('menu').hidden = !menu      // the share button shows whenever the game is not running
-  $('logo').hidden = m !== 'home'; $('pick').hidden = m !== 'home'; $('news').hidden = m !== 'home' || !NEWS; $('news').textContent = NEWS
+  $('logo').hidden = m !== 'home'; $('pick').hidden = m !== 'home'; $('news').hidden = m !== 'home' || !NEWS; $('news').textContent = NEWS; $('news').classList.toggle('off', level !== 0)
   $('report').hidden = m === 'home' || m === 'play'
   $('courses').hidden = m === 'home' || m === 'play'; $('share2').hidden = m === 'home' || m === 'play'      // a labelled share button beside COURSES on the pause and result screens
   $('info').textContent = ''; $('arrows').hidden = true
@@ -3193,5 +3194,5 @@ function draw(dt) {
 choose(level); mode('home'); loadModels(); requestAnimationFrame(frame)
 window.gameRunning = true
 </script>
-<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 2:15</div></body>
+<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 2:50</div></body>
 </html>

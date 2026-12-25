@@ -106,6 +106,7 @@ button:disabled{opacity:.4}
 #pick{display:flex;align-items:center;gap:8px}
 #course{min-width:min(230px,56vw);text-align:center;background:var(--panel);border:2px solid #ffffffb0;border-radius:6px;padding:6px 10px 3px;line-height:1.15;font-size:14px}
 #course b{display:block;font-weight:400;font-size:25px;color:var(--gold)}
+#course b img{display:inline-block;vertical-align:middle;width:auto;height:auto;max-width:min(236px,100%);max-height:34px;margin:3px 0 2px}#course b img.shut{max-width:min(190px,80%);max-height:28px;opacity:.85}#course b img.flame{max-height:50px;margin:0 0 1px}#course b img.flame.shut{max-height:42px}
 #course .stars{font-family:sans-serif;color:var(--gold)}
 #a2hs{display:flex;align-items:center;gap:8px;max-width:min(360px,90%);background:#0d1730cc;border:1px solid #f6c445aa;border-radius:6px;padding:5px 6px 5px 10px;font-size:12px;line-height:1.25;text-align:left;pointer-events:auto}#a2hs[hidden]{display:none}
 #a2hs button{min-width:28px;width:28px;height:28px;border:0;background:none;font-size:14px}
@@ -365,8 +366,9 @@ function buildTrack(L) {
         gr[z0] += 30; gr[z0 + L] -= 30; calm(z0 - 25, z0 + L + 25, .1); crevs.push({ z: z0, L })
       } else if (kind === 'plunge') {     // the plunge: a steep chute that twists three ways at speed, bottoms out in a dip, and kicks the ball over a river
         const L = 170, D = 30, W = 30, sg = R() < .5 ? -1 : 1
-        for (let q = 0; q <= L + D && z0 + q < N; q++) { kap[z0 + q] = q > L ? 0 : sg * .021 * sin(3 * PI * q / L) * max(0, min(1, q / 20, (L - q) / 14)); chute[z0 + q] = clamp(q / 25, 0, 1) * (q > L + D - 6 ? (L + D - q) / 6 : 1); gr[z0 + q] = q < L ? gr[z0 + q] + .38 * clamp(min(q, L - q) / 18, 0, 1) : q < L + D - 12 ? .02 : -.2 }
-        const zr = z0 + L + D; gr[zr] += 6; gr[zr + W] -= 4.5; calm(zr - 4, zr + W + 40, 0); crevs.push({ z: zr, L: W, river: true }); plunge = { z: z0, end: zr }
+        for (let q = 0; q <= L + D && z0 + q < N; q++) { kap[z0 + q] = q > L ? 0 : sg * .021 * sin(3 * PI * q / L) * max(0, min(1, q / 20, (L - q) / 14)); chute[z0 + q] = clamp(q / 25, 0, 1) * (q > L + D - 6 ? (L + D - q) / 6 : 1); gr[z0 + q] = q < L ? gr[z0 + q] + .38 * clamp(min(q, L - q) / 18, 0, 1) : .02 }
+        const zr = z0 + L + D; gr[zr] += 2.1; gr[zr + W] -= 4.1;      // level ground right up to the water: no lip, just a low bank on each side
+         calm(zr - 4, zr + W + 40, 0); crevs.push({ z: zr, L: W, river: true }); plunge = { z: z0, end: zr }
       } else if (kind === 'chute') {      // an ice chute: a banked trough that swings hard one way and then the other
         const L = 210, T = 40, sg = R() < .5 ? -1 : 1      // the walls run on a little past the last bend, so the ball can slide back down to the floor
         for (let q = 0; q <= L + T && z0 + q < N; q++) { kap[z0 + q] = q > L ? kap[z0 + q] * .2 : sg * .0125 * sin(2 * PI * q / L) * min(1, q / 20, (L - q) / 20); chute[z0 + q] = clamp(min(q, L + T - q) / 30, 0, 1) }
@@ -546,7 +548,8 @@ function populate(L) {
     // the park: open snow, pines, snowmen and skaters, and the finish
     for (let pz = parkAt + 10; pz < C.len - 25; pz += 9) { const px0 = (R() - .5) * 46; items.push({ z: pz, x: px0, k: R() < .45 ? TREE : R() < .7 ? SNOWMAN : R() < .9 ? SKIER : BOOST, i: ++n, n: 0, dir: 1, park: true }) }
     for (let gz = 210, gk = 0; gz < cityAt - 120; gz += 150 + R() * 90, gk++) { if (blocked(gz) || lifts.some(l => abs(l.z - gz) < 16)) continue; const sd = gk % 2 ? 1 : -1; items = items.filter(o => abs(o.z - gz) > 9 || o.x * sd < 6); items.push({ z: gz, x: sd * 14, k: ROCK, i: ++n, n: 0, dir: sd, crag: true, ext: 2, spin: sd * PI / 2 }) }      // crags of rock jut out of the forest into the slope
-    items = items.filter(o => o.k !== ROCK || !(cliffs.some(c => o.z > c.z && o.z < c.z + 270) || crevs.some(g => o.z > g.z && o.z < g.z + g.L + 110)))      // no rock where the ball comes down from a cliff or a jump: it could not be seen or steered round in time
+    items = items.filter(o => o.k !== ROCK || !(cliffs.some(c => o.z > c.z && o.z < c.z + 330) || crevs.some(g => o.z > g.z && o.z < g.z + g.L + 110)))      // no rock where the ball comes down from a cliff or a jump: it could not be seen or steered round in time
+    items = items.filter(o => o.k !== RAMP || !chute.some((c, q) => c > 0 && !chute[q - 1] && o.z > q - 80 && o.z <= q))      // no launch ramp just before a chute: it would throw the ball clean over the way in
     for (let q = 2; q < N; q++) if (chute[q] > 0 && !chute[q - 1]) for (const lat of [-4, 0, 4]) items.push({ z: q - 6, x: lat, k: BOOST, i: ++n, n: 0, dir: 1 })      // a row of boosts fires the ball into every chute
     for (let sz = 260; sz < cityAt - 150; sz += 330) { if (blocked(sz) || blocked(sz + 20)) continue; const sd = R() < .5 ? -1 : 1; for (let j = 0; j < 5; j++) items.push({ z: sz + j * 5, x: sd * (j * 4 - 8), k: SKIER, i: ++n, n: j, dir: sd }) } }      // a ski class now and then, strung out in a line across the slope
   if (C.aval) for (const o of items) if (o.k === TREE) { o.k = SNOWMAN; o.pine = true }      // the pines here are the modelled ones, standing in the open to be knocked flat
@@ -2160,9 +2163,12 @@ function hud() {
   $('speed').textContent = Math.round(speed * 3.6)
   $('speedlab').textContent = air > 0 ? 'AIRBORNE' : deep > .5 ? 'DEEP SNOW' : boost > 0 ? 'BOOST' : 'KM/H'
 }
+// Lettering painted for each course's name in the picker. A course with no picture yet, or whose picture fails to load, shows its name as text.
+const TITLE_ART = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], titleArt = {}
+for (const L of TITLE_ART) { const img = titleArt[L] = new Image(); img.decoding = 'async'; img.onload = () => { if (state === 'home' && level === L) picker() }; img.src = 'ttl-' + (L === 14 ? '14b' : L) + '.png' }      // Santa's Workshop has its second, flaming version
 function picker() {
   const locked = isLocked(level), at = ORDER.indexOf(level)
-  $('course').innerHTML = 'COURSE ' + (at + 1) + ' / ' + ORDER.length + '<b>' + (locked ? '🔒 ' : '') + COURSES[level].n + '</b>' +
+  $('course').innerHTML = 'COURSE ' + (at + 1) + ' / ' + ORDER.length + '<b>' + (locked ? '🔒 ' : '') + (titleArt[level] && titleArt[level].complete && titleArt[level].naturalWidth ? '<img' + (locked || level === 14 ? ' class="' + (locked ? 'shut' : '') + (level === 14 ? ' flame' : '') + '"' : '') + ' src="' + titleArt[level].src + '" alt="' + COURSES[level].n + '">' : COURSES[level].n) + '</b>' +
     (locked ? 'FINISH ' + COURSES[level - 1].n + ' FIRST' : '<span class="stars">' + starRow(save.stars[level] || 0) + '</span> · ' + COURSES[level].len + ' M' + (COURSES[level].pipe ? ' · RACE' : COURSES[level].mtn ? ' · MOUNTAIN' : COURSES[level].world ? ' · ADVANCED' : '')) + dailyLine(level, 'i')
   $('prev').disabled = at === 0; $('nextc').disabled = at === ORDER.length - 1
   $('tip').textContent = tipText('home')
@@ -3155,10 +3161,10 @@ function draw(dt) {
   for (const f of floes) { f.m.visible = f.z > dist - 40 && f.z < dist + 320; if (!f.m.visible) continue; const lat = (f.x0 + clock * f.v) % 90 - 45; pos(f.z, lat, f.m.position); f.m.position.y = pos(river.zm, lat, vec).y + bank(lat, river.zm) + river.D + swell(lat, f.z) - .1; f.m.rotation.set((swell(lat, f.z + 1.5) - swell(lat, f.z - 1.5)) * .25, f.sp + clock * .5, (swell(lat + 1.5, f.z) - swell(lat - 1.5, f.z)) * .25) }      // the ice bobs and turns as the current carries it
   for (const e of eagles) { const ex = e.x0 + sin(clock * .8 + e.ph) * 1.5, f = sin(clock * 7 + e.ph), near = e.z > dist - 30 && e.z < dist + 300; if (e.hit) e.t += dt
     const out = e.hit && e.t < 2.2 && near; e.daze.visible = out && !e.dz; if (e.dz) e.dz.visible = out; e.m.visible = !e.hit && near
-    if (out && e.dz) { pos(e.z + e.t * 15, ex + e.t * (e.side || 1) * 6, e.dz.position).y = e.y0 + 5 + e.t * 11 - e.t * e.t * 4.5; e.dz.rotation.set(sin(e.t * 9) * .5, headingAt(e.z) + PI + (e.side || 1) * e.t * 3.2, (e.side || 1) * e.t * 4.5); e.dz.userData.mixer?.update(dt) }      // knocked silly: it spins away over the far bank, eyes rolling
-    if (e.daze.visible) { pos(e.z + e.t * 16, ex + e.t * (e.side || 1) * 7, e.daze.position).y = e.y0 + 5 + e.t * 11 - e.t * e.t * 4.5; e.daze.material.rotation = (e.side || 1) * e.t * 5; e.daze.scale.setScalar(6.5 * min(1, .5 + e.t * 4)) }      // a struck eagle turns into its dazed self and cartwheels away over the far bank
+    if (out && e.dz) { pos(e.z + e.t * 15, ex + e.t * (e.side || 1) * 6, e.dz.position).y = e.y0 + 3.2 + e.t * 11 - e.t * e.t * 4.5; e.dz.rotation.set(sin(e.t * 9) * .5, headingAt(e.z) + PI + (e.side || 1) * e.t * 3.2, (e.side || 1) * e.t * 4.5); e.dz.userData.mixer?.update(dt) }      // knocked silly: it spins away over the far bank, eyes rolling
+    if (e.daze.visible) { pos(e.z + e.t * 16, ex + e.t * (e.side || 1) * 7, e.daze.position).y = e.y0 + 3.2 + e.t * 11 - e.t * e.t * 4.5; e.daze.material.rotation = (e.side || 1) * e.t * 5; e.daze.scale.setScalar(6.5 * min(1, .5 + e.t * 4)) }      // a struck eagle turns into its dazed self and cartwheels away over the far bank
     if (!e.m.visible) continue
-    pos(e.z, ex, e.m.position).y = e.y0 + 5 + sin(clock * 1.3 + e.ph) * .8; e.m.rotation.set(0, headingAt(e.z) + PI + sin(clock * .8 + e.ph) * .3, 0); if (e.wl) { e.wl.rotation.z = f * .6; e.wr.rotation.z = -f * .6 } e.m.userData.mixer?.update(dt) }      // wings beat as they wheel over the river
+    pos(e.z, ex, e.m.position).y = e.y0 + 3.2 + sin(clock * 1.3 + e.ph) * .8; e.m.rotation.set(0, headingAt(e.z) + PI + sin(clock * .8 + e.ph) * .3, 0); if (e.wl) { e.wl.rotation.z = f * .6; e.wr.rotation.z = -f * .6 } e.m.userData.mixer?.update(dt) }      // wings beat as they wheel over the river
   for (const l of lifts) if (l.cars && l.z > dist - 25 && l.z < dist + 260) l.cars.forEach((m, i) => { m.visible = !l.gone[i]; if (m.visible) { pos(l.z, liftX(l, i), m.position); m.rotation.z = sin(clock * 3 + i * 2) * .05; if (m.userData.model) { m.position.y += LIFT_CABLE - 3.1; m.rotation.y = headingAt(l.z) } } })
   if (coinMesh) { coins.forEach((q, i) => { if (q.z < dist - 20 || q.z > dist + 230) return      // coins spin on the spot; a collected one shrinks to nothing
       const sc = q.got ? 0 : 1.5, ang = time * 3.2 + i * .5, face = abs(cos(ang)); coinMesh.setMatrixAt(i, mtx.compose(vec.copy(q.p).setY(q.p.y + .6 + .25 * sin(time * 3 + i)), quat.setFromAxisAngle(UP, q.h + ang), vec2.set(sc, sc, sc)))

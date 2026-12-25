@@ -99,7 +99,7 @@ button:disabled{opacity:.4}
 #go{background:var(--gold);color:var(--ink);border:0;font-size:25px;width:min(270px,70vw);height:60px;text-shadow:none;box-shadow:0 5px 0 #b46a1c}
 #courses,#share2{height:38px;padding:0 18px;font-size:15px}
 #tip{font-size:15px;text-align:center;padding:0 8%}
-#news{max-width:90%;background:linear-gradient(180deg,#58c4f5,#2a8fd8);color:#fff;text-shadow:0 1px 2px #0b3a6b;border:1px solid #c9f0ff;box-shadow:0 0 12px #6fd0ff88;border-radius:6px;padding:4px 12px;font-size:13px;font-weight:700;line-height:1.3;text-align:center;max-height:80px;overflow:hidden;transition:opacity .35s,transform .35s,max-height .35s,padding .35s,margin .35s,border-width .35s}#news[hidden]{display:none}#news.off{opacity:0;transform:translateY(26px);max-height:0;padding-top:0;padding-bottom:0;margin-bottom:-10px;border-width:0;box-shadow:none;pointer-events:none}
+#news{max-width:90%;background:linear-gradient(180deg,#58c4f5,#2a8fd8);color:#fff;text-shadow:0 1px 2px #0b3a6b;border:1px solid #c9f0ff;box-shadow:0 0 12px #6fd0ff88;border-radius:6px;padding:5px 12px;font-size:15px;font-weight:700;line-height:1.25;text-align:center;text-wrap:balance;max-height:80px;overflow:hidden;transition:opacity .35s,transform .35s,max-height .35s,padding .35s,margin .35s,border-width .35s}#news[hidden]{display:none}#news.off{opacity:0;transform:translateY(20px);max-height:0;padding-top:0;padding-bottom:0;margin-top:-10px;border-width:0;box-shadow:none;pointer-events:none}
 @media(max-height:640px){#board{display:none}}
 @media(max-height:520px){#logo{top:2%}#logo img{width:auto;height:34vh}#menu{flex-direction:row;justify-content:center;flex-wrap:wrap;bottom:3%}#tip,#news{display:none}#report{top:58px;padding:8px;line-height:1.25}#report h1{font-size:30px}#go{height:46px;width:200px}}
 </style>
@@ -135,11 +135,11 @@ button:disabled{opacity:.4}
   </div>
   <div id="place"></div>
   <div id="menu">
-    <div id="news" hidden></div>
     <div id="pick"><button id="prev" aria-label="Previous course">◀︎</button><div id="course"></div><button id="nextc" aria-label="Next course">▶︎</button></div>
     <button id="go">ROLL OUT ▶︎</button>
     <div id="row2"><button id="courses" hidden>COURSES</button><button id="share2" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="margin-right:6px;vertical-align:-2px"><path d="M12 15V3M7.5 7.5 12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>SHARE</button></div>
     <div id="tip"></div>
+    <div id="news" hidden></div>
     <div id="a2hs" hidden><span id="a2hstext"></span><button id="a2hsok" aria-label="Dismiss this tip">✕</button></div>
   </div>
 </main>
@@ -2125,7 +2125,7 @@ function picker() {
 }
 function choose(L) {
   level = clamp(L, 0, COURSES.length - 1)
-  $('news').classList.toggle('off', level !== 0)      // the announcement sits on the first course only and drops away as you browse the rest
+  newsOn()      // the announcement sits on the first course only and drops away as you browse the rest
   if (COURSE_SONG[level] !== songNo) { songNo = COURSE_SONG[level]; beatNo = 0 }
   pipe = !!COURSES[level].pipe; mtn = !!COURSES[level].mtn; roadW = mtn ? 6.5 : ROAD; setWorld(COURSES[level].world || 'base')
   edge = pipe ? 16.5 : world === 'shop' ? 19.5 : COURSES[level].aval ? 30 : 21; lowSide = 0; backUp = false; UNLOCKS = pipe ? UNLOCK_PIPE : mtn ? UNLOCK_MTN : world === 'candy' ? UNLOCK_CANDY : world === 'pole' || world === 'shop' ? UNLOCK_POLE : UNLOCK_ROAD
@@ -2143,14 +2143,15 @@ function choose(L) {
 }
 const tipText = m => m === 'win' ? '' : world === 'shop' ? 'BOOST OR JUMP THROUGH THE JAWS · STEER ROUND THE FLAMES · RAM THE BOSSES AT BOOST SPEED' : world === 'fair' ? 'SMASH FIREWORK CRATES FOR A ROCKET BOOST · FLATTEN THE FAIR' : world === 'iceage' ? 'SABRE-TOOTH CATS STALK YOU · TAR PITS STOP YOU DEAD · MAMMOTHS NEED A HUGE BALL' : world === 'cavern' ? 'LOW CEILING · A BOOSTED RAMP JUMP HITS THE ICICLES · SMASH CRYSTALS TO GROW' : world === 'harbor' ? 'OPEN WATER SHRINKS THE BALL · STEER ROUND IT OR JUMP IT' : world === 'ridge' ? 'TIME THE SKI LIFTS · RAMP OR BOOST OVER THE GAPS' : world === 'space' ? 'LOW GRAVITY · RAMPS SEND YOU FLYING · FINISH ON THE LAKE' : world === 'city' ? 'GROW ON THE MOUNTAIN · THEN FLATTEN DOWNTOWN' : world === 'candy' ? 'MOLTEN CARAMEL MELTS ANY BALL · STEER ROUND IT OR JUMP IT' : world === 'pole' ? 'REINDEER AND SANTA CANNOT BE SMASHED · DODGE THEM' : COURSES[level].aval ? 'YOU ARE THE AVALANCHE · SMASH EVERYTHING · DODGE BARE ROCK · JUMP THE CLIFFS' : COURSES[level].chase ? 'OUTRUN THE AVALANCHE · EVERY HIT LETS IT CATCH UP' : mtn ? 'LAND CLIFF JUMPS ON THE POWDER · CROSS CREVASSES AT SPEED' : pipe ? 'RACE FIVE SNOWMOBILES TO THE BOTTOM · STEER INTO THE TURNS TO STAY IN THE PIPE' : m === 'over' ? 'STAY ON THE WHITE POWDER TO GROW' : 'HOLD LEFT OR RIGHT TO STEER · POWDER GROWS FAST, DEEP SNOW GROWS SLOW'
 // RULE: whenever a major redesign ships, say so here. This line shows on the opening screen, above the course picker.
-const NEWS = 'NEW · AVALANCHE! REBUILT · SKI SLOPE, ICE CHUTES, GONDOLAS AND A CITY TO CRASH THROUGH'
+const NEWS = 'NEW · AVALANCHE! REBUILT · SKI SLOPE, ICE CHUTES, CITY'
+const newsOn = () => { const on = !!NEWS && state === 'home' && level === 0 && !!save.played; $('news').hidden = state !== 'home' || !NEWS; $('news').textContent = NEWS; $('news').classList.toggle('off', !on); $('tip').hidden = on }      // it takes the place of the steering tip at the foot of the first course, for anyone who has played before; a new player still gets the tip
 function mode(m) {
   state = m; side = 0; finger = null; touches.clear(); keys = {}
   const menu = m !== 'play'
   $('hud').hidden = m === 'home'; $('prog').hidden = m === 'home'; $('place').hidden = m !== 'play'
   $('a2hs').hidden = true; if (m === 'over' || m === 'win') { if (!save.played) { save.played = 1; store() } } else if (m === 'home') homeScreenTip()
   $('pause').hidden = menu; $('share').hidden = !menu; $('veil').hidden = !menu; $('menu').hidden = !menu      // the share button shows whenever the game is not running
-  $('logo').hidden = m !== 'home'; $('pick').hidden = m !== 'home'; $('news').hidden = m !== 'home' || !NEWS; $('news').textContent = NEWS; $('news').classList.toggle('off', level !== 0)
+  $('logo').hidden = m !== 'home'; $('pick').hidden = m !== 'home'; newsOn()
   $('report').hidden = m === 'home' || m === 'play'
   $('courses').hidden = m === 'home' || m === 'play'; $('share2').hidden = m === 'home' || m === 'play'      // a labelled share button beside COURSES on the pause and result screens
   $('info').textContent = ''; $('arrows').hidden = true
@@ -3194,5 +3195,5 @@ function draw(dt) {
 choose(level); mode('home'); loadModels(); requestAnimationFrame(frame)
 window.gameRunning = true
 </script>
-<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 2:50</div></body>
+<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 3:00</div></body>
 </html>

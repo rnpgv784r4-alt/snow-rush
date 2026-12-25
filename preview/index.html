@@ -177,7 +177,7 @@ const COURSES = [
   // They are open from the start (free) and keep their own numbers so saved scores stay attached to the right course.
   { n: 'Summit Drop',     len: 1300, curv: .70, steep: 1.3, snow: .42, gap: .15, sp: 8.5, mtn: true, free: true, cliffs: 6, mounds: 1 },
   { n: 'Knife Ridge',     len: 1400, curv: .60, steep: 1.0, snow: .40, gap: .15, sp: 8.5, mtn: true, free: true, gaps: 3, ridges: 7, wind: true, coaster: .52, mounds: 2 },      // no cliffs: seven roller-coaster ridges, each a plunge and then a climb
-  { n: 'Avalanche!',      len: 4600, curv: .42, steep: 1.25, snow: .5, gap: .10, sp: 8, mtn: true, free: true, cliffs: 5, gaps: 2, chutes: 3, chase: true, aval: true, mounds: 3 },      // you ARE the avalanche: the fastest course, huge cliffs, and everything from the whole game swept along with you
+  { n: 'Avalanche!',      len: 4600, curv: .42, steep: 1.25, snow: .5, gap: .10, sp: 8, mtn: true, free: true, cliffs: 4, gaps: 2, chutes: 3, plunges: 1, chase: true, aval: true, mounds: 3 },      // you ARE the avalanche: the fastest course, huge cliffs, and everything from the whole game swept along with you
   // two themed worlds, each with its own backdrop, palette, obstacles, hazards and song
   { n: 'Candy Cane Land', len: 1500, curv: .90, steep: .9, snow: .40, gap: .20, sp: 7.5, free: true, world: 'candy' },      // Japan under Mt Fuji: sweets to smash, pools of molten caramel to avoid
   { n: 'North Pole',      len: 1700, curv: .85, steep: 1.0, snow: .36, gap: .22, sp: 7, free: true, world: 'pole', mounds: 1 },         // night: diving reindeer and Santa's sleigh cannot be smashed, only dodged
@@ -227,6 +227,7 @@ let colors = PALETTE.base
 let state = 'home', last = 0, time = 0
 let level = 0, dist = 0, x = 0, v = 0, speed = 0
 let pipe = false, edge = 21, rivals = [], place = 1      // halfpipe race state; edge = how far out the ball can go
+let plunge = null, eagles = [], floes = [], eagleGroup = null      // Avalanche!: the steep twisting chute that ends in a river jump, and the eagles over the river
 let chute = null      // Avalanche!: how much of an ice chute each metre is (0 to 1)
 const chAt = z => { if (!chute) return 0; const i = clamp(floor(z), 0, N - 2); return chute[i] + (chute[i + 1] - chute[i]) * clamp(z - i, 0, 1) }
 let rid, cliffs = [], crevs = []                         // mountain features: ridge strength per metre, cliff and crevasse lists
@@ -331,9 +332,9 @@ function buildTrack(L) {
   if (C.aval) for (let i = cityAt - 40; i < N; i++) { gr[i] = .05; kap[i] *= .35 }      // the streets run nearly straight on a gentle fall
   if (lakeAt) for (let i = 0; i < N; i++) { const k = clamp((lakeAt - i) / 50, 0, 1), e = k * k * (3 - 2 * k); gr[i] = max(gr[i] * 1.5, .075) * e; if (i > lakeAt) kap[i] *= .75 }      // Frozen Harbor: a steep hill down to the shore, then dead-flat ice all the way across the lake
   // mountain features, spread evenly down the course in a shuffled order
-  rid = new Float32Array(N); cliffs = []; crevs = []; chute = C.chutes ? new Float32Array(N) : null
+  rid = new Float32Array(N); cliffs = []; crevs = []; chute = C.chutes ? new Float32Array(N) : null; plunge = null
   if (C.mtn) {
-    const kinds = [...Array(C.cliffs || 0).fill('cliff'), ...Array(C.gaps || 0).fill('gap'), ...Array(C.ridges || 0).fill('ridge'), ...Array(C.chutes || 0).fill('chute')]
+    const kinds = [...Array(C.cliffs || 0).fill('cliff'), ...Array(C.gaps || 0).fill('gap'), ...Array(C.ridges || 0).fill('ridge'), ...Array(C.chutes || 0).fill('chute'), ...Array(C.plunges || 0).fill('plunge')]
     for (let i = kinds.length - 1; i > 0; i--) { const j = (R() * (i + 1)) | 0; [kinds[i], kinds[j]] = [kinds[j], kinds[i]] }
     const slot = (C.len - 300 - (C.aval ? 1150 : 0)) / kinds.length      // the cliffs and crevasses are all on the mountain, none in the city
     const calm = (a, b, f) => { for (let q = max(0, a); q < min(N, b); q++) kap[q] *= f }      // straighten the course around a feature
@@ -346,6 +347,10 @@ function buildTrack(L) {
         const arrive = 13 + clamp(gr[z0 - 10], 0, .2) * 95 + COURSES.indexOf(C) * .4
         const L = clamp(2 * Math.round(arrive * .46), 18, 26)
         gr[z0] += 30; gr[z0 + L] -= 30; calm(z0 - 25, z0 + L + 25, .1); crevs.push({ z: z0, L })
+      } else if (kind === 'plunge') {     // the plunge: a steep chute that twists three ways at speed, bottoms out in a dip, and kicks the ball over a river
+        const L = 170, D = 30, W = 30, sg = R() < .5 ? -1 : 1
+        for (let q = 0; q <= L + D && z0 + q < N; q++) { kap[z0 + q] = q > L ? 0 : sg * .021 * sin(3 * PI * q / L) * max(0, min(1, q / 20, (L - q) / 14)); chute[z0 + q] = clamp(q / 25, 0, 1) * (q > L + D - 6 ? (L + D - q) / 6 : 1); gr[z0 + q] = q < L ? gr[z0 + q] + .38 * clamp(min(q, L - q) / 18, 0, 1) : q < L + D - 12 ? .02 : -.2 }
+        const zr = z0 + L + D; gr[zr] += 12; gr[zr + W] -= 9; calm(zr - 4, zr + W + 40, 0); crevs.push({ z: zr, L: W, river: true }); plunge = { z: z0, end: zr }
       } else if (kind === 'chute') {      // an ice chute: a banked trough that swings hard one way and then the other
         const L = 210, T = 40, sg = R() < .5 ? -1 : 1      // the walls run on a little past the last bend, so the ball can slide back down to the floor
         for (let q = 0; q <= L + T && z0 + q < N; q++) { kap[z0 + q] = q > L ? kap[z0 + q] * .2 : sg * .0125 * sin(2 * PI * q / L) * min(1, q / 20, (L - q) / 20); chute[z0 + q] = clamp(min(q, L + T - q) / 30, 0, 1) }
@@ -445,7 +450,7 @@ function populate(L) {
   // every crevasse gets a row of speed boosts on the approach and a launch ramp at its edge
   for (const g of crevs) {
     for (const lat of [-4.4, 0, 4.4]) items.push({ z: g.z - 36, x: lat * .9, k: BOOST, i: ++n, n: 0, dir: 1 })
-    items.push({ z: g.z - 3.4, x: (random() * 2 - 1) * 4.2, k: RAMP, i: ++n, n: 0, dir: 1, gap: g.L })      // a single ramp, somewhere different across the trail on every run
+    if (!g.river) items.push({ z: g.z - 3.4, x: (random() * 2 - 1) * 4.2, k: RAMP, i: ++n, n: 0, dir: 1, gap: g.L })      // a single ramp, somewhere different across the trail on every run
   }
   // Candy Cane Land: a pool of molten caramel every 90–130 m. Each leaves at least half the road clear, and some have a ramp to jump from.
   if (C.lakeAt) items = items.filter(o => o.z < C.lakeAt - 12 || abs(o.x) <= 12 || (o.k === LODGE ? o.i % 2 === 0 && o.z > C.lakeAt + 60 : o.k === HOUSE || o.k === SHOP ? o.i % 3 === 0 : true))      // out on the ice the shoreline's rows of buildings thin out to a scatter of huts, and the big lots are icebreakers
@@ -558,7 +563,8 @@ function populate(L) {
     if (rnd(i * 17 + sd) < .8) trees.push({ z, x: sd * (23.5 + rnd(i * 7 + sd) * 9), sc: 1.2 + rnd(i * 11 + sd) * 1.4 })
     if (rnd(i * 19 + sd) < .45) trees.push({ z, x: sd * (33 + rnd(i * 23 + sd) * 18), sc: 1.4 + rnd(i * 29 + sd) * 1.6 })
   }
-  if (C.aval) { const sides = items.filter(o => abs(o.x) > 9 && ([HOUSE, SHOP, LODGE, TENT].includes(o.k) || o.crag) && o.z < cityAt); trees = trees.filter(q => abs(q.x) > 27 || !sides.some(o => abs(o.z - q.z) < HALF[o.k] + (o.village ? 7 : o.crag ? 5 : 3) && abs(o.x - q.x) < HALF[o.k] + (o.village ? 7 : o.crag ? 5 : 3))) }      // a clearing round every cabin
+  if (C.aval) { trees = trees.filter(q => !crevs.some(g => g.river && q.z > g.z - 3 && q.z < g.z + g.L + 3))      // nothing grows in the river
+    const sides = items.filter(o => abs(o.x) > 9 && ([HOUSE, SHOP, LODGE, TENT].includes(o.k) || o.crag) && o.z < cityAt); trees = trees.filter(q => abs(q.x) > 27 || !sides.some(o => abs(o.z - q.z) < HALF[o.k] + (o.village ? 7 : o.crag ? 5 : 3) && abs(o.x - q.x) < HALF[o.k] + (o.village ? 7 : o.crag ? 5 : 3))) }      // a clearing round every cabin
   treeFirst = treeBack = 0
 }
 
@@ -700,6 +706,7 @@ const liftCard = (tall, aspect, hang) => { const w = tall * aspect / 2, y0 = han
 const liftCards = { chair: liftCard(4, 0.707, true), gondola: liftCard(4.2, 0.67, true), pylon: liftCard(6.3, 0.873), sign: liftCard(3.2, 0.59) }
 const liftMats = Object.fromEntries(['chair', 'gondola', 'pylon', 'sign'].map(n => [n, new THREE.MeshBasicMaterial({ alphaTest: .5, side: THREE.DoubleSide, visible: false })]))
 const liftCable = new THREE.BoxGeometry(27, .1, .1), liftCableMat = new THREE.MeshBasicMaterial({ color: 0x3a3f55 })
+let eagleGeo = null
 const liftX = (l, i) => l.dir * (((l.ph + i * LIFT_SPAN / 3 + clock * LIFT_SPEED) % LIFT_SPAN) - LIFT_SPAN / 2)      // where carrier i of a line is right now
 const tarMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, color: 0x2c2430 })
 const waterMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, color: 0x1f8fb4 })
@@ -999,7 +1006,7 @@ function buildWorld() {
     if (mtn) {
       const zc = clamp(z, 0, N - 3), face = abs(py[zc] - py[zc + 2]) > 4
       if (face) { shade = '#4a5069'; flatTone = false }                                                      // cliff and crevasse walls are bare rock
-      else if (crevs.some(g => z >= g.z + 2 && z < g.z + g.L)) { shade = '#1a2240'; flatTone = true }        // crevasse floor, far below
+      else if (crevs.some(g => z >= g.z + 2 && z < g.z + g.L)) { shade = crevs.find(g => z >= g.z + 2 && z < g.z + g.L).river ? (rnd(row * 7 + j * 3) < .4 ? '#d6ecff' : rnd(row * 5 + j) < .5 ? '#5aa6ea' : '#2f86dc') : '#1a2240'; flatTone = true }        // crevasse floor, far below
       else if (!road && mid < 30 && rid[zc] > .5) shade = '#c3cfe6'                                          // ridge flanks
     }
     const tone = flatTone ? (pipe && row % 4 < 2 ? .96 : 1) : .95 + .05 * rnd(row * 14 + j)
@@ -1056,6 +1063,13 @@ function buildWorld() {
       icicles.setMatrixAt(q, mtx.compose(vec, quat.identity(), vec2.set(.7 + rnd(q + 2) * .6, len, .7 + rnd(q + 3) * .6))) } })
     icicles.frustumCulled = false; scene.add(icicles)
   }
+  if (eagleGroup) { scene.remove(eagleGroup); eagleGroup = null } eagles = []; floes = []
+  for (const g of crevs) if (g.river) { eagleGroup ||= new THREE.Group(); scene.add(eagleGroup)
+    eagleGeo ||= { body: merge([['box', .5, .45, 1.3, 0, 0, 0, '#5b3a20'], ['box', .42, .42, .45, 0, .12, .8, '#f4f1e8'], ['cone', .16, .34, .16, 0, .04, 1.12, '#f2b21c'], ['box', .7, .08, .5, 0, 0, -.85, '#f4f1e8']]), wing: merge([['box', 1.9, .09, .8, .95, 0, 0, '#4a2e18'], ['box', .7, .07, .6, 2.1, 0, -.05, '#3a2413']]) }
+    for (let i = 0; i < 6; i++) { const m = new THREE.Group(), b = new THREE.Mesh(eagleGeo.body, flat), wl = new THREE.Mesh(eagleGeo.wing, flat), wr = new THREE.Mesh(eagleGeo.wing, flat); wr.scale.x = -1; m.add(b, wl, wr); m.scale.setScalar(1.5); eagleGroup.add(m)
+      eagles.push({ z: g.z + g.L * (.3 + .14 * (i % 3)), x0: -9 + i * 3.6, ph: i * 1.7, hit: false, t: 0, m, wl, wr, y0: groundAt(g.z - 3) }) }      // six eagles wheel over the river, right where the ball flies
+    eagleGeo.ice ||= merge([['box', 3.2, 1, 2.4, 0, .1, 0, '#e9f4ff'], ['box', 2, .7, 1.6, .5, .75, .2, '#ffffff'], ['box', 1.2, .5, 1, -1.1, .5, -.5, '#cfe6fb']])
+    floes = []; for (let i = 0; i < 16; i++) { const m = new THREE.Mesh(eagleGeo.ice, flat); m.scale.setScalar(.7 + rnd(i * 3.3) * 1.1); eagleGroup.add(m); floes.push({ m, z: g.z + 5 + rnd(i * 5.1) * (g.L - 9), x0: rnd(i * 7.7) * 90, v: 9 + rnd(i * 2.9) * 7, y: groundAt(g.z + g.L / 2), sp: rnd(i * 9.1) * 6 }) } }      // slabs of ice ride the rapids across the course
   // ski lifts: two pylons, a cable, warning signs up the trail, and the carriers themselves (moved every frame)
   if (liftGroup) { scene.remove(liftGroup); liftGroup = null }
   if (lifts.length) {
@@ -2654,9 +2668,9 @@ function update(dt) {
 
   // steeper slope and a heavier ball both mean more speed
   boost = max(0, boost - dt)
-  deep = pipe || world === 'shop' ? 0 : clamp((abs(x) - roadW) / 3, 0, 1)     // 0 on the road, 1 out in the deep snow
+  deep = pipe || world === 'shop' ? 0 : C.aval ? (chAt(dist) > 0 || dist > cityAt - 40 ? 0 : clamp((abs(x) - 14) / 3, 0, 1)) : clamp((abs(x) - roadW) / 3, 0, 1)     // 0 on the road, 1 out in the deep snow
   const prog = C.aval ? clamp(dist / C.len, 0, 1) : 0, ch = C.aval ? chAt(dist) : 0
-  if (ch > .3 && !update.chute) { update.chute = 1; tell('ICE CHUTE!  HOLD ON', 1.6); sfx.whoosh() } else if (ch === 0 && update.chute) update.chute = 0
+  if (ch > .3 && !update.chute) { update.chute = 1; tell(plunge && dist > plunge.z - 5 && dist < plunge.end ? 'THE PLUNGE!  HOLD ON' : 'ICE CHUTE!  HOLD ON', 1.6); sfx.whoosh() } else if (ch === 0 && update.chute) update.chute = 0
   if (C.aval) edge = 19 + 11 * clamp((dist - cityAt + 90) / 70, 0, 1)      // forest hems the slope in; it opens out where the city begins
   const target = (min(pipe ? 46 : C.aval ? 54 + 32 * prog + 12 * ch : C.coaster ? 60 : 36, (pipe ? 19 : 11) + grade * 95 + s + level * .4 + (C.aval ? 30 + 30 * prog + 12 * ch : 0) + (lakeAt && dist > lakeAt ? 9 : 0)) + (boost > 0 ? 9 : 0)) * (1 - (1 - DEEP_DRAG) * deep)
   const bowlV = bowlOn() ? clamp(Math.sqrt(max(0, 26 * 26 - 40 * bowlBank(x * bowl.inS))), 10, 44) + (boost > 0 ? 9 : 0) : 0      // in the bowl, height is speed: down the dish it races, up the wall it labours
@@ -2716,10 +2730,10 @@ function update(dt) {
   } else if (fell > 1.5 + dz * .25) {      // rolled off a cliff or into a gap
     // The crevasse rule: a boosted ball carries enough lift to reach the far side; an unboosted one that missed the ramp just drops.
     const gap = crevs.find(g => dist > g.z - 2 && dist < g.z + 5)
-    air = fell; vz = gap ? (boost > 0 ? 11 * gap.L / speed + 2.5 : 0) : speed * .14; airTime = 0; airMax = air; cliffJump = !gap; sfx.whoosh()
+    air = fell; vz = gap ? (gap.river ? 9 * gap.L / speed + 2 : boost > 0 ? 11 * gap.L / speed + 2.5 : 0) : speed * .14; airTime = 0; airMax = air; cliffJump = !gap; sfx.whoosh()
   }
   for (const f of cliffs) if (f.z - dist > 0 && f.z - dist <= speed * 1.3 && f.z - dist + dz > speed * 1.3) tell('CLIFF!  LAND ON THE POWDER', 1.4)
-  for (const f of crevs) if (f.z - dist > 0 && f.z - dist <= speed * 1.5 && f.z - dist + dz > speed * 1.5) tell('CREVASSE!  KEEP YOUR SPEED', 1.4)
+  for (const f of crevs) if (f.z - dist > 0 && f.z - dist <= speed * 1.5 && f.z - dist + dz > speed * 1.5) tell(f.river ? 'RIVER JUMP!  HIT THE EAGLES' : 'CREVASSE!  KEEP YOUR SPEED', 1.4)
 
   if (townAt < 1e9 && !inTown && dist > townAt - 60) { inTown = true; tell('DOWNTOWN AHEAD!  SMASH THE CITY', 1.8); sfx.whoosh() }
   if (rush > 0) rush -= dt
@@ -2816,6 +2830,8 @@ function update(dt) {
     if (!l.hot) { l.hot = true; flashScreen(l.water ? '#3fb4e0' : '#ff7a1f', .3); tell(l.pic ? 'SPLASH!  FISHING HOLE' : l.water ? 'SPLASH!  OPEN WATER' : 'LAVA!  STEER ROUND IT', 1.2); sfx.melt() }
     if (random() < .6) { pos(dist, x, vec).y += rb * .4; cloud(vec, 2, rb, 4, 1.2 + rb) }      // steam
   }
+  for (const e of eagles) { if (e.hit || air <= .3 || abs(e.z - dist) > 2.5 + rb * .6 || abs(e.x0 + sin(clock * .8 + e.ph) * 1.5 - x) > 1.8 + rb) continue      // flying through the eagles over the river
+    e.hit = true; const gain = 1500 * (rush > 0 ? 3 : 1); score += gain; smashed++; feed('EAGLE', gain); shake = max(shake, .25); sfx.swish?.(); e.m.getWorldPosition(vec); cloud(vec, 6, 1, 4, 1.2); if (notice < .2) tell('EAGLE STRIKE!', .9) }
   for (const l of lifts) { if (abs(l.z - dist) > 2 + rb || air > 2.5) continue      // lift carriers: knock a small ball aside, or get flattened by a big one
     for (let i = 0; i < 3; i++) { const cx = liftX(l, i)
       if (l.gone[i] || abs(cx - x) > 1.25 + rb * .85 || abs(l.z - dist) > 1 + rb * .6) continue
@@ -3102,6 +3118,9 @@ function draw(dt) {
       if (carry) {}
       else if (sleigh.visible) { pos(santa.z, santa.x, sleigh3d.position).y += .25 + .15 * sin(time * 5); sleigh3d.rotation.set(0, headingAt(santa.z) + PI + cos(clock * 1.15 + santa.ph) * .25, cos(clock * 1.15 + santa.ph) * -.12); sleigh.visible = false } } }
   if (sleigh.visible) { pos(santa.z, santa.x, sleigh.position).y += .25 + .15 * sin(time * 5); sleigh.scale.setScalar(1.3); sleigh.rotation.set(0, headingAt(santa.z) + PI + cos(clock * 1.15 + santa.ph) * .25, cos(clock * 1.15 + santa.ph) * -.12) }
+  for (const f of floes) { f.m.visible = f.z > dist - 40 && f.z < dist + 320; if (!f.m.visible) continue; const lat = (f.x0 + clock * f.v) % 90 - 45; pos(f.z, lat, f.m.position).y = f.y + .15 + sin(clock * 3 + f.sp) * .25; f.m.rotation.set(sin(clock * 2.3 + f.sp) * .12, f.sp + clock * .4, sin(clock * 1.9 + f.sp) * .12) }      // the ice bobs and turns as the current carries it
+  for (const e of eagles) { const ex = e.x0 + sin(clock * .8 + e.ph) * 1.5, f = sin(clock * 7 + e.ph); if (e.hit) e.t += dt; e.m.visible = e.t < 1.6 && e.z > dist - 30 && e.z < dist + 300; if (!e.m.visible) continue
+    pos(e.z, ex + e.t * (ex > x ? 9 : -9), e.m.position).y = e.y0 + 5 + sin(clock * 1.3 + e.ph) * .8 + e.t * 10; e.m.rotation.set(0, headingAt(e.z) + PI + (e.hit ? e.t * 9 : sin(clock * .8 + e.ph) * .3), e.hit ? e.t * 7 : 0); e.wl.rotation.z = f * .6; e.wr.rotation.z = -f * .6 }      // wings beat; one that is hit goes spinning up and away
   for (const l of lifts) if (l.cars && l.z > dist - 25 && l.z < dist + 260) l.cars.forEach((m, i) => { m.visible = !l.gone[i]; if (m.visible) { pos(l.z, liftX(l, i), m.position); m.rotation.z = sin(clock * 3 + i * 2) * .05; if (m.userData.model) { m.position.y += LIFT_CABLE - 3.1; m.rotation.y = headingAt(l.z) } } })
   if (coinMesh) { coins.forEach((q, i) => { if (q.z < dist - 20 || q.z > dist + 230) return      // coins spin on the spot; a collected one shrinks to nothing
       const sc = q.got ? 0 : 1.5, ang = time * 3.2 + i * .5, face = abs(cos(ang)); coinMesh.setMatrixAt(i, mtx.compose(vec.copy(q.p).setY(q.p.y + .6 + .25 * sin(time * 3 + i)), quat.setFromAxisAngle(UP, q.h + ang), vec2.set(sc, sc, sc)))
@@ -3195,5 +3214,5 @@ function draw(dt) {
 choose(level); mode('home'); loadModels(); requestAnimationFrame(frame)
 window.gameRunning = true
 </script>
-<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 3:00</div></body>
+<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 3:25</div></body>
 </html>

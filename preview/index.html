@@ -414,7 +414,7 @@ function populate(L) {
     if (C.mtn) {
       if (blocked(z)) continue
       k = pick < .15 ? SKIER : pick < .25 ? SNOWMAN : pick < .44 ? GOAT : pick < .56 ? TENT : pick < .67 ? ROCK : pick < .75 ? BEAR : pick < .82 ? LIFT : pick < .93 ? BOOST : RAMP
-      if (C.aval) k = pick < .26 ? SKIER : pick < .33 ? SNOWMAN : pick < .46 ? HOUSE : pick < .52 ? SLED : pick < .57 ? TENT : pick < .62 ? TREE : pick < .8 ? ROCK : pick < .92 ? BOOST : RAMP      // a ski slope: skiers, snowmen, snowmobiles, cabins and tents at the sides, boulders in the snow
+      if (C.aval) k = pick < .26 ? SKIER : pick < .33 ? SNOWMAN : pick < .46 ? HOUSE : pick < .52 ? SLED : pick < .57 ? TENT : pick < .62 ? TREE : pick < .76 ? ROCK : pick < .92 ? BOOST : RAMP      // a ski slope: skiers, snowmen, snowmobiles, cabins and tents at the sides, boulders in the snow
       if (C.world === 'ridge') k = pick < .16 ? SKIER : pick < .3 ? SNOWMAN : pick < .46 ? GOAT : pick < .58 ? ROCK : pick < .68 ? TENT : pick < .84 ? BOOST : RAMP
       if (z < 90 && (k === ROCK || k === LIFT)) k = C.aval ? SKIER : GOAT
     }
@@ -2834,7 +2834,7 @@ function update(dt) {
   // the avalanche keeps coming; hits and deep snow let it close in
   if (C.chase) {
     if (C.aval) { if (dist > cityAt - 120 && !update.city) { update.city = 1; tell('THE CITY!  SMASH THROUGH · OR TAKE A STREET', 2.6) } if (dist > parkAt - 20 && update.city === 1) { update.city = 2; tell('THE PARK!  FINISH AHEAD', 1.8) }
-      s = min(s, 4.6); av = max(av + target * (dist > cityAt ? .8 : .96) * dt, dist - 52); shake = max(shake, .04 + speed / 700); if (random() < .6) { pos(dist + random() * 34 - 6, (random() < .5 ? -1 : 1) * (15 + random() * 9), vec).y += 1; cloud(vec, 1, 3, 5, 4 + random() * 3) } }      // it runs at nearly your top speed, never more than a few lengths back, so every stumble lets it close in; powder boils up along both flanks
+      s = min(s, 4.6); av = max(av + target * (dist > cityAt ? .8 : .955 - .045 * clamp(1 - dist / 600, 0, 1)) * dt, dist - 52); shake = max(shake, .04 + speed / 700); if (random() < .6) { pos(dist + random() * 34 - 6, (random() < .5 ? -1 : 1) * (15 + random() * 9), vec).y += 1; cloud(vec, 1, 3, 5, 4 + random() * 3) } }      // it runs at nearly your top speed, never more than a few lengths back, so every stumble lets it close in; powder boils up along both flanks
     else av += max(20 + max(0, av) * .006, dist - av > 90 ? speed * 1.02 : 0) * dt
     threat = clamp(1 - (dist - av) / 80, 0, 1)
     if (threat > .5) shake = max(shake, (threat - .5) * .3)
@@ -2898,7 +2898,7 @@ function update(dt) {
       tell('BIG AIR!', .9); sfx.whoosh(); continue }
     if (o.k === TAFFY) { o.bonk = true; speed *= .5; boost = 0; tell('STICKY TAFFY!', .9); sfx.snow(); puff(10, 2, .6); continue }
     if (o.k === BOOST) { o.bonk = true; boost = 2.2; score += 100; feed('SPEED BOOST', 100); tell('SPEED BOOST!', .9); sfx.whoosh(); continue }
-    if (C.aval && o.k === ROCK) { bonk(o); speed *= .5; s = max(.9, s * .86); shake = max(shake, .7); flashScreen('#ffffff', .3); tell((o.crag ? 'ROCK OUTCROP!' : o.wall ? (o.i % 8 ? 'ROCK LEDGE!' : 'ICE WALL!') : 'BOULDER!') + '  THE AVALANCHE IS GAINING', 1.2) }      // bare rock is the one thing that never gives way, however big you are
+    if (C.aval && o.k === ROCK) { bonk(o); speed *= .56; s = max(.9, s * .9); shake = max(shake, .7); flashScreen('#ffffff', .3); tell((o.crag ? 'ROCK OUTCROP!' : o.wall ? (o.i % 8 ? 'ROCK LEDGE!' : 'ICE WALL!') : 'BOULDER!') + '  THE AVALANCHE IS GAINING', 1.2) }      // bare rock is the one thing that never gives way, however big you are
     else if (s >= REQ[o.k] || (isBench(o)) || C.aval) { smash(o); if (o.city) { speed *= .96; shake = max(shake, .3) } } else bonk(o)      // ploughing through a city block costs a little speed each time; the street does not      // in the avalanche everything but bare rock goes with you      // workbenches on the factory floor break for a ball of any size
   }
   // halfpipe race: rival snowmobiles weave down the pipe; ram them once the ball is big enough
@@ -2936,7 +2936,7 @@ function update(dt) {
     q.card.getMatrixAt(q.i, mtx); vec.setFromMatrixPosition(mtx); shatter([...TREE_PARTS, ...TREE_SNOW], vec.clone(), 0, q.sc, 1)
     fellTree(q)
     reward(TREE, 'TREE')
-    if (COURSES[level].aval) { speed *= .955; if (notice < .2) tell('IN THE TREES!  BACK ON THE SLOPE', .7) }
+    if (COURSES[level].aval) { speed *= .965; if (notice < .2) tell('IN THE TREES!  BACK ON THE SLOPE', .7) }
   }
 
   if ((wet || deep > .5) && !air && random() < (deep > .5 ? .9 : .55)) puff(1, rb, deep > .5 ? 1.2 : .8)
@@ -3179,5 +3179,5 @@ function draw(dt) {
 choose(level); mode('home'); loadModels(); requestAnimationFrame(frame)
 window.gameRunning = true
 </script>
-<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 1:40</div></body>
+<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 2:05</div></body>
 </html>

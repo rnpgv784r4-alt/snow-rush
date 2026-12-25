@@ -251,7 +251,7 @@ let belts = [], beltMesh = null, mallets = [], malletGroup = null, bosses = [], 
 let lifts = [], liftGroup = null                         // ski-lift lines crossing the trail, each with chairs or gondolas to time your way between
 let inTown = false, townAt = 1e9                                         // where a course turns from open country into city streets
 let lamps = [], lampPosts = null, lampGlow = null        // night courses: street lamps along the road and the pools of light under them
-let cityAt = 1e9, parkAt = 1e9, avRoad = null, roadway0 = null      // Avalanche!: where the open mountain gives way to city blocks, and the city to the park
+let cityAt = 1e9, parkAt = 1e9, avRoad = null, roadway0 = null, avCross = []      // Avalanche!: where the open mountain gives way to city blocks, and the city to the park
 let lakeAt = 0, poolGroup = null      // where a course's frozen lake begins (0: no lake), and the pictures of its fishing holes and thin ice
 let lava = [], lavaMesh = null                           // Candy Cane Land: pools of molten caramel, each { z, x, hw, hl }
 let flock = [], nextFly = 0, santa = { on: false, z: 0, x: 0, next: 0, cool: 0 }      // North Pole: diving reindeer and Santa's sleigh
@@ -509,13 +509,17 @@ function populate(L) {
   if (C.aval) { items = items.filter(o => o.z < cityAt - 25); for (const o of items) if (o.k === ROCK && o.i % 4 === 0) o.wall = true      // a third of the unbreakable things are walls of ice, wider than a crag
     for (let vz = 420; vz < cityAt - 200; vz += 620) { const vx = (R() < .5 ? -1 : 1) * 15; items = items.filter(o => abs(o.z - vz) > 14 || abs(o.x - vx) > 14); items.push({ z: vz, x: vx, k: LODGE, i: ++n, n: 0, dir: 1, village: true }) }      // clusters of cabins on the mountain
     // the city: blocks of buildings stand square in the way, and one street runs through on the left
-    for (let cz = cityAt + 30; cz < parkAt - 30; cz += 17) { for (const cx of [-27, -3, 7, 17, 27]) if (R() < .88) items.push({ z: cz + R() * 5, x: cx + (R() - .5) * 2, k: R() < .5 ? HOUSE : R() < .75 ? SHOP : LODGE, i: ++n, n: (R() * 9) | 0, dir: 1, city: true })
-      if (R() < .22) items.push({ z: cz + 8, x: -15 + (R() - .5) * 5, k: R() < .7 ? CAR : BUS, i: ++n, n: 0, dir: 1 }) }
+    avCross = []
+    for (let cz = cityAt + 30, row = 0; cz < parkAt - 30; cz += 13, row++) {
+      if (row && row % 4 === 0) { avCross.push(cz + 6.5); if (R() < .7) items.push({ z: cz + 6.5, x: (R() - .5) * 50, k: R() < .7 ? CAR : BUS, i: ++n, n: 0, dir: 1 }); cz += 13 }      // every fourth row a cross street cuts the blocks apart
+      for (const cx of [-27, -5, 4, 13, 30.5]) if (R() < .92) items.push({ z: cz + R() * 2, x: cx + (R() - .5) * 1.2, k: R() < .5 ? HOUSE : R() < .75 ? SHOP : LODGE, i: ++n, n: (R() * 9) | 0, dir: 1, city: true })
+      for (const cx of [-51, -39.5, 40.5, 52]) if (R() < .72) items.push({ z: cz + R() * 2, x: cx + (R() - .5) * 2, k: R() < .4 ? HOUSE : R() < .6 ? SHOP : LODGE, i: ++n, n: (R() * 9) | 0, dir: 1, city: true, scene: true })      // more of the city out to both sides, beyond reach
+      for (const ax of [-15, 22]) if (R() < .2) items.push({ z: cz + 6, x: ax + (R() - .5) * 5, k: R() < .7 ? CAR : BUS, i: ++n, n: 0, dir: 1 }) }
     // the park: open snow, pines, snowmen and skaters, and the finish
     for (let pz = parkAt + 10; pz < C.len - 25; pz += 9) { const px0 = (R() - .5) * 46; items.push({ z: pz, x: px0, k: R() < .45 ? TREE : R() < .7 ? SNOWMAN : R() < .9 ? SKIER : BOOST, i: ++n, n: 0, dir: 1, park: true }) }
     for (let sz = 260; sz < cityAt - 150; sz += 330) { if (blocked(sz) || blocked(sz + 20)) continue; const sd = R() < .5 ? -1 : 1; for (let j = 0; j < 5; j++) items.push({ z: sz + j * 5, x: sd * (j * 4 - 8), k: SKIER, i: ++n, n: j, dir: sd }) } }      // a ski class now and then, strung out in a line across the slope
   if (C.aval) for (const o of items) if (o.k === TREE) { o.k = SNOWMAN; o.pine = true }      // the pines here are the modelled ones, standing in the open to be knocked flat
-  for (const o of items) if (PTS[o.k] && o.k !== BOOST) total++
+  for (const o of items) if (PTS[o.k] && o.k !== BOOST && !o.scene) total++
   if (C.world !== 'shop') items.push({ z: C.len, x: 0, k: FINISH })      // the workshop ends when Santa is beaten, not at a line
   items.sort((p, q) => p.z - q.z)
   if (loaderReady) { const want = new Set(items.map(o => modelId(o))); if (C.world === 'pole' || C.world === 'shop') want.add('reindeer'); if (C.world === 'cavern') want.add('icicles'); if (C.world === 'pole' || C.world === 'shop') { want.add('sleigh'); want.add('santaseat') } if (C.world === 'shop') want.add('claw'); if (C.world === 'shop') { want.add('santa'); want.add('robot') }      // fetch this course's characters now, so none of them starts out as a flat picture
@@ -527,6 +531,7 @@ function populate(L) {
   for (let i = 4; i < (N - 60) / 3; i++) for (const sd of [-1, 1]) {
     const z = i * 3 + rnd(i * 9 + sd) * 2
     if (C.lakeAt && z > C.lakeAt - 25) continue      // nothing grows out on the lake
+    if (C.aval) for (const [b, lo, hi, sc] of [[1, 46, 75, 1.6], [2, 75, 110, 2], [3, 110, 160, 2.4], [4, 160, 232, 2.8]]) if (rnd(i * (60 + b) + sd * b) < .9 && (b > 1 || z < cityAt - 40 || z > parkAt)) trees.push({ z: z + rnd(i * (70 + b) + sd) * 3, x: sd * (lo + rnd(i * (80 + b) + sd) * (hi - lo)), sc: sc + rnd(i * (90 + b) + sd) })      // forest all the way out to where the haze takes it, bigger trees standing in for many as they get farther off
     if (C.aval && z > cityAt - 40) continue      // no forest in the streets
     if (C.aval) {      // the slope is cut through forest: pines stand thick down both sides, the nearest row close enough to plough into
       if (!built.has(sd * (i + 5000))) { if (rnd(i * 13 + sd) < .9) trees.push({ z, x: sd * (14.5 + rnd(i * 3 + sd) * 3), sc: 1 + rnd(i * 5 + sd) * .9, front: true }); if (rnd(i * 43 + sd) < .7) trees.push({ z: z + 1.5, x: sd * (17.5 + rnd(i * 47 + sd) * 4), sc: 1.1 + rnd(i * 53 + sd) * 1, front: true }) }
@@ -561,7 +566,7 @@ function bank(lat, z) {      // on a knife ridge the sides fall away instead of 
   return k > 0 && a > 6.5 ? h * (1 - k) - (a - 6.5) * 1.7 * k : h
 }
 function bankBase(lat, z) {
-  if (cityAt < 1e9 && !bankBase.raw) { const a0 = abs(lat), k = clamp((z - cityAt + 60) / 60, 0, 1); return (a0 <= 36 ? .012 * a0 * a0 * .2 : 3.1 - (a0 - 36) * .85) * (1 - k) }      // Avalanche!: no gully and no road, a broad face of the mountain that falls away on both sides; level ground in the city
+  if (cityAt < 1e9 && !bankBase.raw) { const a0 = abs(lat), k = clamp((z - cityAt + 60) / 60, 0, 1); return (a0 <= 36 ? .012 * a0 * a0 * .2 : 3.1 + (a0 - 36) * .1) * (1 - k) }      // Avalanche!: no gully and no road, a broad face of the mountain that falls away on both sides; level ground in the city
   if (lakeAt && z > lakeAt - 50 && !bankBase.raw) { bankBase.raw = true; const hill = bankBase(lat, z); bankBase.raw = false; const k = clamp((z - lakeAt + 50) / 50, 0, 1), a0 = abs(lat); return hill * (1 - k) + (a0 <= 24 ? 0 : -1.6 * min(1, (a0 - 24) / 3)) * k }      // out on the lake there are no banks at all: level ice, with the lake itself beyond the play area
   const a = abs(lat), n = sin(z * .07 + sign(lat) * 2) * .8 + sin(z * .19 + sign(lat)) * .5
   if (world === 'shop' && bowl && z >= bowl.z0 - 5) return bowlBank(lat * bowl.inS)
@@ -940,7 +945,7 @@ function buildWorld() {
   forest = []
   gates = null
   // hillside and road: a ribbon of flat facets following the centre line
-  const LAT0 = pipe ? [-58, -34, -22, -17, -15, -13, -11, -9, -7, -5, -2.5, 0, 2.5, 5, 7, 9, 11, 13, 15, 17, 22, 34, 58] : mtn ? [-58, -34, -22, -14, -9, -6.5, 6.5, 9, 14, 22, 34, 58] : [-58, -34, -22, -17, -12, -11, -10, -9, -8, -7.4, -5.2, -3.8, -1.2, 1.2, 3.8, 5.2, 7.4, 8, 9, 10, 11, 12, 17, 22, 34, 58]
+  const LAT0 = pipe ? [-58, -34, -22, -17, -15, -13, -11, -9, -7, -5, -2.5, 0, 2.5, 5, 7, 9, 11, 13, 15, 17, 22, 34, 58] : COURSES[level].aval ? [-240, -160, -100, -58, -34, -22, -14, -9, -6.5, 6.5, 9, 14, 22, 34, 58, 100, 160, 240] : mtn ? [-58, -34, -22, -14, -9, -6.5, 6.5, 9, 14, 22, 34, 58] : [-58, -34, -22, -17, -12, -11, -10, -9, -8, -7.4, -5.2, -3.8, -1.2, 1.2, 3.8, 5.2, 7.4, 8, 9, 10, 11, 12, 17, 22, 34, 58]
   const LAT = theme0.ribbon ? LAT0.filter(v => abs(v) <= 22) : LAT0      // in space the coil is a bare ribbon: no hillsides beyond the edge
   const P = [], C = [], a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), d = new THREE.Vector3()
   const U = []
@@ -978,7 +983,7 @@ function buildWorld() {
       if (mid > 3.8 && mid < 5.2 && rnd(row * 3 + j) < .8) shade = row % 2 ? '#5d6a8c' : '#566386'
       else if (mid < 1.2 && rnd(row * 5 + 1) < .5) shade = '#4e5a79'
     }
-    if (COURSES[level].aval && mid > 14 && z < cityAt - 40) shade = mid > 22 ? '#d3deef' : '#dfe8f5'      // the forest floor lies in shadow beside the bright open slope
+    if (COURSES[level].aval && mid > 46) shade = '#b4c4da'; else if (COURSES[level].aval && mid > 14 && z < cityAt - 40) shade = mid > 22 ? '#d3deef' : '#dfe8f5'      // the forest floor lies in shadow beside the bright open slope
     let flatTone = road || line || (pipe && mid < 15)
     if (mtn) {
       const zc = clamp(z, 0, N - 3), face = abs(py[zc] - py[zc + 2]) > 4
@@ -1128,7 +1133,9 @@ function buildWorld() {
   if (poolGroup) { scene.remove(poolGroup); poolGroup = null }
   if (avRoad) { scene.remove(avRoad); avRoad.geometry.dispose(); avRoad = null }
   if (COURSES[level].aval) { const P = [], U = [], I = [], e = new THREE.Vector3(); let n = 0
-    for (let z = cityAt + 6; z <= parkAt - 6; z += 4, n++) { for (const lat of [-20.5, -9.5]) { pos(z, lat, e); P.push(e.x, e.y + bank(lat, z) + .09, e.z); U.push(lat < -15 ? 0 : 1, z / 16) } if (n) { const q = n * 2; I.push(q - 2, q - 1, q, q - 1, q + 1, q) } }
+    const strip = rows => { const b = P.length / 3; rows.forEach(([z1, l1, z2, l2, v, up], i) => { for (const [z, lat, u] of [[z1, l1, 0], [z2, l2, 1]]) { pos(z, lat, e); P.push(e.x, e.y + bank(lat, z) + up, e.z); U.push(u, v) } if (i) { const q = b + i * 2; I.push(q - 2, q - 1, q, q - 1, q + 1, q) } }) }
+    for (const [l1, l2] of [[-20.5, -9.5], [17.5, 26.5]]) { const rows = []; for (let z = cityAt + 6; z <= parkAt - 6; z += 4) rows.push([z, l1, z, l2, z / 16, .09]); strip(rows) }      // two avenues run the length of the city
+    for (const zc of avCross) { const rows = []; for (let lat = -66; lat <= 66; lat += 11) rows.push([zc - 5, lat, zc + 5, lat, lat / 16, .13]); strip(rows) }      // and the cross streets
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I)
     const cv = document.createElement('canvas'); cv.width = 64; cv.height = 64; const c2 = cv.getContext('2d'); c2.fillStyle = '#3a4152'; c2.fillRect(0, 0, 64, 64); c2.fillStyle = '#e8eefc'; c2.fillRect(0, 0, 3, 64); c2.fillRect(61, 0, 3, 64); c2.fillStyle = '#ffd24a'; c2.fillRect(30, 6, 4, 30)
     const tex = new THREE.CanvasTexture(cv); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; avRoad = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })); avRoad.frustumCulled = false; scene.add(avRoad) }
@@ -2824,7 +2831,7 @@ function update(dt) {
   }
   // the avalanche keeps coming; hits and deep snow let it close in
   if (C.chase) {
-    if (C.aval) { if (dist > cityAt - 120 && !update.city) { update.city = 1; tell('THE CITY!  SMASH THROUGH · OR TAKE THE STREET ON THE LEFT', 2.6) } if (dist > parkAt - 20 && update.city === 1) { update.city = 2; tell('THE PARK!  FINISH AHEAD', 1.8) }
+    if (C.aval) { if (dist > cityAt - 120 && !update.city) { update.city = 1; tell('THE CITY!  SMASH THROUGH · OR TAKE A STREET', 2.6) } if (dist > parkAt - 20 && update.city === 1) { update.city = 2; tell('THE PARK!  FINISH AHEAD', 1.8) }
       s = min(s, 4.6); av = max(av + target * (dist > cityAt ? .8 : .96) * dt, dist - 52); shake = max(shake, .04 + speed / 700); if (random() < .6) { pos(dist + random() * 34 - 6, (random() < .5 ? -1 : 1) * (15 + random() * 9), vec).y += 1; cloud(vec, 1, 3, 5, 4 + random() * 3) } }      // it runs at nearly your top speed, never more than a few lengths back, so every stumble lets it close in; powder boils up along both flanks
     else av += max(20 + max(0, av) * .006, dist - av > 90 ? speed * 1.02 : 0) * dt
     threat = clamp(1 - (dist - av) / 80, 0, 1)
@@ -2890,7 +2897,7 @@ function update(dt) {
     if (o.k === TAFFY) { o.bonk = true; speed *= .5; boost = 0; tell('STICKY TAFFY!', .9); sfx.snow(); puff(10, 2, .6); continue }
     if (o.k === BOOST) { o.bonk = true; boost = 2.2; score += 100; feed('SPEED BOOST', 100); tell('SPEED BOOST!', .9); sfx.whoosh(); continue }
     if (C.aval && o.k === ROCK) { bonk(o); speed *= .5; s = max(.9, s * .86); shake = max(shake, .7); flashScreen('#ffffff', .3); tell((o.wall ? 'ICE WALL!' : 'ROCK!') + '  THE AVALANCHE IS GAINING', 1.2) }      // bare rock is the one thing that never gives way, however big you are
-    else if (s >= REQ[o.k] || (isBench(o)) || C.aval) { smash(o); if (o.city) { speed *= .95; shake = max(shake, .3) } } else bonk(o)      // ploughing through a city block costs a little speed each time; the street does not      // in the avalanche everything but bare rock goes with you      // workbenches on the factory floor break for a ball of any size
+    else if (s >= REQ[o.k] || (isBench(o)) || C.aval) { smash(o); if (o.city) { speed *= .96; shake = max(shake, .3) } } else bonk(o)      // ploughing through a city block costs a little speed each time; the street does not      // in the avalanche everything but bare rock goes with you      // workbenches on the factory floor break for a ball of any size
   }
   // halfpipe race: rival snowmobiles weave down the pipe; ram them once the ball is big enough
   if (pipe) {
@@ -3170,5 +3177,5 @@ function draw(dt) {
 choose(level); mode('home'); loadModels(); requestAnimationFrame(frame)
 window.gameRunning = true
 </script>
-<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 12:00</div></body>
+<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 1:05</div></body>
 </html>

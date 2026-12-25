@@ -706,7 +706,8 @@ const liftCard = (tall, aspect, hang) => { const w = tall * aspect / 2, y0 = han
 const liftCards = { chair: liftCard(4, 0.707, true), gondola: liftCard(4.2, 0.67, true), pylon: liftCard(6.3, 0.873), sign: liftCard(3.2, 0.59) }
 const liftMats = Object.fromEntries(['chair', 'gondola', 'pylon', 'sign'].map(n => [n, new THREE.MeshBasicMaterial({ alphaTest: .5, side: THREE.DoubleSide, visible: false })]))
 const liftCable = new THREE.BoxGeometry(27, .1, .1), liftCableMat = new THREE.MeshBasicMaterial({ color: 0x3a3f55 })
-let eagleGeo = null
+let eagleGeo = null, rapidsMat = null
+const RAPIDS = new URLSearchParams(location.search).get('rapids') === 'wave' ? 'wave' : 'paint'      // which picture of the rapids to use
 const liftX = (l, i) => l.dir * (((l.ph + i * LIFT_SPAN / 3 + clock * LIFT_SPEED) % LIFT_SPAN) - LIFT_SPAN / 2)      // where carrier i of a line is right now
 const tarMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, color: 0x2c2430 })
 const waterMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, color: 0x1f8fb4 })
@@ -1068,8 +1069,13 @@ function buildWorld() {
     eagleGeo ||= { body: merge([['box', .5, .45, 1.3, 0, 0, 0, '#5b3a20'], ['box', .42, .42, .45, 0, .12, .8, '#f4f1e8'], ['cone', .16, .34, .16, 0, .04, 1.12, '#f2b21c'], ['box', .7, .08, .5, 0, 0, -.85, '#f4f1e8']]), wing: merge([['box', 1.9, .09, .8, .95, 0, 0, '#4a2e18'], ['box', .7, .07, .6, 2.1, 0, -.05, '#3a2413']]) }
     for (let i = 0; i < 6; i++) { const m = new THREE.Group(), b = new THREE.Mesh(eagleGeo.body, flat), wl = new THREE.Mesh(eagleGeo.wing, flat), wr = new THREE.Mesh(eagleGeo.wing, flat); wr.scale.x = -1; m.add(b, wl, wr); m.scale.setScalar(1.5); eagleGroup.add(m)
       eagles.push({ z: g.z + g.L * (.3 + .14 * (i % 3)), x0: -9 + i * 3.6, ph: i * 1.7, hit: false, t: 0, m, wl, wr, y0: groundAt(g.z - 3) }) }      // six eagles wheel over the river, right where the ball flies
+    { const P = [], U = [], I = [], e = new THREE.Vector3(), y = groundAt(g.z + g.L / 2) + .35; let n = 0      // the water itself: a sheet across the whole valley whose picture slides sideways, so the river runs
+      for (let lat = -240; lat <= 240; lat += 16, n++) { for (const z of [g.z + 2, g.z + g.L]) { pos(z, lat, e); P.push(e.x, e.y + bank(lat, z) + .35, e.z); U.push((z - g.z) / 15, lat / 15) } if (n) { const q = n * 2; I.push(q - 2, q - 1, q, q - 1, q + 1, q) } }
+      const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); wg.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); wg.setIndex(I)
+      rapidsMat ||= new THREE.MeshBasicMaterial({ color: 0x3d8fe0, side: THREE.DoubleSide }); const wm = new THREE.Mesh(wg, rapidsMat); wm.frustumCulled = false; eagleGroup.add(wm)
+      if (!rapidsMat.map) art('tex-rapids-' + RAPIDS + '.jpg', tex => { tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.needsUpdate = true; rapidsMat.map = tex; rapidsMat.color.set(0xffffff); rapidsMat.needsUpdate = true }) }
     eagleGeo.ice ||= merge([['box', 3.2, 1, 2.4, 0, .1, 0, '#e9f4ff'], ['box', 2, .7, 1.6, .5, .75, .2, '#ffffff'], ['box', 1.2, .5, 1, -1.1, .5, -.5, '#cfe6fb']])
-    floes = []; for (let i = 0; i < 16; i++) { const m = new THREE.Mesh(eagleGeo.ice, flat); m.scale.setScalar(.7 + rnd(i * 3.3) * 1.1); eagleGroup.add(m); floes.push({ m, n: i % 3, sc: .8 + rnd(i * 3.3) * .7, z: g.z + 6 + rnd(i * 5.1) * (g.L - 12), x0: rnd(i * 7.7) * 90, v: 9 + rnd(i * 2.9) * 7, y: groundAt(g.z + g.L / 2), sp: rnd(i * 9.1) * 6 }) }
+    floes = []; for (let i = 0; i < 16; i++) { const m = new THREE.Mesh(eagleGeo.ice, flat); m.scale.setScalar(.7 + rnd(i * 3.3) * 1.1); eagleGroup.add(m); floes.push({ m, n: i % 3, sc: .8 + rnd(i * 3.3) * .7, z: g.z + 6 + rnd(i * 5.1) * (g.L - 12), x0: rnd(i * 7.7) * 90, v: 9 + rnd(i * 2.9) * 3, y: groundAt(g.z + g.L / 2) + .3, sp: rnd(i * 9.1) * 6 }) }
     for (const [bz, turn] of [[g.z + 3.2, PI / 2], [g.z + g.L - 2.2, -PI / 2]]) for (let lat = -40; lat <= 40; lat += 20) bankRocks.push({ z: bz, lat, turn, y: groundAt(g.z + g.L / 2) - .3, m: null }) }      // slabs of ice ride the rapids across the course; wet rocks line the foot of both banks
   // ski lifts: two pylons, a cable, warning signs up the trail, and the carriers themselves (moved every frame)
   if (liftGroup) { scene.remove(liftGroup); liftGroup = null }
@@ -3121,7 +3127,8 @@ function draw(dt) {
       if (carry) {}
       else if (sleigh.visible) { pos(santa.z, santa.x, sleigh3d.position).y += .25 + .15 * sin(time * 5); sleigh3d.rotation.set(0, headingAt(santa.z) + PI + cos(clock * 1.15 + santa.ph) * .25, cos(clock * 1.15 + santa.ph) * -.12); sleigh.visible = false } } }
   if (sleigh.visible) { pos(santa.z, santa.x, sleigh.position).y += .25 + .15 * sin(time * 5); sleigh.scale.setScalar(1.3); sleigh.rotation.set(0, headingAt(santa.z) + PI + cos(clock * 1.15 + santa.ph) * .25, cos(clock * 1.15 + santa.ph) * -.12) }
-  for (const f of floes) { f.m.visible = f.z > dist - 40 && f.z < dist + 320; if (!f.m.visible) continue; const lat = (f.x0 + clock * f.v) % 90 - 45; pos(f.z, lat, f.m.position).y = f.y + .15 + sin(clock * 3 + f.sp) * .25; f.m.rotation.set(sin(clock * 2.3 + f.sp) * .12, f.sp + clock * .4, sin(clock * 1.9 + f.sp) * .12) }      // the ice bobs and turns as the current carries it
+  if (rapidsMat && rapidsMat.map && floes.length) rapidsMat.map.offset.y = -(clock * .68) % 1      // about ten metres a second, the same way the ice is going
+  for (const f of floes) { f.m.visible = f.z > dist - 40 && f.z < dist + 320; if (!f.m.visible) continue; const lat = (f.x0 + clock * f.v) % 90 - 45; pos(f.z, lat, f.m.position).y += bank(lat, f.z) + .45 + sin(clock * 3 + f.sp) * .2; f.m.rotation.set(sin(clock * 2.3 + f.sp) * .12, f.sp + clock * .4, sin(clock * 1.9 + f.sp) * .12) }      // the ice bobs and turns as the current carries it
   for (const e of eagles) { const ex = e.x0 + sin(clock * .8 + e.ph) * 1.5, f = sin(clock * 7 + e.ph); if (e.hit) e.t += dt; e.m.visible = e.t < 1.6 && e.z > dist - 30 && e.z < dist + 300; if (!e.m.visible) continue
     pos(e.z, ex + e.t * (ex > x ? 9 : -9), e.m.position).y = e.y0 + 5 + sin(clock * 1.3 + e.ph) * .8 + e.t * 10; e.m.rotation.set(0, headingAt(e.z) + PI + (e.hit ? e.t * 9 : sin(clock * .8 + e.ph) * .3), e.hit ? e.t * 7 : 0); e.wl.rotation.z = f * .6; e.wr.rotation.z = -f * .6 }      // wings beat; one that is hit goes spinning up and away
   for (const l of lifts) if (l.cars && l.z > dist - 25 && l.z < dist + 260) l.cars.forEach((m, i) => { m.visible = !l.gone[i]; if (m.visible) { pos(l.z, liftX(l, i), m.position); m.rotation.z = sin(clock * 3 + i * 2) * .05; if (m.userData.model) { m.position.y += LIFT_CABLE - 3.1; m.rotation.y = headingAt(l.z) } } })
@@ -3217,5 +3224,5 @@ function draw(dt) {
 choose(level); mode('home'); loadModels(); requestAnimationFrame(frame)
 window.gameRunning = true
 </script>
-<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 3:40</div></body>
+<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 4:00</div></body>
 </html>

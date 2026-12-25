@@ -2146,7 +2146,7 @@ function hud() {
   $('speedlab').textContent = air > 0 ? 'AIRBORNE' : deep > .5 ? 'DEEP SNOW' : boost > 0 ? 'BOOST' : 'KM/H'
 }
 // Lettering painted for each course's name in the picker. A course with no picture yet, or whose picture fails to load, shows its name as text.
-const TITLE_ART = [0, 1, 2, 3, 7, 8, 9, 10, 11, 12, 13, 14], titleArt = {}
+const TITLE_ART = [0, 1, 2, 3, 6, 7, 8, 9, 10, 11, 12, 13, 14], titleArt = {}
 for (const L of TITLE_ART) { const img = titleArt[L] = new Image(); img.decoding = 'async'; img.onload = () => { if (state === 'home' && level === L) picker() }; img.src = 'ttl-' + L + '.png' }
 function picker() {
   const locked = isLocked(level), at = ORDER.indexOf(level)
@@ -3240,5 +3240,5 @@ function draw(dt) {
 choose(level); mode('home'); loadModels(); requestAnimationFrame(frame)
 window.gameRunning = true
 </script>
-<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 7:00</div></body>
+<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 7:10</div></body>
 </html>

@@ -115,8 +115,9 @@ button:disabled{opacity:.4}
 #go{background:var(--gold);color:var(--ink);border:0;font-size:25px;width:min(270px,70vw);height:60px;text-shadow:none;box-shadow:0 5px 0 #b46a1c}
 #courses,#share2{height:38px;padding:0 18px;font-size:15px}
 #tip{font-size:15px;text-align:center;padding:0 8%}
+#news{max-width:90%;background:linear-gradient(180deg,#58c4f5,#2a8fd8);color:#fff;text-shadow:0 1px 2px #0b3a6b;border:1px solid #c9f0ff;box-shadow:0 0 12px #6fd0ff88;border-radius:6px;padding:4px 12px;font-size:13px;font-weight:700;line-height:1.3;text-align:center;max-height:80px;overflow:hidden;transition:opacity .35s,transform .35s,max-height .35s,padding .35s,margin .35s,border-width .35s}#news[hidden]{display:none}#news.off{opacity:0;transform:translateY(26px);max-height:0;padding-top:0;padding-bottom:0;margin-bottom:-10px;border-width:0;box-shadow:none;pointer-events:none}
 @media(max-height:640px){#board{display:none}}
-@media(max-height:520px){#logo{top:2%}#logo img{width:auto;height:34vh}#menu{flex-direction:row;justify-content:center;flex-wrap:wrap;bottom:3%}#tip{display:none}#report{top:58px;padding:8px;line-height:1.25}#report h1{font-size:30px}#go{height:46px;width:200px}}
+@media(max-height:520px){#logo{top:2%}#logo img{width:auto;height:34vh}#menu{flex-direction:row;justify-content:center;flex-wrap:wrap;bottom:3%}#tip,#news{display:none}#report{top:58px;padding:8px;line-height:1.25}#report h1{font-size:30px}#go{height:46px;width:200px}}
 </style>
 </head>
 <body>
@@ -150,6 +151,7 @@ button:disabled{opacity:.4}
   </div>
   <div id="place"></div>
   <div id="menu">
+    <div id="news" hidden></div>
     <div id="pick"><button id="prev" aria-label="Previous course">◀︎</button><div id="course"></div><button id="nextc" aria-label="Next course">▶︎</button></div>
     <button id="go">ROLL OUT ▶︎</button>
     <div id="row2"><button id="courses" hidden>COURSES</button><button id="share2" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="margin-right:6px;vertical-align:-2px"><path d="M12 15V3M7.5 7.5 12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>SHARE</button></div>
@@ -191,7 +193,7 @@ const COURSES = [
   // They are open from the start (free) and keep their own numbers so saved scores stay attached to the right course.
   { n: 'Summit Drop',     len: 1300, curv: .70, steep: 1.3, snow: .42, gap: .15, sp: 8.5, mtn: true, free: true, cliffs: 6, mounds: 1 },
   { n: 'Knife Ridge',     len: 1400, curv: .60, steep: 1.0, snow: .40, gap: .15, sp: 8.5, mtn: true, free: true, gaps: 3, ridges: 7, wind: true, coaster: .52, mounds: 2 },      // no cliffs: seven roller-coaster ridges, each a plunge and then a climb
-  { n: 'Avalanche Chase', len: 1600, curv: .80, steep: 1.2, snow: .42, gap: .12, sp: 8, mtn: true, free: true, cliffs: 3, gaps: 4, chase: true, mounds: 2 },
+  { n: 'Avalanche!',      len: 4600, curv: .42, steep: 1.25, snow: .5, gap: .10, sp: 8, mtn: true, free: true, cliffs: 5, gaps: 2, chutes: 3, chase: true, aval: true, mounds: 3 },      // you ARE the avalanche: the fastest course, huge cliffs, and everything from the whole game swept along with you
   // two themed worlds, each with its own backdrop, palette, obstacles, hazards and song
   { n: 'Candy Cane Land', len: 1500, curv: .90, steep: .9, snow: .40, gap: .20, sp: 7.5, free: true, world: 'candy' },      // Japan under Mt Fuji: sweets to smash, pools of molten caramel to avoid
   { n: 'North Pole',      len: 1700, curv: .85, steep: 1.0, snow: .36, gap: .22, sp: 7, free: true, world: 'pole', mounds: 1 },         // night: diving reindeer and Santa's sleigh cannot be smashed, only dodged
@@ -241,6 +243,8 @@ let colors = PALETTE.base
 let state = 'home', last = 0, time = 0
 let level = 0, dist = 0, x = 0, v = 0, speed = 0
 let pipe = false, edge = 21, rivals = [], place = 1      // halfpipe race state; edge = how far out the ball can go
+let chute = null      // Avalanche!: how much of an ice chute each metre is (0 to 1)
+const chAt = z => { if (!chute) return 0; const i = clamp(floor(z), 0, N - 2); return chute[i] + (chute[i + 1] - chute[i]) * clamp(z - i, 0, 1) }
 let rid, cliffs = [], crevs = []                         // mountain features: ridge strength per metre, cliff and crevasse lists
 let mounds = [], moundMeshes = []                       // snow mounds: thick heaps of powder near the start of the harder courses; the first doubles the ball, a second makes it triple
 const CEILING = 4.6                                      // Crystal Cavern: how high the ball can jump before it hits the roof
@@ -267,6 +271,7 @@ let belts = [], beltMesh = null, mallets = [], malletGroup = null, bosses = [], 
 let lifts = [], liftGroup = null                         // ski-lift lines crossing the trail, each with chairs or gondolas to time your way between
 let inTown = false, townAt = 1e9                                         // where a course turns from open country into city streets
 let lamps = [], lampPosts = null, lampGlow = null        // night courses: street lamps along the road and the pools of light under them
+let cityAt = 1e9, parkAt = 1e9, avRoad = null, roadway0 = null, avCross = []      // Avalanche!: where the open mountain gives way to city blocks, and the city to the park
 let lakeAt = 0, poolGroup = null      // where a course's frozen lake begins (0: no lake), and the pictures of its fishing holes and thin ice
 let lava = [], lavaMesh = null                           // Candy Cane Land: pools of molten caramel, each { z, x, hw, hl }
 let flock = [], nextFly = 0, santa = { on: false, z: 0, x: 0, next: 0, cool: 0 }      // North Pole: diving reindeer and Santa's sleigh
@@ -338,24 +343,28 @@ function buildTrack(L) {
   if (C.world === 'shop') for (let i = 0; i < N; i++) gr[i] = (.035 + .085 * sin(i * .05) * (.6 + .4 * sin(i * .013))) * clamp((C.len - 30 - i) / 60, 0, 1)      // the belt climbs and dips like a factory line, flattening out at the doors
   if (C.world === 'shop') { const r0 = C.len - RING, KR = 2 * PI / RING; for (let i = r0 - 30; i < N; i++) { kap[i] = i < r0 ? KR * (i - r0 + 30) / 30 : KR; gr[i] = 0 } }      // one exact circle, level all the way round
   if (C.coil) for (let i = 0; i < N; i++) gr[i] = .004 + .11 * clamp((C.len - 200 - i) / 90, 0, 1)      // steep enough that each turn passes well below the last, then flat across the lake
-  lakeAt = C.lakeAt || 0
+  lakeAt = C.lakeAt || 0; cityAt = C.aval ? C.len - 1080 : 1e9; parkAt = C.aval ? C.len - 280 : 1e9
+  if (C.aval) for (let i = cityAt - 40; i < N; i++) { gr[i] = .05; kap[i] *= .35 }      // the streets run nearly straight on a gentle fall
   if (lakeAt) for (let i = 0; i < N; i++) { const k = clamp((lakeAt - i) / 50, 0, 1), e = k * k * (3 - 2 * k); gr[i] = max(gr[i] * 1.5, .075) * e; if (i > lakeAt) kap[i] *= .75 }      // Frozen Harbor: a steep hill down to the shore, then dead-flat ice all the way across the lake
   // mountain features, spread evenly down the course in a shuffled order
-  rid = new Float32Array(N); cliffs = []; crevs = []
+  rid = new Float32Array(N); cliffs = []; crevs = []; chute = C.chutes ? new Float32Array(N) : null
   if (C.mtn) {
-    const kinds = [...Array(C.cliffs || 0).fill('cliff'), ...Array(C.gaps || 0).fill('gap'), ...Array(C.ridges || 0).fill('ridge')]
+    const kinds = [...Array(C.cliffs || 0).fill('cliff'), ...Array(C.gaps || 0).fill('gap'), ...Array(C.ridges || 0).fill('ridge'), ...Array(C.chutes || 0).fill('chute')]
     for (let i = kinds.length - 1; i > 0; i--) { const j = (R() * (i + 1)) | 0; [kinds[i], kinds[j]] = [kinds[j], kinds[i]] }
-    const slot = (C.len - 300) / kinds.length
+    const slot = (C.len - 300 - (C.aval ? 1150 : 0)) / kinds.length      // the cliffs and crevasses are all on the mountain, none in the city
     const calm = (a, b, f) => { for (let q = max(0, a); q < min(N, b); q++) kap[q] *= f }      // straighten the course around a feature
     kinds.forEach((kind, i) => {
       const z0 = ((160 + i * slot + R() * slot * .25) / 2 | 0) * 2
       if (kind === 'cliff') {             // the ground drops H metres in two; a powder landing pad waits on one side below
-        const H = 14 + R() * 24; gr[z0] += H / 2; gr[z0 + 1] += H / 2; calm(z0 - 25, z0 + 80, .15); cliffs.push({ z: z0, H, side: R() < .5 ? -1 : 1 })
+        const H = C.aval ? 48 + R() * 40 : 14 + R() * 24; gr[z0] += H / 2; gr[z0 + 1] += H / 2; calm(z0 - 25, z0 + 80, .15); cliffs.push({ z: z0, H, side: R() < .5 ? -1 : 1 })
       } else if (kind === 'gap') {        // a crevasse: the ground falls away 30 m and comes back L metres later
         // each gap is sized to the speed the ball arrives at, so it is always too wide to simply roll across (see the crossing rule in update)
         const arrive = 13 + clamp(gr[z0 - 10], 0, .2) * 95 + COURSES.indexOf(C) * .4
         const L = clamp(2 * Math.round(arrive * .46), 18, 26)
         gr[z0] += 30; gr[z0 + L] -= 30; calm(z0 - 25, z0 + L + 25, .1); crevs.push({ z: z0, L })
+      } else if (kind === 'chute') {      // an ice chute: a banked trough that swings hard one way and then the other
+        const L = 210, T = 40, sg = R() < .5 ? -1 : 1      // the walls run on a little past the last bend, so the ball can slide back down to the floor
+        for (let q = 0; q <= L + T && z0 + q < N; q++) { kap[z0 + q] = q > L ? kap[z0 + q] * .2 : sg * .0125 * sin(2 * PI * q / L) * min(1, q / 20, (L - q) / 20); chute[z0 + q] = clamp(min(q, L + T - q) / 30, 0, 1) }
       } else {                            // a knife ridge: both sides fall away, fading in and out over 12 m
         const L = min(slot - 50, 80 + R() * 50); calm(z0 - 10, z0 + L + 10, .5)
         for (let q = z0 - 12; q < z0 + L + 12 && q < N; q++) rid[q] = min(1, (q - z0 + 12) / 12, (z0 + L + 12 - q) / 12)
@@ -406,7 +415,7 @@ function populate(L) {
   const built = new Set()
   townAt = C.town ? C.len * C.town : 1e9
   const nextLot = { [-1]: 0, 1: 0 }, town = z => z > townAt
-  const blocked = z => cliffs.some(c => z > c.z - 10 && z < c.z + 22) || crevs.some(g => z > g.z - 8 && z < g.z + g.L + 14)
+  const blocked = z => (chute && (chute[clamp(z | 0, 0, N - 1)] > 0 || chute[clamp((z | 0) + 12, 0, N - 1)] > 0)) || cliffs.some(c => z > c.z - 10 && z < c.z + 22) || crevs.some(g => z > g.z - 8 && z < g.z + g.L + 14)
   for (let z = 34; z < C.len - 20; z += C.sp * (.75 + .5 * R())) {
     n++
     const pick = R()
@@ -428,14 +437,15 @@ function populate(L) {
     if (C.mtn) {
       if (blocked(z)) continue
       k = pick < .15 ? SKIER : pick < .25 ? SNOWMAN : pick < .44 ? GOAT : pick < .56 ? TENT : pick < .67 ? ROCK : pick < .75 ? BEAR : pick < .82 ? LIFT : pick < .93 ? BOOST : RAMP
+      if (C.aval) k = pick < .26 ? SKIER : pick < .33 ? SNOWMAN : pick < .46 ? HOUSE : pick < .52 ? SLED : pick < .57 ? TENT : pick < .62 ? TREE : pick < .76 ? ROCK : pick < .92 ? BOOST : RAMP      // a ski slope: skiers, snowmen, snowmobiles, cabins and tents at the sides, boulders in the snow
       if (C.world === 'ridge') k = pick < .16 ? SKIER : pick < .3 ? SNOWMAN : pick < .46 ? GOAT : pick < .58 ? ROCK : pick < .68 ? TENT : pick < .84 ? BOOST : RAMP
-      if (z < 90 && (k === ROCK || k === LIFT)) k = GOAT
+      if (z < 90 && (k === ROCK || k === LIFT)) k = C.aval ? SKIER : GOAT
     }
     if (z < 90 && (k === BEAR || k === TANK)) k = DEER
     if ((k === RAMP || k === BOOST || k === TAFFY) && abs(kap[z | 0]) > (C.pipe ? .012 : C.coil ? 1 : .004)) k = C.world === 'candy' ? GUMDROP : SKIER   // none of those mid-turn
-    let X = !C.pipe && R() < .35 ? clamp(snC[z | 0], -6.4, 6.4) : (R() - .5) * 12.8
+    let X = C.aval ? (k === HOUSE ? (R() < .5 ? -1 : 1) * (11.5 + R() * 3.5) : k === TENT ? (R() < .5 ? -1 : 1) * (9 + R() * 3) : k === TREE ? (R() < .5 ? -1 : 1) * (10.5 + R() * 2.5) : (R() - .5) * 22) : !C.pipe && R() < .35 ? clamp(snC[z | 0], -6.4, 6.4) : (R() - .5) * 12.8
     if (k === RAMP || k === BOOST) X *= .6
-    if (C.mtn) X *= rid[z | 0] > .3 ? .5 : .75
+    if (C.mtn && !C.aval) X *= rid[z | 0] > .3 ? .5 : .75
     items.push({ z, x: X, k, i: n, n: (R() * 6) | 0, dir: R() < .5 ? -1 : 1 })
     if (town(z)) {      // city blocks: buildings shoulder to shoulder down both sides of the street
       for (const sd of [-1, 1]) { if (z < nextLot[sd]) continue
@@ -469,10 +479,10 @@ function populate(L) {
   }
   // ski-lift lines: every 95-125 m a cable crosses the trail carrying chairs or gondolas at speed. Slip through a space between them.
   lifts = []
-  if (C.world === 'ridge') for (let z = 150; z < C.len - 70; z += 95 + R() * 30) {
+  if (C.world === 'ridge' || C.aval) for (let z = C.aval ? 640 : 150; z < (C.aval ? cityAt - 150 : C.len - 70); z += C.aval ? 360 + R() * 140 : 95 + R() * 30) {      // on the avalanche slope a gondola line crosses every few hundred metres
     while (blocked(z) || blocked(z + 8) || blocked(z - 8)) z += 12
     if (z > C.len - 70) break
-    lifts.push({ z, dir: R() < .5 ? -1 : 1, chair: R() < .5, ph: R() * 34, gone: [false, false, false] })
+    lifts.push({ z, dir: R() < .5 ? -1 : 1, chair: R() < .5 && !C.aval, ph: R() * 34, gone: [false, false, false] })
     items = items.filter(o => abs(o.x) > 11 || abs(o.z - z) > 7)      // keep the crossing itself clear
   }
   // bonus gold: up to three houses per course are solid gold and pay triple, and trails of coins lead to a spell of triple points
@@ -481,7 +491,7 @@ function populate(L) {
   // gold coins are rare: a handful per course, one at a time, each in a different spot every run
   for (let z = 260 + R() * 160; z < C.len - 140; z += 300 + R() * 260) { if (C.mtn && (blocked(z) || blocked(z + 10))) continue
     coins.push({ z, x: (R() - .5) * 12, got: false }) }
-  if (slingM) slingM.visible = false; fallOff = null; update.edge = 0; arena = null; hurt = null; stopVictory(); twin = null; thumb = null; showStick(); shells = []; toldTank = false; belts = []; mallets = []; bosses = []; coals = []; bowl = aim = flight = cut = null; bombs = []
+  if (slingM) slingM.visible = false; fallOff = null; update.edge = 0; update.city = 0; update.chute = 0; arena = null; hurt = null; stopVictory(); twin = null; thumb = null; showStick(); shells = []; toldTank = false; belts = []; mallets = []; bosses = []; coals = []; bowl = aim = flight = cut = null; bombs = []
   if (C.world === 'shop') {
     { const z0 = C.len - RING, c = new THREE.Vector3(); for (let i = z0; i < C.len; i++) { c.x += px[i] / RING; c.z += pz[i] / RING }
       world = 'shop'; bowl = { z0, R: RING / (2 * PI), c, y: py[z0], inS: 1 }
@@ -518,8 +528,23 @@ function populate(L) {
   mounds = []
   for (let i = 0; i < (C.mounds || 0); i++) mounds.push({ z: 58 + i * 46, x: i ? 2 : -1.5, hw: 2.7, hl: 5, mult: i ? 1.5 : 2, used: false })
   if (mounds.length) items = items.filter(o => abs(o.x) > 11 || !mounds.some(m => abs(o.z - m.z) < m.hl + 3 && abs(o.x - m.x) < m.hw + 2))      // nothing stands in a mound
-  if (C.chase) for (const z of [C.len - 270, C.len - 140]) items.push({ z, x: 0, k: YETI, i: ++n, n: 0, dir: 1 })
-  for (const o of items) if (PTS[o.k] && o.k !== BOOST) total++
+  if (C.chase && !C.aval) for (const z of [C.len - 270, C.len - 140]) items.push({ z, x: 0, k: YETI, i: ++n, n: 0, dir: 1 })
+  if (C.aval) { items = items.filter(o => o.z < cityAt - 25); for (const o of items) if (o.k === ROCK) { if (o.i % 4 === 0) { o.wall = true; o.ext = 3 } else { o.ext = o.n % 6 === 3 ? 0 : .8; o.spin = rnd(o.i * 1.7) * 6.28 } }      // a third of the unbreakable things are walls of ice, wider than a crag
+    for (let vz = 420; vz < cityAt - 200; vz += 620) { const vx = (R() < .5 ? -1 : 1) * 15; items = items.filter(o => abs(o.z - vz) > 14 || abs(o.x - vx) > 14); items.push({ z: vz, x: vx, k: LODGE, i: ++n, n: 0, dir: 1, village: true }) }      // clusters of cabins on the mountain
+    // the city: blocks of buildings stand square in the way, and one street runs through on the left
+    avCross = []
+    for (let cz = cityAt + 30, row = 0; cz < parkAt - 30; cz += 13, row++) {
+      if (row && row % 4 === 0) { avCross.push(cz + 6.5); if (R() < .7) items.push({ z: cz + 6.5, x: (R() - .5) * 50, k: R() < .7 ? CAR : BUS, i: ++n, n: 0, dir: 1 }); cz += 13 }      // every fourth row a cross street cuts the blocks apart
+      for (const cx of [-27, -5, 4, 13, 30.5]) if (R() < .92) items.push({ z: cz + R() * 2, x: cx + (R() - .5) * 1.2, k: R() < .5 ? HOUSE : R() < .75 ? SHOP : LODGE, i: ++n, n: (R() * 9) | 0, dir: 1, city: true })
+      for (const cx of [-51, -39.5, 40.5, 52]) if (R() < .72) items.push({ z: cz + R() * 2, x: cx + (R() - .5) * 2, k: R() < .4 ? HOUSE : R() < .6 ? SHOP : LODGE, i: ++n, n: (R() * 9) | 0, dir: 1, city: true, scene: true })      // more of the city out to both sides, beyond reach
+      for (const ax of [-15, 22]) if (R() < .2) items.push({ z: cz + 6, x: ax + (R() - .5) * 5, k: R() < .7 ? CAR : BUS, i: ++n, n: 0, dir: 1 }) }
+    // the park: open snow, pines, snowmen and skaters, and the finish
+    for (let pz = parkAt + 10; pz < C.len - 25; pz += 9) { const px0 = (R() - .5) * 46; items.push({ z: pz, x: px0, k: R() < .45 ? TREE : R() < .7 ? SNOWMAN : R() < .9 ? SKIER : BOOST, i: ++n, n: 0, dir: 1, park: true }) }
+    for (let gz = 210, gk = 0; gz < cityAt - 120; gz += 150 + R() * 90, gk++) { if (blocked(gz) || lifts.some(l => abs(l.z - gz) < 16)) continue; const sd = gk % 2 ? 1 : -1; items = items.filter(o => abs(o.z - gz) > 9 || o.x * sd < 6); items.push({ z: gz, x: sd * 14, k: ROCK, i: ++n, n: 0, dir: sd, crag: true, ext: 2, spin: sd * PI / 2 }) }      // crags of rock jut out of the forest into the slope
+    for (let q = 2; q < N; q++) if (chute[q] > 0 && !chute[q - 1]) for (const lat of [-4, 0, 4]) items.push({ z: q - 6, x: lat, k: BOOST, i: ++n, n: 0, dir: 1 })      // a row of boosts fires the ball into every chute
+    for (let sz = 260; sz < cityAt - 150; sz += 330) { if (blocked(sz) || blocked(sz + 20)) continue; const sd = R() < .5 ? -1 : 1; for (let j = 0; j < 5; j++) items.push({ z: sz + j * 5, x: sd * (j * 4 - 8), k: SKIER, i: ++n, n: j, dir: sd }) } }      // a ski class now and then, strung out in a line across the slope
+  if (C.aval) for (const o of items) if (o.k === TREE) { o.k = SNOWMAN; o.pine = true }      // the pines here are the modelled ones, standing in the open to be knocked flat
+  for (const o of items) if (PTS[o.k] && o.k !== BOOST && !o.scene) total++
   if (C.world !== 'shop') items.push({ z: C.len, x: 0, k: FINISH })      // the workshop ends when Santa is beaten, not at a line
   items.sort((p, q) => p.z - q.z)
   if (loaderReady) { const want = new Set(items.map(o => modelId(o))); if (C.world === 'pole' || C.world === 'shop') want.add('reindeer'); if (C.world === 'cavern') want.add('icicles'); if (C.world === 'pole' || C.world === 'shop') { want.add('sleigh'); want.add('santaseat') } if (C.world === 'shop') want.add('claw'); if (C.world === 'shop') { want.add('santa'); want.add('robot') }      // fetch this course's characters now, so none of them starts out as a flat picture
@@ -531,6 +556,14 @@ function populate(L) {
   for (let i = 4; i < (N - 60) / 3; i++) for (const sd of [-1, 1]) {
     const z = i * 3 + rnd(i * 9 + sd) * 2
     if (C.lakeAt && z > C.lakeAt - 25) continue      // nothing grows out on the lake
+    if (C.aval) for (const [b, lo, hi, sc] of [[1, 46, 75, 1.6], [2, 75, 110, 2], [3, 110, 160, 2.4], [4, 160, 232, 2.8]]) if (rnd(i * (60 + b) + sd * b) < .9 && (b > 1 || z < cityAt - 40 || z > parkAt)) trees.push({ z: z + rnd(i * (70 + b) + sd) * 3, x: sd * (lo + rnd(i * (80 + b) + sd) * (hi - lo)), sc: sc + rnd(i * (90 + b) + sd) })      // forest all the way out to where the haze takes it, bigger trees standing in for many as they get farther off
+    if (C.aval && z > cityAt - 40) continue      // no forest in the streets
+    if (C.aval && chute[min(N - 1, z | 0)] > 0) { if (rnd(i * 17 + sd) < .9) trees.push({ z, x: sd * (24 + rnd(i * 7 + sd) * 7), sc: 1.2 + rnd(i * 11 + sd) * 1.4 }); if (rnd(i * 19 + sd) < .7) trees.push({ z: z + 1, x: sd * (31 + rnd(i * 23 + sd) * 15), sc: 1.4 + rnd(i * 29 + sd) * 1.6 }); continue }      // the chute's walls are bare ice; the forest starts at the rim
+    if (C.aval) {      // the slope is cut through forest: pines stand thick down both sides, the nearest row close enough to plough into
+      if (!built.has(sd * (i + 5000))) { if (rnd(i * 13 + sd) < .9) trees.push({ z, x: sd * (14.5 + rnd(i * 3 + sd) * 3), sc: 1 + rnd(i * 5 + sd) * .9, front: true }); if (rnd(i * 43 + sd) < .7) trees.push({ z: z + 1.5, x: sd * (17.5 + rnd(i * 47 + sd) * 4), sc: 1.1 + rnd(i * 53 + sd) * 1, front: true }) }
+      if (rnd(i * 17 + sd) < .9) trees.push({ z, x: sd * (21.5 + rnd(i * 7 + sd) * 8), sc: 1.2 + rnd(i * 11 + sd) * 1.4 })
+      if (rnd(i * 19 + sd) < .7) trees.push({ z: z + 1, x: sd * (30 + rnd(i * 23 + sd) * 16), sc: 1.4 + rnd(i * 29 + sd) * 1.6 })
+      continue }
     if (C.mtn && (rid[min(N - 1, i * 3)] > .15 || rnd(i * 41 + sd) > clamp((i * 3 / C.len - .2) * 1.7, 0, 1))) continue      // bare rock up high, forest lower down
     if (C.pipe) { if (rnd(i * 13 + sd) < .75) trees.push({ z, x: sd * (19 + rnd(i * 3 + sd) * 14), sc: 1.1 + rnd(i * 5 + sd) * 1.3 }); continue }   // pines line the rim
     if (C.world !== 'shop' && !built.has(sd * (i + 5000)) && rnd(i * 13 + sd) < .7) trees.push({ z, x: sd * (11.5 + rnd(i * 3 + sd) * 9.5), sc: 1 + rnd(i * 5 + sd) * .9, front: true })
@@ -541,6 +574,7 @@ function populate(L) {
     if (rnd(i * 17 + sd) < .8) trees.push({ z, x: sd * (23.5 + rnd(i * 7 + sd) * 9), sc: 1.2 + rnd(i * 11 + sd) * 1.4 })
     if (rnd(i * 19 + sd) < .45) trees.push({ z, x: sd * (33 + rnd(i * 23 + sd) * 18), sc: 1.4 + rnd(i * 29 + sd) * 1.6 })
   }
+  if (C.aval) { const sides = items.filter(o => abs(o.x) > 9 && ([HOUSE, SHOP, LODGE, TENT].includes(o.k) || o.crag) && o.z < cityAt); trees = trees.filter(q => abs(q.x) > 27 || !sides.some(o => abs(o.z - q.z) < HALF[o.k] + (o.village ? 7 : o.crag ? 5 : 3) && abs(o.x - q.x) < HALF[o.k] + (o.village ? 7 : o.crag ? 5 : 3))) }      // a clearing round every cabin
   treeFirst = treeBack = 0
 }
 
@@ -558,6 +592,7 @@ function bank(lat, z) {      // on a knife ridge the sides fall away instead of 
   return k > 0 && a > 6.5 ? h * (1 - k) - (a - 6.5) * 1.7 * k : h
 }
 function bankBase(lat, z) {
+  if (cityAt < 1e9 && !bankBase.raw) { const a0 = abs(lat), k = clamp((z - cityAt + 60) / 60, 0, 1); const ch = chAt(z); return ((a0 <= 36 ? .012 * a0 * a0 * .2 : 3.1 + (a0 - 36) * .1) + ch * (a0 <= 6.5 ? 0 : a0 <= 9 ? (a0 - 6.5) * .35 : .875 + (min(a0, 22) - 9) * .6)) * (1 - k) }      // Avalanche!: no gully and no road, a broad face of the mountain that falls away on both sides; level ground in the city
   if (lakeAt && z > lakeAt - 50 && !bankBase.raw) { bankBase.raw = true; const hill = bankBase(lat, z); bankBase.raw = false; const k = clamp((z - lakeAt + 50) / 50, 0, 1), a0 = abs(lat); return hill * (1 - k) + (a0 <= 24 ? 0 : -1.6 * min(1, (a0 - 24) / 3)) * k }      // out on the lake there are no banks at all: level ice, with the lake itself beyond the play area
   const a = abs(lat), n = sin(z * .07 + sign(lat) * 2) * .8 + sin(z * .19 + sign(lat)) * .5
   if (world === 'shop' && bowl && z >= bowl.z0 - 5) return bowlBank(lat * bowl.inS)
@@ -600,6 +635,8 @@ const THEMES = {
         pano: 'pano-fuji.jpg', horizon: .5, turn: -PI / 4, tree: 'tex-candytree.png', tree2: 'tex-blossom.png', snow: 'tex-frosting.jpg', roadTint: '#d2a892', flake: '#ffc4dc' },
   13: { top: '#041f52', mid: '#072d69', low: '#12409a', fog: '#0d3583', key: '#b9ceff', keyI: .66, fill: '#93a8ea', ground: '#35489a', fillI: .8, far: '#3a55a8', near: '#1b2f78',
         pano: 'pano-pole.jpg', horizon: .47, tree: 'tex-xmastree.png', night: true, unlit: '#b4c4f0', flake: '#dfe9ff' },
+  11: { tall: 1.3, top: '#456ba2', mid: '#456ba2', low: '#a9c4e8', fog: '#bfd9f8', key: '#e6eeff', keyI: .86, fill: '#cfdcf6', ground: '#93a8cf', fillI: .78, far: '#8ea6d0', near: '#56709f',
+        pano: 'pano-avalanche.jpg?v=2', horizon: .5 },      // Avalanche!: a storm over a great mountain face, the village far below
   base: { top: '#06409f', mid: '#0a5ad8', low: '#98ccfd', fog: '#a6d2fd', key: '#ffecce', keyI: .98, fill: '#eef4ff', ground: '#93a8de', fillI: .72, far: '#8ea6d8', near: '#2f4a9a' },
 }
 const sunLight = new THREE.DirectionalLight(0xffe6c2, .95)      // warm key light
@@ -716,6 +753,12 @@ const beltMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.Do
 const padGeo = new THREE.PlaneGeometry(4.2, 4.2).rotateX(-PI / 2), padMat = new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: .45, depthWrite: false })
 const lake = new THREE.Mesh(new THREE.CircleGeometry(700, 48).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0x63b4f0 })); lake.visible = false; scene.add(lake)      // the frozen lake some courses finish on
 const lavaMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })
+let rockPatch = null
+function rockMat() { if (rockPatch) return rockPatch      // a ragged patch of grey scree, painted once
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256; const g = cv.getContext('2d')
+  for (let i = 0; i < 260; i++) { const a = rnd(i * 3.1) * 6.283, d = Math.sqrt(rnd(i * 7.7)) * 104, r = 9 + rnd(i * 1.3) * 22, v = 112 + rnd(i * 5.9) * 60 | 0; g.fillStyle = `rgb(${v + 8},${v + 2},${v - 6})`; g.beginPath(); g.ellipse(128 + cos(a) * d, 128 + sin(a) * d, r, r * (.6 + rnd(i) * .5), a, 0, 6.3); g.fill() }
+  for (let i = 0; i < 40; i++) { const a = rnd(i * 9.1) * 6.283, d = Math.sqrt(rnd(i * 2.7)) * 96; g.fillStyle = 'rgba(245,250,255,.9)'; g.beginPath(); g.ellipse(128 + cos(a) * d, 128 + sin(a) * d, 4 + rnd(i * 4) * 9, 3 + rnd(i * 6) * 5, a, 0, 6.3); g.fill() }
+  return rockPatch = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, alphaTest: .3, depthWrite: false }) }
 const poolGeo = new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2), holeMat = new THREE.MeshBasicMaterial({ transparent: true, alphaTest: .35, depthWrite: false, color: 0xffffff }), thinMat = new THREE.MeshBasicMaterial({ transparent: true, alphaTest: .2, depthWrite: false, opacity: .92 })
 const lampGlowMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })
 const treeMat = new THREE.MeshBasicMaterial({ alphaTest: .5, side: THREE.DoubleSide, map: new THREE.CanvasTexture(paint(64, 128, (g) => {      // stand-in pine until the painted one loads
@@ -879,7 +922,7 @@ function applyTheme(L) {
   sunSprite.visible = !T.night && !T.lamps && !T.nosun; for (const a of auroras) a.visible = !!T.night
   if (T.night) art('tex-aurora.jpg', tex => { for (const a of auroras) { a.material.map = tex; a.material.needsUpdate = true } })
   treeMat.color.set(T.glowTrees ? '#ffffff' : T.unlit || '#ffffff'); treeMat2.color.set(T.glowTrees ? '#d6e6ff' : T.unlit || '#ffffff'); snowMat.color.set(T.unlit ? '#c3d0f4' : '#ffffff'); flakes.material.color.set(T.flake || '#ffffff'); flakes.visible = !T.indoors      // no snowfall under a roof
-  for (const list of Object.values(PAINTED[world] || {})) for (const name of list) if (name) art('tex-b-' + name + '.png', repaint)      // fetch this world's painted buildings
+  for (const list of Object.values(PAINTED[COURSES[level].aval ? 'city' : world] || {})) for (const name of list) if (name) art('tex-b-' + name + '.png', repaint)      // fetch this world's painted buildings
   for (const n of world === 'city' ? ['tower', 'apartment', 'chalet'] : [GOLD_OF[world] || 'chalet']) art('tex-g-' + n + '.png', repaint)
   for (const name of ['c-ski0', 'c-ski1', 'c-ski2', 'c-elf', 'c-snowman', 'c-deer', 'c-bear']) art('tex-toy-' + name + '.png', repaint)      // the painted people and animals appear in every world
   for (const k of CARD_WORLD[world] || []) art('tex-toy-' + CARD_OF[k] + '.png', repaint)
@@ -928,7 +971,7 @@ function buildWorld() {
   forest = []
   gates = null
   // hillside and road: a ribbon of flat facets following the centre line
-  const LAT0 = pipe ? [-58, -34, -22, -17, -15, -13, -11, -9, -7, -5, -2.5, 0, 2.5, 5, 7, 9, 11, 13, 15, 17, 22, 34, 58] : mtn ? [-58, -34, -22, -14, -9, -6.5, 6.5, 9, 14, 22, 34, 58] : [-58, -34, -22, -17, -12, -11, -10, -9, -8, -7.4, -5.2, -3.8, -1.2, 1.2, 3.8, 5.2, 7.4, 8, 9, 10, 11, 12, 17, 22, 34, 58]
+  const LAT0 = pipe ? [-58, -34, -22, -17, -15, -13, -11, -9, -7, -5, -2.5, 0, 2.5, 5, 7, 9, 11, 13, 15, 17, 22, 34, 58] : COURSES[level].aval ? [-240, -160, -100, -58, -34, -22, -14, -9, -6.5, 6.5, 9, 14, 22, 34, 58, 100, 160, 240] : mtn ? [-58, -34, -22, -14, -9, -6.5, 6.5, 9, 14, 22, 34, 58] : [-58, -34, -22, -17, -12, -11, -10, -9, -8, -7.4, -5.2, -3.8, -1.2, 1.2, 3.8, 5.2, 7.4, 8, 9, 10, 11, 12, 17, 22, 34, 58]
   const LAT = theme0.ribbon ? LAT0.filter(v => abs(v) <= 22) : LAT0      // in space the coil is a bare ribbon: no hillsides beyond the edge
   const P = [], C = [], a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), d = new THREE.Vector3()
   const U = []
@@ -959,13 +1002,15 @@ function buildWorld() {
     pos(z, l, a).y += bank(l, z); pos(z, m, b).y += bank(m, z); pos(z + 2, l, c).y += bank(l, z + 2); pos(z + 2, m, d).y += bank(m, z + 2)
     const mid = abs(l + m) / 2
     if (bowl && z >= bowl.z0 - 4) continue      // in the bowl the ice dish is the ground
-    const road = pipe ? mid < PIPE_FLAT : mtn ? mid < 6.5 : mid < 7.4, line = pipe ? mid > 15 && mid < PIPE_LIP : !mtn && mid > 7.4 && mid < 8
+    const road = pipe ? mid < PIPE_FLAT : mtn ? mid < 6.5 && !COURSES[level].aval : mid < 7.4, line = pipe ? mid > 15 && mid < PIPE_LIP : !mtn && mid > 7.4 && mid < 8
     const wall = pipe && mid < 15 ? ['#e3eeff', '#d2e3fb', '#bfd5f6', '#abc5ef', '#98b6e8'][floor((mid - PIPE_FLAT) / 2)] : '#eef3fb'
     let shade = road ? (pipe ? (row % 4 < 2 ? '#f4f9ff' : '#e6f0ff') : mtn ? (row % 2 ? '#5e6480' : '#565c77') : row % 2 ? '#48536f' : '#434d68') : line ? (pipe ? '#5f7fc0' : '#c9d6ec') : wall
     if (road && !pipe && !mtn) {      // packed-snow wheel tracks and a slushy centre, drawn in broken streaks
       if (mid > 3.8 && mid < 5.2 && rnd(row * 3 + j) < .8) shade = row % 2 ? '#5d6a8c' : '#566386'
       else if (mid < 1.2 && rnd(row * 5 + 1) < .5) shade = '#4e5a79'
     }
+    if (COURSES[level].aval && mid > 46) shade = '#b4c4da'; else if (COURSES[level].aval && mid > 14 && z < cityAt - 40) shade = mid > 22 ? '#d3deef' : '#dfe8f5'      // the forest floor lies in shadow beside the bright open slope
+    if (chute && mid < 22 && chute[clamp(z, 0, N - 1)] > .5) shade = row % 2 ? '#d3e6ff' : '#c3dbfb'      // blue ice in the chutes
     let flatTone = road || line || (pipe && mid < 15)
     if (mtn) {
       const zc = clamp(z, 0, N - 3), face = abs(py[zc] - py[zc + 2]) > 4
@@ -978,7 +1023,7 @@ function buildWorld() {
     push(a, c, b, shade, tone, [l, z, l, z + 2, m, z], B, span); push(b, c, d, shade, tone, [m, z, l, z + 2, m, z + 2], B, span)
   }
   ground = new THREE.Mesh(finish(), groundMat); ground.frustumCulled = false; scene.add(ground)
-  if (R.P.length) { roadway = new THREE.Mesh(finish(R), roadMat); roadway.frustumCulled = false; scene.add(roadway) }
+  if (R.P.length) { roadway = new THREE.Mesh(finish(R), COURSES[level].aval ? (roadway0 ||= (() => { const m = groundMat.clone(); m.color = new THREE.Color('#cfdcf4'); return m })()) : roadMat); if (COURSES[level].aval) { roadway.material.map = groundMat.map; roadway.material.needsUpdate = true } roadway.frustumCulled = false; scene.add(roadway) }      // on the avalanche run the strip where a road would be is just more snow
   let g
   tinting = false      // powder is always white snow, whatever the floor is made of
 
@@ -993,7 +1038,7 @@ function buildWorld() {
     }
   }
   if (theme.powder) art(theme.powder, tex => { powderMat.map = tex; powderMat.needsUpdate = true }, true)
-  powder = new THREE.Mesh(finish(), theme.powder ? powderMat : groundMat); powder.frustumCulled = false; scene.add(powder)
+  powder = new THREE.Mesh(finish(), theme.powder ? powderMat : groundMat); powder.frustumCulled = false; powder.visible = !COURSES[level].aval; scene.add(powder)
   // snow mounds: drawn like a powder strip, but short and heaped up thick
   for (const q of moundMeshes) { scene.remove(q); q.geometry.dispose() }
   moundMeshes = []
@@ -1113,8 +1158,16 @@ function buildWorld() {
   }
   // molten caramel: glowing pools lying on the road, bright in the middle with a darker crust at the rim
   if (poolGroup) { scene.remove(poolGroup); poolGroup = null }
+  if (avRoad) { scene.remove(avRoad); avRoad.geometry.dispose(); avRoad = null }
+  if (COURSES[level].aval) { const P = [], U = [], I = [], e = new THREE.Vector3(); let n = 0
+    const strip = rows => { const b = P.length / 3; rows.forEach(([z1, l1, z2, l2, v, up], i) => { for (const [z, lat, u] of [[z1, l1, 0], [z2, l2, 1]]) { pos(z, lat, e); P.push(e.x, e.y + bank(lat, z) + up, e.z); U.push(u, v) } if (i) { const q = b + i * 2; I.push(q - 2, q - 1, q, q - 1, q + 1, q) } }) }
+    for (const [l1, l2] of [[-20.5, -9.5], [17.5, 26.5]]) { const rows = []; for (let z = cityAt + 6; z <= parkAt - 6; z += 4) rows.push([z, l1, z, l2, z / 16, .09]); strip(rows) }      // two avenues run the length of the city
+    for (const zc of avCross) { const rows = []; for (let lat = -66; lat <= 66; lat += 11) rows.push([zc - 5, lat, zc + 5, lat, lat / 16, .13]); strip(rows) }      // and the cross streets
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I)
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 64; const c2 = cv.getContext('2d'); c2.fillStyle = '#3a4152'; c2.fillRect(0, 0, 64, 64); c2.fillStyle = '#e8eefc'; c2.fillRect(0, 0, 3, 64); c2.fillRect(61, 0, 3, 64); c2.fillStyle = '#ffd24a'; c2.fillRect(30, 6, 4, 30)
+    const tex = new THREE.CanvasTexture(cv); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; avRoad = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })); avRoad.frustumCulled = false; scene.add(avRoad) }
   if (lava.length && lava[0].pic) { poolGroup = new THREE.Group(); scene.add(poolGroup)
-    for (const l of lava) { const m = l.mesh = new THREE.Mesh(poolGeo, l.thin ? thinMat : holeMat); pos(l.z, l.x, m.position).y += .2; m.rotation.y = headingAt(l.z) + l.z; m.scale.set(l.hw * 2.25, 1, l.hl * 2.25); m.frustumCulled = false; poolGroup.add(m) }
+    for (const l of lava) { const m = l.mesh = new THREE.Mesh(poolGeo, l.rock ? rockMat() : l.thin ? thinMat : holeMat); pos(l.z, l.x, m.position).y += .2; m.rotation.y = headingAt(l.z) + l.z; m.scale.set(l.hw * 2.25, 1, l.hl * 2.25); m.frustumCulled = false; poolGroup.add(m) }
     for (const [mat, f] of [[holeMat, 'tex-icehole.png'], [thinMat, 'tex-thinice.png']]) if (!mat.map) art(f, tex => { mat.map = tex; mat.needsUpdate = true }) }
   else if (lava.length) {
     const LP = [], LC = [], LU = [], e = new THREE.Vector3()
@@ -1346,7 +1399,7 @@ const PAINT_ASPECT = {"gingerhouse": 1.0, "sweetshop": 1.024, "pagoda": 0.798, "
 const roofBlob = new THREE.SphereGeometry(1, 12, 7).toNonIndexed()      // the soft slab every painted roof's snow is shaped from
 const isBench = o => world === 'shop' && abs(o.x) > 11 && !(bowl && o.z >= bowl.z0 - 45)      // workbenches stand on the factory floor beside the belt, never in the bowl
 function paintedFor(o) {
-  const gold = o.gold && goldName(o), list = PAINTED[world]?.[o.k], name = gold ? 'g-' + gold : list && list[o.n % list.length], tex = name && artCache[gold ? 'tex-g-' + gold + '.png' : 'tex-b-' + name + '.png']?.tex
+  const gold = o.gold && goldName(o), list = PAINTED[o.city ? 'city' : world]?.[o.k], name = gold ? 'g-' + gold : list && list[o.n % list.length], tex = name && artCache[gold ? 'tex-g-' + gold + '.png' : 'tex-b-' + name + '.png']?.tex
   if (!gold && o.z < townAt && world === 'city') return null      // up on the mountain road the chalets are still chalets
   if (!tex) return null      // no picture for this one, or it has not arrived yet: use the built-in model
   const T = THEMES[level] || THEMES.base, W = PAINT_WIDE[o.k] * (name === 'apartment' ? 1.15 : name === 'kiosk' ? .8 : name === 'lighthouse' ? .55 : 1), H = W / PAINT_ASPECT[name], f = W / 2
@@ -1395,12 +1448,12 @@ function toyFor(o) {
 const MODELS = { bear: { scale: 2 }, deer: { scale: 2.1 }, goat: { scale: 2 }, yeti: { scale: 2.5 }, reindeer: { scale: 2.6, join: true },
   snowman: { scale: 2.5 }, toypenguin: { scale: 3.1, join: true }, hpenguin: { scale: 3.1 }, seal: { scale: 2.5 }, mammoth: { scale: 1.9 }, sabre: { scale: 2.5 }, ski0: { scale: 1.9 }, ski1: { scale: 1.9 }, ski2: { scale: 1.9 }, elf: { scale: 1.55, clip: 'walk' },
   duck: { scale: 4, join: true }, ragdoll: { scale: 1.8, join: true }, teddy: { scale: 1.7, join: true }, jack: { scale: 1.9, join: true }, horse: { scale: 2.4, join: true }, rover: { scale: 1.7 }, bat: { scale: 2.6 }, santa: { scale: 11 }, robot: { scale: 8.7 },
-  bus: { scale: 2.02 }, tent: { scale: 1.12 }, tent1: { scale: 1.12 }, sled0: { scale: 1.18 }, sled1: { scale: 1.85 }, car0: { scale: 1.85 }, car1: { scale: 1.59 }, car2: { scale: 1.46 }, car3: { scale: 2.38 }, car4: { scale: 1.72 }, tank: { scale: 2.81 }, sleigh: { scale: 2.4, clip: 'fly' }, icicles: { scale: 1, still: true }, benchdrum: { scale: 2.2, clip: 'work', lift: .66, join: true }, benchhorse: { scale: 2, clip: 'work', lift: .66, join: true }, benchtrain: { scale: 1.9, clip: 'work', lift: .66, join: true }, benchrobot: { scale: 2, clip: 'work', lift: .66, join: true }, benchgift: { scale: 2, clip: 'work', lift: .66, join: true }, claw: { scale: 1 }, jetty: { scale: 3, still: true, join: true }, fish: { scale: 2.6, clip: 'jump', join: true }, goal: { scale: 2.2, still: true, join: true }, stone: { scale: 2.6, still: true, join: true }, skater: { scale: 1.9, clip: 'skate', join: true }, walker: { scale: 1.9, clip: 'walk', join: true }, fisher: { scale: 1.9, clip: 'fish', join: true }, icebreaker: { scale: 2.6, clip: 'bob', join: true }, hut0: { scale: 2.1, still: true, lift: 1.1, join: true }, hut1: { scale: 2.1, still: true, lift: 1.1, join: true }, sling: { scale: 1, still: true }, slingpad: { scale: 3, still: true, file: 'sling' }, santaseat: { scale: .8, clip: 'drive' }, popcorn: { scale: 1.47 }, boat: { scale: 2.61 }, minecart: { scale: 3.24 }, sat: { scale: 2.06 }, gondola: { scale: 1.7 }, lift: { scale: 2.5, clip: 'sway' }, train: { scale: 0.97, join: true } }
+  bus: { scale: 2.02 }, tent: { scale: 1.12 }, tent1: { scale: 1.12 }, sled0: { scale: 1.18 }, sled1: { scale: 1.85 }, car0: { scale: 1.85 }, car1: { scale: 1.59 }, car2: { scale: 1.46 }, car3: { scale: 2.38 }, car4: { scale: 1.72 }, tank: { scale: 2.81 }, sleigh: { scale: 2.4, clip: 'fly' }, icicles: { scale: 1, still: true }, benchdrum: { scale: 2.2, clip: 'work', lift: .66, join: true }, benchhorse: { scale: 2, clip: 'work', lift: .66, join: true }, benchtrain: { scale: 1.9, clip: 'work', lift: .66, join: true }, benchrobot: { scale: 2, clip: 'work', lift: .66, join: true }, benchgift: { scale: 2, clip: 'work', lift: .66, join: true }, claw: { scale: 1 }, log0: { scale: 3.2, still: true, join: true }, log1: { scale: 3.2, still: true, join: true }, log2: { scale: 3.2, still: true, join: true }, spire: { scale: 3, still: true, join: true }, boulder0: { scale: 3, still: true, join: true }, boulder1: { scale: 3.3, still: true, join: true }, boulder2: { scale: 3.4, still: true, join: true }, ledge: { scale: 3.4, still: true, join: true, lift: .47 }, crag: { scale: 4.6, still: true, join: true, lift: 1 }, icewall: { scale: 3.2, still: true, join: true, file: 'icewall2' }, pine: { scale: 2.6, clip: 'tumble', join: true }, village: { scale: 3, still: true, join: true }, jetty: { scale: 3, still: true, join: true }, fish: { scale: 2.6, clip: 'jump', join: true }, goal: { scale: 2.2, still: true, join: true }, stone: { scale: 2.6, still: true, join: true }, skater: { scale: 1.9, clip: 'skate', join: true }, walker: { scale: 1.9, clip: 'walk', join: true }, fisher: { scale: 1.9, clip: 'fish', join: true }, icebreaker: { scale: 2.6, clip: 'bob', join: true }, hut0: { scale: 2.1, still: true, lift: 1.1, join: true }, hut1: { scale: 2.1, still: true, lift: 1.1, join: true }, sling: { scale: 1, still: true }, slingpad: { scale: 3, still: true, file: 'sling' }, santaseat: { scale: .8, clip: 'drive' }, popcorn: { scale: 1.47 }, boat: { scale: 2.61 }, minecart: { scale: 3.24 }, sat: { scale: 2.06 }, gondola: { scale: 1.7 }, lift: { scale: 2.5, clip: 'sway' }, train: { scale: 0.97, join: true } }
 const TOY_MODEL = { 'n-train': 'train', 'n-duck': 'duck', 'n-bear': 'teddy', 'n-jack': 'jack', 'n-horse': 'horse', doll: 'ragdoll', penguin: 'toypenguin' }
 const KIND_MODEL = { [BEAR]: 'bear', [DEER]: 'deer', [GOAT]: 'goat', [YETI]: 'yeti', [SNOWMAN]: 'snowman', [PENGUIN]: 'hpenguin', [SEAL]: 'seal', [MAMMOTH]: 'mammoth', [SABRE]: 'sabre', [ELF]: 'elf', [ROVER]: 'rover', [BAT]: 'bat', [TANK]: 'tank', [BUS]: 'bus', [TENT]: 'tent', [POPCORN]: 'popcorn', [BOAT]: 'boat', [MINECART]: 'minecart', [SAT]: 'sat', [GONDOLA]: 'gondola', [LIFT]: 'lift' }
 const BOWL_TOYS = ['train', 'duck', 'teddy', 'jack', 'horse', 'ragdoll', 'toypenguin'], inBowl = o => !!bowl && o.z >= bowl.z0 && (o.k === TOY || o.k === PRESENT)      // in the Snow Bowl every toy is one of the modelled ones, and big
 const BENCH_MODEL = ['benchdrum', 'benchhorse', 'benchtrain', 'benchrobot', 'benchgift', 'benchdrum']      // which workbench pictures have a modelled elf to take their place; the rest follow as the models arrive
-const modelId = o => typeof o.k === 'string' ? (o.k === 'fly' ? 'reindeer' : o.k) : isBench(o) ? (o.gold ? undefined : BENCH_MODEL[(o.i + o.n) % 6]) : o.jetty ? 'jetty' : o.goal ? 'goal' : o.slide ? 'stone' : lakeAt && o.z >= lakeAt && (o.k === SHOP || o.k === HOUSE) ? 'hut' + o.i % 2 : lakeAt && o.z >= lakeAt && o.k === SKIER ? (o.fisher ? 'fisher' : o.i % 2 ? 'skater' : 'walker') : lakeAt && o.z >= lakeAt && o.k === LODGE ? 'icebreaker' : o.k === RAMP && o.aim && bowl ? 'slingpad' : inBowl(o) ? BOWL_TOYS[o.i % BOWL_TOYS.length] : o.k === SKIER ? 'ski' + o.i % 3 : o.k === CAR ? 'car' + o.i % 5 : o.k === SLED ? 'sled' + o.i % 2 : o.k === TENT && o.i % 2 ? 'tent1' : o.k === TOY ? TOY_MODEL[TOY_NAMES[o.i % TOY_NAMES.length]] : KIND_MODEL[o.k]
+const modelId = o => typeof o.k === 'string' ? (o.k === 'fly' ? 'reindeer' : o.k) : isBench(o) ? (o.gold ? undefined : BENCH_MODEL[(o.i + o.n) % 6]) : o.village ? 'village' : o.pine ? 'pine' : o.park && o.k === SKIER ? 'skater' : COURSES[level].aval && o.k === ROCK ? (o.crag ? 'crag' : o.wall ? (o.i % 8 ? 'ledge' : 'icewall') : ['boulder0', 'boulder1', 'boulder2', 'spire', 'boulder1', 'boulder2'][o.n % 6]) : o.jetty ? 'jetty' : o.goal ? 'goal' : o.slide ? 'stone' : lakeAt && o.z >= lakeAt && (o.k === SHOP || o.k === HOUSE) ? 'hut' + o.i % 2 : lakeAt && o.z >= lakeAt && o.k === SKIER ? (o.fisher ? 'fisher' : o.i % 2 ? 'skater' : 'walker') : lakeAt && o.z >= lakeAt && o.k === LODGE ? 'icebreaker' : o.k === RAMP && o.aim && bowl ? 'slingpad' : inBowl(o) ? BOWL_TOYS[o.i % BOWL_TOYS.length] : o.k === SKIER ? 'ski' + o.i % 3 : o.k === CAR ? 'car' + o.i % 5 : o.k === SLED ? 'sled' + o.i % 2 : o.k === TENT && o.i % 2 ? 'tent1' : o.k === TOY ? TOY_MODEL[TOY_NAMES[o.i % TOY_NAMES.length]] : KIND_MODEL[o.k]
 const FACES_YOU = new Set([SKIER, ELF, SNOWMAN, SEAL])      // these stand still and look up the hill at the ball
 const MODEL_CAP = 16
 let loaderReady = null
@@ -1448,7 +1501,7 @@ function modelFor(o) {
   const id = modelId(o), M = id && MODELS[id]; if (!M || !loaderReady) return null
   if (!M.asked) fetchModel(id)
   if (!M.ready) return null
-  if (typeof o.k !== 'string' && live.reduce((n, q) => n + (q.mesh && q.mesh.userData.model ? 1 : 0), 0) >= (arena ? 34 : MODEL_CAP)) return null      // beyond the cap a character keeps its painted picture, to protect the frame rate
+  if (typeof o.k !== 'string' && live.reduce((n, q) => n + (q.mesh && q.mesh.userData.model ? 1 : 0), 0) >= (arena ? 34 : COURSES[level].aval ? 20 : MODEL_CAP)) return null      // beyond the cap a character keeps its painted picture, to protect the frame rate
   const root = THREE.SkeletonUtils.clone(M.scene); root.scale.setScalar(M.scale * (typeof o.k !== 'string' && inBowl(o) ? 1.9 : 1)); root.userData.model = M
   if (M.walk) { const mixer = root.userData.mixer = new THREE.AnimationMixer(root); mixer.clipAction(M.walk).play() }
   return root
@@ -1469,6 +1522,7 @@ function layIcicles() {
   icicles.instanceMatrix.needsUpdate = true
 }
 function toModels() {
+  if (COURSES[level].aval && state === 'play' && avProps.length < 12) { const id = AV_IDS[avNext % AV_IDS.length], m = modelFor({ k: id }); if (m || !MODELS[id]) avNext++; if (m) { m.visible = false; m.traverse(q => { q.frustumCulled = false }); scene.add(m); const i = avProps.length; avProps.push({ m, side: i % 2 ? 1 : -1, ph: rnd(i * 7.3), rate: .32 + rnd(i * 3.1) * .22, lat: 14 + rnd(i * 5.7) * 9, high: 5 + rnd(i * 9.1) * 9, spin: 2 + rnd(i * 2.3) * 4 }) } }
   if (lakeAt && poolGroup) for (const l of lava) if (l.pic && !l.thin && !l.fish && l.z > dist - 20 && l.z < dist + 220) { const m = modelFor({ k: 'fish' }); if (!m) break; pos(l.z, l.x, m.position); m.userData.y0 = m.position.y; m.rotation.y = l.z; m.visible = false; poolGroup.add(m); l.fish = m }      // a fish for every hole in the ice
   if (world === 'cavern' && icicles && !icicles.userData.real && MODELS.icicles.ready) realIcicles()
 
@@ -1476,7 +1530,7 @@ function toModels() {
       // nearest first: anything still shown as a picture or a block becomes its 3D model as soon as one is free
   for (const q of rivals) if (q.mesh && !q.out && !q.mesh.userData.model) { const m = modelFor({ k: 'sled' + q.n % 2 }); if (m) { m.position.copy(q.mesh.position); scene.remove(q.mesh); q.mesh = m; scene.add(m) } }      // the racers ride real snowmobiles
   for (const o of live) { if (!o.mesh || o.mesh.userData.model || o.bonk || !MODELS[modelId(o)]) continue; const m = modelFor(o); if (!m) continue
-    m.position.copy(o.mesh.position); m.rotation.y = o.k === RAMP && o.aim && bowl ? Math.atan2(bowl.c.x - m.position.x, bowl.c.z - m.position.z) : headingAt(o.z) + (isBench(o) ? PI + (o.x > 0 ? -.45 : .45) : FACES_YOU.has(o.k) || (o.k === CAR && o.i % 3 === 0) ? PI : 0); scene.remove(o.mesh); o.mesh = m; scene.add(m) }
+    m.position.copy(o.mesh.position); m.rotation.y = o.k === RAMP && o.aim && bowl ? Math.atan2(bowl.c.x - m.position.x, bowl.c.z - m.position.z) : headingAt(o.z) + (isBench(o) ? PI + (o.x > 0 ? -.45 : .45) : FACES_YOU.has(o.k) || (o.k === CAR && o.i % 3 === 0) ? PI : 0); if (o.spin != null) m.rotation.y = headingAt(o.z) + o.spin; scene.remove(o.mesh); o.mesh = m; scene.add(m) }
 }
 let modelTick = 0
 function repaint() {
@@ -1493,8 +1547,10 @@ function addMesh(o) {
   const m = modelFor(o) || bench || (o.k === TOY || CARD_OF[o.k] ? toyFor(o) : paintedFor(o)) || new THREE.Mesh(g.hard, flat); if (m.material === flat && g.soft) m.add(new THREE.Mesh(g.soft, snowMat))
   pos(o.z, o.x, m.position).y += bank(o.x, o.z) - (abs(o.x) > 11 ? .25 : 0)
   m.rotation.y = headingAt(o.z) + (m.userData.model && bench ? PI + (o.x > 0 ? -.45 : .45) : o.x < -11 && !bench ? PI : 0)      // buildings turn their shop front to the road
+  if (COURSES[level].aval && o.k === ROCK && !m.userData.model) m.scale.multiplyScalar(2.3)      // on the avalanche run the rocks are great dark crags you can see coming
   if (o.k === RAMP && o.aim && bowl && m.userData.model) m.rotation.y = Math.atan2(bowl.c.x - m.position.x, bowl.c.z - m.position.z)      // a slingshot in the bowl points at Santa
   if (o.k === CAR && o.i % 3 === 0) m.rotation.y += PI
+  if (o.spin != null) m.rotation.y = headingAt(o.z) + o.spin
   if (m.userData.model && FACES_YOU.has(o.k)) m.rotation.y = headingAt(o.z) + PI
   o.mesh = m; scene.add(m); live.push(o)
 }
@@ -1558,6 +1614,16 @@ const avalanche = (() => {
   for (let i = 0; i < 90; i++) { const sz = 3 + rnd(i) * 7; parts.push(['ico', sz, sz * (.7 + rnd(i + 7) * .5), sz, rnd(i + 20) * 56 - 28, rnd(i + 40) * rnd(i + 41) * 13, -rnd(i + 60) * 22, ['#ffffff', '#eaf3ff', '#d5e4fa'][i % 3], rnd(i) * 6]) }
   const m = new THREE.Mesh(merge(parts), flat); m.visible = false; m.frustumCulled = false; scene.add(m); return m
 })()
+
+const avSides = [-1, 1].map(() => { const m = new THREE.Mesh(avalanche.geometry, avalanche.material); m.visible = false; m.frustumCulled = false; scene.add(m); return m })      // the same churning snow, rolling along both flanks
+const AV_IDS = ['pine', 'log0', 'car0', 'log1', 'snowman', 'pine', 'log2', 'bus', 'teddy', 'tank', 'hut0', 'deer', 'train', 'car2', 'boat', 'duck', 'elf', 'sled0', 'bear', 'popcorn', 'horse', 'car4', 'yeti', 'hpenguin', 'minecart', 'jack', 'gondola', 'tent', 'sat', 'toypenguin', 'hut1', 'pine', 'seal', 'goat', 'car1', 'ragdoll', 'reindeer', 'icebreaker', 'benchdrum', 'skater', 'stone']
+const avProps = []; let avNext = 0
+const avClouds = [...Array(12)].map((_, i) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, fog: false, opacity: .92 })); m.visible = false; m.userData.pic = i % 3; scene.add(m); return m })      // billowing powder: a bank of it behind, and more boiling along both flanks
+const avChunks = [...Array(12)].map((_, i) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, alphaTest: .3, fog: false })); m.visible = false; m.userData.pic = i % 12; scene.add(m); return m })      // slabs and lumps of snow, and splintered logs, flung up out of it
+let avArt = false
+function avLoad() { if (avArt) return; avArt = true
+  for (let k = 0; k < 3; k++) art('tex-avcloud' + k + '.png', tex => { for (const m of avClouds) if (m.userData.pic === k) { m.material.map = tex; m.userData.asp = tex.image.height / tex.image.width; m.material.needsUpdate = true } })
+  for (let k = 0; k < 12; k++) art('tex-avchunk' + k + '.png', tex => { for (const m of avChunks) if (m.userData.pic === k) { m.material.map = tex; m.material.needsUpdate = true } }) }      // things from every course, tumbling along in the avalanche beside you
 
 // North Pole: reindeer that dive down the road at you, and Santa's sleigh weaving across it. Neither can be smashed.
 const REINDEER_PARTS = [['box', .65, .75, 1.6, 0, 1.3, 0, '#a9744a'], ['box', .5, .2, 1.2, 0, .96, 0, '#f2e6d2'], ['box', .16, .6, .16, -.2, .75, .6, '#84573a'], ['box', .16, .6, .16, .2, .75, .6, '#84573a'], ['box', .16, .6, .16, -.2, .75, -.6, '#84573a'], ['box', .16, .6, .16, .2, .75, -.6, '#84573a'],
@@ -1861,6 +1927,12 @@ const MUSIC_VOL = .4
 // and a second layer (drums, low brass, racing strings) that is faded in while Santa attacks, while the ball is flying at him, and near the end.
 const bowlMus = { bufs: [], asked: false, src: null, ga: null, gb: null, k: 0 }
 const BOWL_LOOP = 10.183990929705216
+let roar = null      // the avalanche's own sound: a deep rumble and a rush of air that rise with speed
+function avRoar(vol) { if (!audio || mute) vol = 0
+  if (vol > 0 && !roar) { const mk = (type, f, q) => { const src = audio.createBufferSource(), flt = audio.createBiquadFilter(), g = audio.createGain(); src.buffer = hiss; src.loop = true; flt.type = type; flt.frequency.value = f; flt.Q.value = q; g.gain.value = 0; src.connect(flt).connect(g).connect(master); src.start(0, random()); return { src, flt, g } }; roar = [mk('lowpass', 150, .8), mk('bandpass', 900, .6)] }
+  if (!roar) return
+  const n = audio.currentTime; roar[0].g.gain.setTargetAtTime(vol * .85, n, .25); roar[1].g.gain.setTargetAtTime(vol * vol * .3, n, .25); roar[1].flt.frequency.setTargetAtTime(500 + vol * 1500, n, .3)
+  if (vol <= 0) { const r = roar; roar = null; setTimeout(() => r.forEach(q => { try { q.src.stop() } catch {} }), 900) } }
 const clips = {}, clipAsked = {}      // one-shot recordings: Santa's "OUCH!" and the victory carol
 function loadClip(name, file) { if (!audio || clips[name] || clipAsked[name]) return; clipAsked[name] = true; const bad = () => { clipAsked[name] = false }
   fetch(file).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => audio.decodeAudioData(b, buf => { clips[name] = buf }, bad)).catch(bad) }
@@ -2020,6 +2092,7 @@ function playBeat(i, at, S = SONGS[songNo]) {
   if (!S.tick && !S.stomp && (st % 2 === 0 || S.bells)) shaker(at, 'highpass', 7000, (st % 4 === 2 ? .05 : .022) * (S.bells ? 1.7 : 1), .045)                // sleigh bells
 }
 setInterval(() => {      // keep a third of a second of music queued up
+  { const on = COURSES[level].aval && state === 'play' && !arena; if (on || roar) avRoar(on ? clamp(speed / 80, .25, 1) : 0) }
   if (audio && musicGain) { const B = arena && bosses[1], on = !!arena && state === 'play' && !(B && B.done), late = B && B.hp <= 1 ? 1 : B && B.hp <= 2 ? .45 : 0
     bowlMusic(on, on ? max(late, aim || flight ? 1 : 0, B && B.atk === 'fire' && (B.state === 'wind' || B.state === 'throw') ? .85 : 0, arena.air > 2 ? .7 : 0) : 0) }
   if (!audio || !musicGain || save.musicOff || document.hidden || audio.state !== 'running' || cut || bowlMus.src || (victory && audio.currentTime < victory.until) || (arena && bowlMus.bufs.length === 2 && state === 'play')) { beatAt = 0; return }      // the course's song stops for the cutscene and for the bowl's own score
@@ -2046,7 +2119,7 @@ function hud() {
   $('scorelab').textContent = 'SCORE'; $('score').textContent = score.toLocaleString()
   $('combo').textContent = combo > 1 ? '×' + combo + ' COMBO' : ''
   $('progtext').textContent = C.n + '  ' + min(C.len, floor(dist)) + ' / ' + C.len + ' M'
-  $('place').textContent = pipe ? ordinal(place) + ' OF ' + (rivals.length + 1) : C.chase ? 'AVALANCHE ' + max(0, floor(dist - av)) + ' M' : ''
+  $('place').textContent = pipe ? ordinal(place) + ' OF ' + (rivals.length + 1) : C.aval ? floor(speed * 3.6) + ' KM/H' + (dist - av < 25 ? ' · KEEP MOVING!' : '') : C.chase ? 'AVALANCHE ' + max(0, floor(dist - av)) + ' M' : ''
   $('place').style.color = threat > .4 ? '#ff5a6a' : '#fff'
   $('fill').style.width = clamp(bowl && bosses[1] && bosses[1].on ? 1 - bosses[1].hp / 4 : dist / (bowl ? bowl.z0 : C.len), 0, 1) * 100 + '%'      // in the bowl the bar is Santa's health, running out
   // the size bar fills toward the next thing the ball can flatten
@@ -2068,28 +2141,32 @@ function picker() {
 }
 function choose(L) {
   level = clamp(L, 0, COURSES.length - 1)
+  $('news').classList.toggle('off', level !== 0)      // the announcement sits on the first course only and drops away as you browse the rest
   if (COURSE_SONG[level] !== songNo) { songNo = COURSE_SONG[level]; beatNo = 0 }
   pipe = !!COURSES[level].pipe; mtn = !!COURSES[level].mtn; roadW = mtn ? 6.5 : ROAD; setWorld(COURSES[level].world || 'base')
-  edge = pipe ? 16.5 : world === 'shop' ? 19.5 : 21; lowSide = 0; backUp = false; UNLOCKS = pipe ? UNLOCK_PIPE : mtn ? UNLOCK_MTN : world === 'candy' ? UNLOCK_CANDY : world === 'pole' || world === 'shop' ? UNLOCK_POLE : UNLOCK_ROAD
+  edge = pipe ? 16.5 : world === 'shop' ? 19.5 : COURSES[level].aval ? 30 : 21; lowSide = 0; backUp = false; UNLOCKS = pipe ? UNLOCK_PIPE : mtn ? UNLOCK_MTN : world === 'candy' ? UNLOCK_CANDY : world === 'pole' || world === 'shop' ? UNLOCK_POLE : UNLOCK_ROAD
   rush = 0; goldMult = 1; onBelt = ''; inTown = false; flock = []; nextFly = 230; santa.on = false; santa.next = 420
   for (const o of live) scene.remove(o.mesh)
   for (const d of debris) scene.remove(d.m)
   for (const m of stuck) ball.remove(m)
   live = []; debris.length = 0; stuck = []
   applyTheme(level); buildTrack(level); populate(level); buildWorld(); makeRivals()
-  dist = x = v = air = vz = boost = roll = threat = wind = airTime = airMax = 0; s = START_SIZE; speed = 12; av = -70; camY = null
+  dist = x = v = air = vz = boost = roll = threat = wind = airTime = airMax = 0; s = COURSES[level].aval ? 1.9 : START_SIZE; speed = COURSES[level].aval ? 30 : 12; av = -70; camY = null
+  for (const p of avProps) scene.remove(p.m); avProps.length = 0; avNext = 0
   ball.quaternion.identity()
   picker(); hud()
   $('board').innerHTML = ''; loadBoard(level)
 }
-const tipText = m => m === 'win' ? '' : world === 'shop' ? 'BOOST OR JUMP THROUGH THE JAWS · STEER ROUND THE FLAMES · RAM THE BOSSES AT BOOST SPEED' : world === 'fair' ? 'SMASH FIREWORK CRATES FOR A ROCKET BOOST · FLATTEN THE FAIR' : world === 'iceage' ? 'SABRE-TOOTH CATS STALK YOU · TAR PITS STOP YOU DEAD · MAMMOTHS NEED A HUGE BALL' : world === 'cavern' ? 'LOW CEILING · A BOOSTED RAMP JUMP HITS THE ICICLES · SMASH CRYSTALS TO GROW' : world === 'harbor' ? 'OPEN WATER SHRINKS THE BALL · STEER ROUND IT OR JUMP IT' : world === 'ridge' ? 'TIME THE SKI LIFTS · RAMP OR BOOST OVER THE GAPS' : world === 'space' ? 'LOW GRAVITY · RAMPS SEND YOU FLYING · FINISH ON THE LAKE' : world === 'city' ? 'GROW ON THE MOUNTAIN · THEN FLATTEN DOWNTOWN' : world === 'candy' ? 'MOLTEN CARAMEL MELTS ANY BALL · STEER ROUND IT OR JUMP IT' : world === 'pole' ? 'REINDEER AND SANTA CANNOT BE SMASHED · DODGE THEM' : COURSES[level].chase ? 'OUTRUN THE AVALANCHE · EVERY HIT LETS IT CATCH UP' : mtn ? 'LAND CLIFF JUMPS ON THE POWDER · CROSS CREVASSES AT SPEED' : pipe ? 'RACE FIVE SNOWMOBILES TO THE BOTTOM · STEER INTO THE TURNS TO STAY IN THE PIPE' : m === 'over' ? 'STAY ON THE WHITE POWDER TO GROW' : 'HOLD LEFT OR RIGHT TO STEER · POWDER GROWS FAST, DEEP SNOW GROWS SLOW'
+const tipText = m => m === 'win' ? '' : world === 'shop' ? 'BOOST OR JUMP THROUGH THE JAWS · STEER ROUND THE FLAMES · RAM THE BOSSES AT BOOST SPEED' : world === 'fair' ? 'SMASH FIREWORK CRATES FOR A ROCKET BOOST · FLATTEN THE FAIR' : world === 'iceage' ? 'SABRE-TOOTH CATS STALK YOU · TAR PITS STOP YOU DEAD · MAMMOTHS NEED A HUGE BALL' : world === 'cavern' ? 'LOW CEILING · A BOOSTED RAMP JUMP HITS THE ICICLES · SMASH CRYSTALS TO GROW' : world === 'harbor' ? 'OPEN WATER SHRINKS THE BALL · STEER ROUND IT OR JUMP IT' : world === 'ridge' ? 'TIME THE SKI LIFTS · RAMP OR BOOST OVER THE GAPS' : world === 'space' ? 'LOW GRAVITY · RAMPS SEND YOU FLYING · FINISH ON THE LAKE' : world === 'city' ? 'GROW ON THE MOUNTAIN · THEN FLATTEN DOWNTOWN' : world === 'candy' ? 'MOLTEN CARAMEL MELTS ANY BALL · STEER ROUND IT OR JUMP IT' : world === 'pole' ? 'REINDEER AND SANTA CANNOT BE SMASHED · DODGE THEM' : COURSES[level].aval ? 'YOU ARE THE AVALANCHE · SMASH EVERYTHING · DODGE BARE ROCK · JUMP THE CLIFFS' : COURSES[level].chase ? 'OUTRUN THE AVALANCHE · EVERY HIT LETS IT CATCH UP' : mtn ? 'LAND CLIFF JUMPS ON THE POWDER · CROSS CREVASSES AT SPEED' : pipe ? 'RACE FIVE SNOWMOBILES TO THE BOTTOM · STEER INTO THE TURNS TO STAY IN THE PIPE' : m === 'over' ? 'STAY ON THE WHITE POWDER TO GROW' : 'HOLD LEFT OR RIGHT TO STEER · POWDER GROWS FAST, DEEP SNOW GROWS SLOW'
+// RULE: whenever a major redesign ships, say so here. This line shows on the opening screen, above the course picker.
+const NEWS = 'NEW · AVALANCHE! REBUILT · SKI SLOPE, ICE CHUTES, GONDOLAS AND A CITY TO CRASH THROUGH'
 function mode(m) {
   state = m; side = 0; finger = null; touches.clear(); keys = {}
   const menu = m !== 'play'
   $('hud').hidden = m === 'home'; $('prog').hidden = m === 'home'; $('place').hidden = m !== 'play'
   $('a2hs').hidden = true; if (m === 'over' || m === 'win') { if (!save.played) { save.played = 1; store() } } else if (m === 'home') homeScreenTip()
   $('pause').hidden = menu; $('share').hidden = !menu; $('veil').hidden = !menu; $('menu').hidden = !menu      // the share button shows whenever the game is not running
-  $('logo').hidden = m !== 'home'; $('pick').hidden = m !== 'home'
+  $('logo').hidden = m !== 'home'; $('pick').hidden = m !== 'home'; $('news').hidden = m !== 'home' || !NEWS; $('news').textContent = NEWS; $('news').classList.toggle('off', level !== 0)
   $('report').hidden = m === 'home' || m === 'play'
   $('courses').hidden = m === 'home' || m === 'play'; $('share2').hidden = m === 'home' || m === 'play'      // a labelled share button beside COURSES on the pause and result screens
   $('info').textContent = ''; $('arrows').hidden = true
@@ -2116,7 +2193,7 @@ function start() {
     peak = s; wet = true; toldDeep = false; $('feed').innerHTML = ''
   }
   mode('play'); sfx.go()
-  if (!dist) tell(world === 'shop' ? 'SNOW AND TOYS MAKE YOU GROW' : world === 'city' ? 'GROW BIG · FLATTEN DOWNTOWN!' : world === 'fair' ? 'ALL THE FUN OF THE FAIR!' : world === 'iceage' ? 'WELCOME TO THE ICE AGE!' : world === 'cavern' ? 'INTO THE CAVERN!' : world === 'harbor' ? 'MIND THE OPEN WATER!' : world === 'ridge' ? 'WATCH THE SKI LIFTS!' : world === 'space' ? 'LOW GRAVITY!  HOLD ON' : world === 'candy' ? 'WATCH FOR LAVA!' : world === 'pole' ? 'DODGE THE REINDEER AND SANTA!' : pipe ? 'RACE!  CATCH THE SNOWMOBILES' : COURSES[level].chase ? 'OUTRUN THE AVALANCHE!' : COURSES[level].ridges ? 'STAY ON THE RIDGE!' : mtn ? 'CLIFFS AHEAD · LAND ON POWDER' : 'WHITE GROWS · GRAY MELTS', 2.4)
+  if (!dist) tell(world === 'shop' ? 'SNOW AND TOYS MAKE YOU GROW' : world === 'city' ? 'GROW BIG · FLATTEN DOWNTOWN!' : world === 'fair' ? 'ALL THE FUN OF THE FAIR!' : world === 'iceage' ? 'WELCOME TO THE ICE AGE!' : world === 'cavern' ? 'INTO THE CAVERN!' : world === 'harbor' ? 'MIND THE OPEN WATER!' : world === 'ridge' ? 'WATCH THE SKI LIFTS!' : world === 'space' ? 'LOW GRAVITY!  HOLD ON' : world === 'candy' ? 'WATCH FOR LAVA!' : world === 'pole' ? 'DODGE THE REINDEER AND SANTA!' : pipe ? 'RACE!  CATCH THE SNOWMOBILES' : COURSES[level].aval ? 'RIDE THE AVALANCHE!' : COURSES[level].chase ? 'OUTRUN THE AVALANCHE!' : COURSES[level].ridges ? 'STAY ON THE RIDGE!' : mtn ? 'CLIFFS AHEAD · LAND ON POWDER' : 'WHITE GROWS · GRAY MELTS', 2.4)
 }
 function finish() {
   const got = pipe ? (place === 1 ? 3 : place <= 3 ? 2 : 1) : 1 + (smashed >= total * .3) + (smashed >= total * .55)
@@ -2136,7 +2213,7 @@ function finish() {
 // a heading only uses its picture once that picture has arrived, and otherwise shows as ordinary text, so nothing ever waits on an image.
 const HEADING = { 'PAUSED': 'paused', 'MELTED!': 'melted', 'COURSE CLEAR!': 'clear', 'WIPED OUT!': 'wipedout', 'BURIED!': 'buried',
   '1ST PLACE!': 'place1', '2ND PLACE!': 'place2', '3RD PLACE!': 'place3', '4TH PLACE!': 'place4', '5TH PLACE!': 'place5', '6TH PLACE!': 'place6',
-  'WHITE GROWS · GRAY MELTS': 'whitegrows', 'CLIFFS AHEAD · LAND ON POWDER': 'cliffs', 'STAY ON THE RIDGE!': 'ridge', 'OUTRUN THE AVALANCHE!': 'avalanche', 'RACE!  CATCH THE SNOWMOBILES': 'race',
+  'WHITE GROWS · GRAY MELTS': 'whitegrows', 'CLIFFS AHEAD · LAND ON POWDER': 'cliffs', 'STAY ON THE RIDGE!': 'ridge', 'OUTRUN THE AVALANCHE!': 'avalanche', 'RIDE THE AVALANCHE!': 'avalanche2', 'CLIFF!  LAND ON THE POWDER': 'cliff', 'RACE!  CATCH THE SNOWMOBILES': 'race',
   'DODGE THE REINDEER AND SANTA!': 'reindeer', 'WATCH FOR LAVA!': 'lava', 'WATCH THE SKI LIFTS!': 'skilifts', 'MIND THE OPEN WATER!': 'openwater', 'INTO THE CAVERN!': 'cavern',
   'WELCOME TO THE ICE AGE!': 'iceage', 'GOLD RUSH!  3X POINTS': 'goldrush', 'SMASH THE TOYS!': 'smashtoys', 'FACTORY FLOOR!': 'factoryfloor', 'BACK ON THE BELT!': 'backbelt', 'FIRE!': 'fire', 'SCOOPED!': 'scooped', 'THE SNOW BOWL': 'snowbowl', 'RAM SANTA!': 'ramsanta', 'SANTA ROARS!': 'santaroars', 'WATCH THE JAWS!': 'jaws', 'SNOW AND TOYS MAKE YOU GROW': 'snowtoys', 'BOSS: TIN ROBOT!': 'bossrobot', 'FINAL BOSS: SANTA!': 'bosssanta', 'WORKSHOP WRECKED!': 'wrecked', 'GROW BIG · FLATTEN DOWNTOWN!': 'downtown', 'ALL THE FUN OF THE FAIR!': 'fair', 'LOW GRAVITY!  HOLD ON': 'lowgravity' }
 const headingArt = {}
@@ -2292,7 +2369,7 @@ onblur = () => { if (state === 'play') mode('pause') }
 function reward(k, name) {
   combo = min(8, combo + 1); chain = 1.8
   const gain = PTS[k] * combo * goldMult * (rush > 0 ? 3 : 1); goldMult = 1
-  score += gain; s = min(pipe ? PIPE_MAX : arena ? max(s, 4.5) : MAX_SIZE, s + GROW[k] * (world === 'shop' ? 1.5 : 1) * (arena ? 2.4 : 1) * (s >= CAR_SIZE ? 1.25 : 1) / (.7 + .35 * s)); pulse = 1      // in the Snow Bowl every toy packs on a visible layer of snow, up to a seven-metre ball      // big balls gain less per smash
+  score += gain; s = min(pipe ? PIPE_MAX : arena ? max(s, 4.5) : COURSES[level].aval ? max(s, 4.6) : MAX_SIZE, s + GROW[k] * (world === 'shop' ? 1.5 : 1) * (arena ? 2.4 : COURSES[level].aval ? 1.8 : 1) * (s >= CAR_SIZE ? 1.25 : 1) / (.7 + .35 * s)); pulse = 1      // in the Snow Bowl every toy packs on a visible layer of snow, up to a seven-metre ball      // big balls gain less per smash
   feed(name, gain)
   sfx[HIT_SOUND[k]](k === LODGE)
 }
@@ -2304,7 +2381,7 @@ function smash(o) {
   if (arena && inBowl(o)) { burst('bandpass', 1100, 1.3, .5, .2); burst('lowpass', 700, .8, .6, .35, .01, 150); thump(110, .5, .22); shake = max(shake, .25); if (o.mesh) { vec.copy(o.mesh.position); vec.y += 2; cloud(vec, 22, 4, 5, 3) } }      // a toy in the bowl goes off like a firecracker
   if (o.gold) { goldMult = 3; flashScreen('#ffd24a', .35); sfx.coin() }
   if (o.burn) { s *= .9; combo = 0; flashScreen('#ff7a1f', .3); tell('HOT TOY!  IT WAS ON FIRE', 1.1) }
-  reward(o.k, o.gold ? 'GOLD HOUSE ×3' : isBench(o) ? 'ELF WORKBENCH' : o.jetty ? 'JETTY' : o.goal ? 'HOCKEY GOAL' : o.slide ? 'CURLING STONE' : lakeAt && o.z >= lakeAt && (o.k === SHOP || o.k === HOUSE) ? 'FISHING HUT' : lakeAt && o.z >= lakeAt && o.k === LODGE ? 'ICEBREAKER' : o.fisher ? 'ICE FISHER' : lakeAt && o.z >= lakeAt && o.k === SKIER ? (o.i % 2 ? 'SKATER' : 'WALKER') : world === 'city' && o.z > townAt && o.k === HOUSE ? (o.n % 2 ? 'FIRE STATION' : 'APARTMENTS') : world === 'city' && o.z > townAt && o.k === LODGE ? 'OFFICE TOWER' : world === 'city' && o.k === CAR && o.n % 2 === 0 ? 'TAXI' : world === 'fair' && o.k === LODGE ? (o.n % 2 ? 'CAROUSEL' : 'CIRCUS TENT') : world === 'fair' && o.k === HOUSE ? (o.n % 2 ? 'TICKET BOOTH' : 'COCOA STALL') : o.k === HOUSE && world === 'candy' ? 'GINGERBREAD HOUSE' : o.k === HOUSE && world === 'pole' ? (o.n % 2 ? 'ELF HOME' : 'ELF WORKSHOP') : o.k === LODGE && world === 'candy' ? 'PAGODA' : o.k === LODGE && world === 'pole' ? "SANTA'S HALL" : o.k === SNOWMAN && world === 'candy' ? 'MOCHI' : o.k === HOUSE && mtn ? 'CABIN' : o.k === SHOP ? stores[o.n] : o.k === CAR && o.i % 2 === 0 ? 'SNOW VAN' : NAME[o.k])
+  reward(o.k, o.gold ? 'GOLD HOUSE ×3' : isBench(o) ? 'ELF WORKBENCH' : o.pine ? 'PINE' : o.village ? 'CABINS BURIED!' : o.city ? 'CITY BLOCK' : o.jetty ? 'JETTY' : o.goal ? 'HOCKEY GOAL' : o.slide ? 'CURLING STONE' : lakeAt && o.z >= lakeAt && (o.k === SHOP || o.k === HOUSE) ? 'FISHING HUT' : lakeAt && o.z >= lakeAt && o.k === LODGE ? 'ICEBREAKER' : o.fisher ? 'ICE FISHER' : lakeAt && o.z >= lakeAt && o.k === SKIER ? (o.i % 2 ? 'SKATER' : 'WALKER') : world === 'city' && o.z > townAt && o.k === HOUSE ? (o.n % 2 ? 'FIRE STATION' : 'APARTMENTS') : world === 'city' && o.z > townAt && o.k === LODGE ? 'OFFICE TOWER' : world === 'city' && o.k === CAR && o.n % 2 === 0 ? 'TAXI' : world === 'fair' && o.k === LODGE ? (o.n % 2 ? 'CAROUSEL' : 'CIRCUS TENT') : world === 'fair' && o.k === HOUSE ? (o.n % 2 ? 'TICKET BOOTH' : 'COCOA STALL') : o.k === HOUSE && world === 'candy' ? 'GINGERBREAD HOUSE' : o.k === HOUSE && world === 'pole' ? (o.n % 2 ? 'ELF HOME' : 'ELF WORKSHOP') : o.k === LODGE && world === 'candy' ? 'PAGODA' : o.k === LODGE && world === 'pole' ? "SANTA'S HALL" : o.k === SNOWMAN && world === 'candy' ? 'MOCHI' : o.k === HOUSE && mtn ? 'CABIN' : o.k === SHOP ? stores[o.n] : o.k === CAR && o.i % 2 === 0 ? 'SNOW VAN' : NAME[o.k])
   if (o.k >= CAR && o.k !== SNOWMAN) { shake = max(shake, o.k === LODGE ? .5 : .22); flashScreen('#fff3b0', o.k === LODGE ? .3 : .12) }
   if (o.mesh) {
     if (o.k === CAR && !o.mesh.userData.model) tumble(o); else breakUp(o, o.k === LODGE ? 1.5 : 1)
@@ -2328,7 +2405,7 @@ function stomp() {      // landing from a ramp flattens everything nearby
   for (let j = first; j < items.length; j++) {
     const o = items[j], d = o.z - dist
     if (d > 10 + rb) break
-    if (o.hit || o.bonk || !PTS[o.k] || o.k === BOOST || d < -2 || abs(o.x - x) > reach + HALF[o.k] || (s + .8 < REQ[o.k] && !(isBench(o)))) continue
+    if (o.hit || o.bonk || !PTS[o.k] || o.k === BOOST || d < -2 || abs(o.x - x) > reach + HALF[o.k] + (o.ext || 0) || (s + .8 < REQ[o.k] && !(isBench(o)) && !COURSES[level].aval)) continue
     smash(o); any = true
   }
   const points = floor(airTime * 5) * 100      // hang time pays
@@ -2593,11 +2670,14 @@ function update(dt) {
   // steeper slope and a heavier ball both mean more speed
   boost = max(0, boost - dt)
   deep = pipe || world === 'shop' ? 0 : clamp((abs(x) - roadW) / 3, 0, 1)     // 0 on the road, 1 out in the deep snow
-  const target = (min(pipe ? 46 : C.coaster ? 60 : 36, (pipe ? 19 : 11) + grade * 95 + s + level * .4 + (lakeAt && dist > lakeAt ? 9 : 0)) + (boost > 0 ? 9 : 0)) * (1 - (1 - DEEP_DRAG) * deep)
+  const prog = C.aval ? clamp(dist / C.len, 0, 1) : 0, ch = C.aval ? chAt(dist) : 0
+  if (ch > .3 && !update.chute) { update.chute = 1; tell('ICE CHUTE!  HOLD ON', 1.6); sfx.whoosh() } else if (ch === 0 && update.chute) update.chute = 0
+  if (C.aval) edge = 19 + 11 * clamp((dist - cityAt + 90) / 70, 0, 1)      // forest hems the slope in; it opens out where the city begins
+  const target = (min(pipe ? 46 : C.aval ? 54 + 32 * prog + 12 * ch : C.coaster ? 60 : 36, (pipe ? 19 : 11) + grade * 95 + s + level * .4 + (C.aval ? 30 + 30 * prog + 12 * ch : 0) + (lakeAt && dist > lakeAt ? 9 : 0)) + (boost > 0 ? 9 : 0)) * (1 - (1 - DEEP_DRAG) * deep)
   const bowlV = bowlOn() ? clamp(Math.sqrt(max(0, 26 * 26 - 40 * bowlBank(x * bowl.inS))), 10, 44) + (boost > 0 ? 9 : 0) : 0      // in the bowl, height is speed: down the dish it races, up the wall it labours
   speed += ((bowlV || target) - speed) * (1 - exp(-dt * (boost > 0 ? 3 : bowlV ? (air > 0 ? 0 : bowlV < speed ? .55 : 2.6) : target < speed ? (C.coaster ? .7 : 1.8) : C.coaster && grade > .2 ? 2.4 : .9)))      // a coaster drop picks up speed fast
   // bends throw the ball to the outside: steer into them
-  const throwMax = C.coaster && grade > .2 ? 10 : 8.5, drift = air > 0 || pipe ? 0 : clamp(-bend * speed * speed * .8, -throwMax, throwMax)      // a coaster bend at speed throws much harder
+  const throwMax = ch > .3 ? 14.5 : C.coaster && grade > .2 ? 10 : 8.5, drift = air > 0 || pipe ? 0 : clamp(-bend * speed * speed * .8, -throwMax, throwMax) - (ch > 0 ? sign(x) * clamp(abs(x) - 6.5, 0, 12) * min(1, ch * 2) : 0)      // a coaster bend at speed throws much harder
   const before = x
   if (pipe) {
     // halfpipe: steering and bends carry the ball up the walls, gravity pulls it back to the floor
@@ -2614,7 +2694,7 @@ function update(dt) {
     v += (dir * 11.5 - v) * (1 - exp(-dt * (dir ? 9 : 14)))
     x = clamp(x + (v + drift) * dt, -edge, edge)
   }
-  if (!pipe && abs(x) > edge - .05 && abs(drift) > 2.5 && sign(x) === sign(drift)) {      // ploughing along the tree line
+  if (!pipe && ch < .3 && abs(x) > edge - .05 && abs(drift) > 2.5 && sign(x) === sign(drift)) {      // ploughing along the tree line
     s -= dt * .22; speed -= dt * 7; shake = max(shake, .1)
     if (notice < .2) tell('STEER INTO THE TURN!', .5)
     if (random() < .5) puff(1, 1, 1.4)
@@ -2659,7 +2739,7 @@ function update(dt) {
   if (townAt < 1e9 && !inTown && dist > townAt - 60) { inTown = true; tell('DOWNTOWN AHEAD!  SMASH THE CITY', 1.8); sfx.whoosh() }
   if (rush > 0) rush -= dt
   // tanks open fire as the ball comes into range: each shell is aimed at where the ball is when it leaves the barrel, so a sidestep beats it
-  for (const o of live) { if (o.k !== TANK || o.hit || o.bonk) continue
+  for (const o of live) { if (o.k !== TANK || o.hit || o.bonk || COURSES[level].aval) continue      // on the avalanche run the tanks are swept away before they can aim
     const d = o.z - dist; if (d > 70 || d < 16 || (o.shots || 0) >= 2 || clock < (o.next || 0)) continue
     o.shots = (o.shots || 0) + 1; o.next = clock + 1.5; const tt = d / (26 + speed)
     shells.push({ z: o.z - 2.6, x: o.x, vx: (x - o.x) / tt }); thump(80, .5, .25); burst('lowpass', 900, 1, .5, .18); pos(o.z - 2.6, o.x, vec).y += 1.6; cloud(vec, 5, 1, 2, 1.2)
@@ -2743,6 +2823,7 @@ function update(dt) {
   // molten caramel melts a ball of any size: nearly all of it for every second spent in a pool
   for (const l of lava) {
     if (air > 0 || abs(l.z - dist) > l.hl || ((l.z - dist) / l.hl) ** 2 + ((l.x - x) / l.hw) ** 2 > 1) continue
+    if (l.rock) { speed -= speed * 1.1 * dt; s = max(.9, s - .5 * dt); shake = max(shake, .25); combo = 0; if (!l.hot) { l.hot = true; tell('BARE ROCK!', .8); burst('bandpass', 500, 1, .4, .3) } continue }      // scree rattles the ball and scrapes snow off it
     if (l.thin) { if (rb * 2 < 2.6) { if (!l.hot) { l.hot = true; burst('highpass', 3000, 1, .2, .25); if (notice < .2) tell('THIN ICE!  IT HELD', .9) } continue }      // a small ball skates across; a big one goes straight through
       l.thin = false; l.hot = true; if (l.mesh) { l.mesh.material = holeMat; l.mesh.scale.multiplyScalar(.8) } s *= .72; speed *= .6; combo = 0; shake = max(shake, .5); flashScreen('#3fb4e0', .35); tell('THE ICE BROKE!', 1.3); burst('highpass', 2200, .8, .6, .35); thump(70, .6, .4); sfx.melt(); pos(dist, x, vec).y += 1; cloud(vec, 18, 4, 4, 2.4); continue }
     if (l.tar) { speed -= speed * 2.4 * dt; combo = 0; if (!l.hot) { l.hot = true; tell('TAR PIT!  STUCK', 1.2); sfx.snow() } continue }      // tar costs no snow, only speed
@@ -2782,7 +2863,10 @@ function update(dt) {
   }
   // the avalanche keeps coming; hits and deep snow let it close in
   if (C.chase) {
-    av += max(20 + max(0, av) * .006, dist - av > 90 ? speed * 1.02 : 0) * dt
+    if (C.aval) { if (dist > cityAt - 120 && !update.city) { update.city = 1; tell('THE CITY!  SMASH THROUGH · OR TAKE A STREET', 2.6) } if (dist > parkAt - 20 && update.city === 1) { update.city = 2; tell('THE PARK!  FINISH AHEAD', 1.8) }
+      s = min(s, 4.6); if (ch > .3) av = min(av, dist - 36 - target * (dist > cityAt ? .8 : .955) * dt)      // in a chute the ball outruns it: the wall drops back and cannot catch up
+      av = max(av + target * (dist > cityAt ? .8 : .955 - .045 * clamp(1 - dist / 600, 0, 1)) * dt, dist - 52); shake = max(shake, .04 + speed / 700); if (random() < .6) { pos(dist + random() * 34 - 6, (random() < .5 ? -1 : 1) * (15 + random() * 9), vec).y += 1; cloud(vec, 1, 3, 5, 4 + random() * 3) } }      // it runs at nearly your top speed, never more than a few lengths back, so every stumble lets it close in; powder boils up along both flanks
+    else av += max(20 + max(0, av) * .006, dist - av > 90 ? speed * 1.02 : 0) * dt
     threat = clamp(1 - (dist - av) / 80, 0, 1)
     if (threat > .5) shake = max(shake, (threat - .5) * .3)
     if (dist - av < 1.5) { overTitle = 'BURIED!'; store(); mode('over'); sfx.melt(); return }
@@ -2795,7 +2879,7 @@ function update(dt) {
 
   // snow mounds: roll through one and the ball takes the whole heap with it
   for (const m of mounds) { if (m.used || air > 1 || abs(m.z - dist) > m.hl + rb * .5 || abs(m.x - x) > m.hw + rb * .5) continue
-    m.used = true; s = min(MAX_SIZE, s * m.mult); pulse = 1; score += 500; feed('SNOW MOUND', 500)
+    m.used = true; s = min(COURSES[level].aval ? max(s, 5) : MAX_SIZE, s * m.mult); pulse = 1; score += 500; feed('SNOW MOUND', 500)
     if (m.mesh) m.mesh.visible = false
     pos(m.z, m.x, vec).y += 1; cloud(vec, 14, 3, 4, 2.4); puff(16, 3, 1.4); flashScreen('#ffffff', .25); sfx.grow()
     while (tier < UNLOCKS.length && s >= UNLOCKS[tier][0]) tier++      // the mound's own call-out stands in for the size call-outs it skips past
@@ -2803,8 +2887,8 @@ function update(dt) {
   // grow on powder, melt on bare road
   const mid = snC[zi], wid = snW[zi]
   const fast = s >= CAR_SIZE ? FAST_GROW : 1
-  wet = pipe || (wid > 0 && abs(x - mid) < wid + rb * .5)
-  if (!air) s = min(pipe ? PIPE_MAX : MAX_SIZE, s + dz * (pipe ? .0012 * fast : wet ? (mtn ? .005 : .0075) * fast : deep > .15 ? DEEP_GROW * deep * fast : -(.0065 + .001 * s) * (world === 'shop' ? (lowSide || (bowl && dist > bowl.z0 - 45) ? 0 : .6) : 1)))      // indoors the belts barely melt the ball: the danger there is mallets and bosses
+  wet = pipe || C.aval || (wid > 0 && abs(x - mid) < wid + rb * .5)      // on the avalanche run the whole mountain is snow
+  if (!air) s = min(pipe ? PIPE_MAX : C.aval ? max(s, 5) : MAX_SIZE, s + dz * (pipe ? .0012 * fast : wet ? (mtn ? .005 : .0075) * fast : deep > .15 ? DEEP_GROW * deep * fast : -(.0065 + .001 * s) * (world === 'shop' ? (lowSide || (bowl && dist > bowl.z0 - 45) ? 0 : .6) : 1)))      // indoors the belts barely melt the ball: the danger there is mallets and bosses
   if (deep > .9 && !toldDeep) { toldDeep = true; tell('DEEP SNOW · SLOW GOING', 1.6) }
   peak = max(peak, s)
   while (tier < UNLOCKS.length && s >= UNLOCKS[tier][0]) { tell(UNLOCKS[tier][2] || 'BIG ENOUGH FOR ' + UNLOCKS[tier][1] + '!', 1.8); sfx.grow(); tier++ }
@@ -2839,13 +2923,14 @@ function update(dt) {
     if (o.hit || o.bonk || o.k === FINISH || air > 1) continue
     if ((o.k === SKIER || o.k === ELF) && !o.yelled && d < 16 && abs(o.x - x) < 2.5 + rb) { o.yelled = true; if (random() < .4) sfx.scream() }      // some of them see it coming
     const depth = o.k === HOUSE || o.k === SHOP ? 3 : o.k === LODGE ? 4.5 : 0      // buildings are hit at their near wall
-    if (d > 1.2 + rb * .7 + depth || d < -1.6 - depth || abs(o.x - x) > HALF[o.k] + rb * .85) continue
+    if (d > 1.2 + rb * .7 + depth || d < -1.6 - depth || abs(o.x - x) > HALF[o.k] + (o.ext || 0) + rb * .85) continue
     if (o.k === RAMP && o.aim && bowlOn()) { o.bonk = true; startAim(); continue }
     if (o.k === RAMP) { o.bonk = true; air = .01; vz = max(7 + speed * .22, o.gap ? 11 * (o.gap + 9) / speed + 2.5 : 0); airTime = airMax = 0; cliffJump = false;      // a crevasse ramp always throws far enough to cross
       tell('BIG AIR!', .9); sfx.whoosh(); continue }
     if (o.k === TAFFY) { o.bonk = true; speed *= .5; boost = 0; tell('STICKY TAFFY!', .9); sfx.snow(); puff(10, 2, .6); continue }
     if (o.k === BOOST) { o.bonk = true; boost = 2.2; score += 100; feed('SPEED BOOST', 100); tell('SPEED BOOST!', .9); sfx.whoosh(); continue }
-    if (s >= REQ[o.k] || (isBench(o))) smash(o); else bonk(o)      // workbenches on the factory floor break for a ball of any size
+    if (C.aval && o.k === ROCK) { bonk(o); speed *= .56; s = max(.9, s * .9); shake = max(shake, .7); flashScreen('#ffffff', .3); tell((o.crag ? 'ROCK OUTCROP!' : o.wall ? (o.i % 8 ? 'ROCK LEDGE!' : 'ICE WALL!') : 'BOULDER!') + '  THE AVALANCHE IS GAINING', 1.2) }      // bare rock is the one thing that never gives way, however big you are
+    else if (s >= REQ[o.k] || (isBench(o)) || C.aval) { smash(o); if (o.city) { speed *= .96; shake = max(shake, .3) } } else bonk(o)      // ploughing through a city block costs a little speed each time; the street does not      // in the avalanche everything but bare rock goes with you      // workbenches on the factory floor break for a ball of any size
   }
   // halfpipe race: rival snowmobiles weave down the pipe; ram them once the ball is big enough
   if (pipe) {
@@ -2882,6 +2967,7 @@ function update(dt) {
     q.card.getMatrixAt(q.i, mtx); vec.setFromMatrixPosition(mtx); shatter([...TREE_PARTS, ...TREE_SNOW], vec.clone(), 0, q.sc, 1)
     fellTree(q)
     reward(TREE, 'TREE')
+    if (COURSES[level].aval) { speed *= .965; if (notice < .2) tell('IN THE TREES!  BACK ON THE SLOPE', .7) }
   }
 
   if ((wet || deep > .5) && !air && random() < (deep > .5 ? .9 : .55)) puff(1, rb, deep > .5 ? 1.2 : .8)
@@ -3010,7 +3096,7 @@ function draw(dt) {
   roll += (clamp(v * .006 + kap[min(N - 1, floor(dist))] * 4, -.12, .12) - roll) * (1 - exp(-dt * 6 - .02))
   camera.rotateZ(roll)
   if (cut) drawCut(r)
-  const fov = (tall ? 76 : 58) + (boost > 0 ? 9 : 0) + clamp((speed - 20) * .35, 0, 6)
+  const fov = (tall ? 76 : 58) + (boost > 0 ? 9 : 0) + clamp((speed - 20) * .35, 0, 6) + (COURSES[level].aval ? clamp((speed - 40) * .3, 0, 13) : 0)
   camera.fov += (fov - camera.fov) * .08; camera.updateProjectionMatrix()
   scene.fog.near = 55 + 22 * r; scene.fog.far = 240 + 70 * r
 
@@ -3100,6 +3186,16 @@ function draw(dt) {
   if (lavaMat.map) lavaMat.map.offset.y = time * .04      // the caramel creeps
   auroras.forEach((a, i) => { if (a.visible) a.material.opacity = .34 + .2 * sin(time * .5 + i * 2) })
   avalanche.visible = !!COURSES[level].chase && state !== 'home'
+  { const on = !!COURSES[level].aval && state !== 'home'
+    avSides.forEach((m, i) => { m.visible = on; if (on) { const sd = i ? 1 : -1; pos(dist + 14, sd * 33, m.position).y = firm(dist + 14) - 3; m.rotation.y = headingAt(dist + 14) + sd * PI / 2; m.scale.set(1.5, 1.25 + .12 * sin(time * 8 + i * 2), 1 + .08 * sin(time * 11 + i)) } })
+    if (on) avLoad()
+    avClouds.forEach((m, i) => { m.visible = on && !!m.material.map; if (!m.visible) return; const asp = m.userData.asp || .7, puffing = 1 + .12 * sin(time * 5 + i * 1.7)
+      if (i < 6) { const sz = 34 + rnd(i * 3.3) * 16; pos(av - 10 + rnd(i * 5.1) * 9, (i - 2.5) * 11 + sin(time * 1.3 + i) * 3, m.position).y = firm(av) + sz * asp * .38; m.scale.set(sz * puffing, sz * asp * puffing, 1) }      // the bank behind
+      else { const u = (time * .55 + i * .37) % 1, sd = i % 2 ? 1 : -1, z = dist - 14 + u * 72, sz = (20 + rnd(i * 7.7) * 12) * (.6 + .6 * sin(u * PI)); pos(z, sd * (24 + rnd(i * 2.9) * 8), m.position).y = firm(z) + sz * asp * .4; m.scale.set(sz, sz * asp, 1); m.material.opacity = .9 * sin(u * PI) } })      // the flanks: each cloud swells as it rolls past and thins as it runs ahead
+    avChunks.forEach((m, i) => { m.visible = on && !!m.material.map; if (!m.visible) return; const u = (time * (.5 + rnd(i * 4.4) * .4) + i * .29) % 1, sd = i % 2 ? 1 : -1, z = dist - 8 + u * 52, arc = sin(u * PI), sz = 2.4 + rnd(i * 6.1) * 3.4
+      pos(z, sd * (9 + rnd(i * 8.3) * 12), m.position).y = firm(z) + arc * (4 + rnd(i * 1.9) * 9); m.scale.set(sz, sz, 1); m.material.rotation = time * (2 + i * .4) * sd })
+    for (const p of avProps) { p.m.visible = on; if (!on) continue; const u = (time * p.rate + p.ph) % 1, z = dist - 10 + u * 58, arc = sin(u * PI)      // each is flung out of the snow behind, tumbles past, and is swallowed again ahead
+      pos(z, p.side * (p.lat + 6 * (1 - arc)), p.m.position).y = firm(z) + arc * p.high - 2 * (1 - arc); p.m.rotation.set(time * p.spin, time * p.spin * .7 + p.ph * 6, time * p.spin * .4) } }
   if (avalanche.visible) { pos(av, 0, avalanche.position).y = firm(av) - 1; avalanche.rotation.y = headingAt(av); avalanche.scale.set(1, 1 + .1 * sin(time * 9), 1 + .06 * sin(time * 13)) }
   $('white').style.opacity = state === 'home' ? 0 : threat * .85
   $('streaks').style.opacity = calm || state !== 'play' ? 0 : clamp((speed - 26) / 12, 0, .5) + (air > 2 ? .25 : 0)      // speed lines, and wind streaks in the air

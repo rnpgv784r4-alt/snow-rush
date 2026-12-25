@@ -90,6 +90,7 @@ button:disabled{opacity:.4}
 #pick{display:flex;align-items:center;gap:8px}
 #course{min-width:min(230px,56vw);text-align:center;background:var(--panel);border:2px solid #ffffffb0;border-radius:6px;padding:6px 10px 3px;line-height:1.15;font-size:14px}
 #course b{display:block;font-weight:400;font-size:25px;color:var(--gold)}
+#course b img{display:inline-block;vertical-align:middle;width:min(236px,100%);height:auto;margin:3px 0 2px}#course b img.shut{width:min(190px,80%);opacity:.6}
 #course .stars{font-family:sans-serif;color:var(--gold)}
 #a2hs{display:flex;align-items:center;gap:8px;max-width:min(360px,90%);background:#0d1730cc;border:1px solid #f6c445aa;border-radius:6px;padding:5px 6px 5px 10px;font-size:12px;line-height:1.25;text-align:left;pointer-events:auto}#a2hs[hidden]{display:none}
 #a2hs button{min-width:28px;width:28px;height:28px;border:0;background:none;font-size:14px}
@@ -2144,9 +2145,12 @@ function hud() {
   $('speed').textContent = Math.round(speed * 3.6)
   $('speedlab').textContent = air > 0 ? 'AIRBORNE' : deep > .5 ? 'DEEP SNOW' : boost > 0 ? 'BOOST' : 'KM/H'
 }
+// Lettering painted for each course's name in the picker. A course with no picture yet, or whose picture fails to load, shows its name as text.
+const TITLE_ART = [0], titleArt = {}
+for (const L of TITLE_ART) { const img = titleArt[L] = new Image(); img.decoding = 'async'; img.onload = () => { if (state === 'home' && level === L) picker() }; img.src = 'ttl-' + L + '.png' }
 function picker() {
   const locked = isLocked(level), at = ORDER.indexOf(level)
-  $('course').innerHTML = 'COURSE ' + (at + 1) + ' / ' + ORDER.length + '<b>' + (locked ? '🔒 ' : '') + COURSES[level].n + '</b>' +
+  $('course').innerHTML = 'COURSE ' + (at + 1) + ' / ' + ORDER.length + '<b>' + (locked ? '🔒 ' : '') + (titleArt[level] && titleArt[level].complete && titleArt[level].naturalWidth ? '<img' + (locked ? ' class="shut"' : '') + ' src="' + titleArt[level].src + '" alt="' + COURSES[level].n + '">' : COURSES[level].n) + '</b>' +
     (locked ? 'FINISH ' + COURSES[level - 1].n + ' FIRST' : '<span class="stars">' + starRow(save.stars[level] || 0) + '</span> · ' + COURSES[level].len + ' M' + (COURSES[level].pipe ? ' · RACE' : COURSES[level].mtn ? ' · MOUNTAIN' : COURSES[level].world ? ' · ADVANCED' : '')) + dailyLine(level, 'i')
   $('prev').disabled = at === 0; $('nextc').disabled = at === ORDER.length - 1
   $('tip').textContent = tipText('home')
@@ -3236,5 +3240,5 @@ function draw(dt) {
 choose(level); mode('home'); loadModels(); requestAnimationFrame(frame)
 window.gameRunning = true
 </script>
-<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 6:20</div></body>
+<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 6:35</div></body>
 </html>

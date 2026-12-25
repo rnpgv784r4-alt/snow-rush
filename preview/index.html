@@ -350,7 +350,7 @@ function buildTrack(L) {
       } else if (kind === 'plunge') {     // the plunge: a steep chute that twists three ways at speed, bottoms out in a dip, and kicks the ball over a river
         const L = 170, D = 30, W = 30, sg = R() < .5 ? -1 : 1
         for (let q = 0; q <= L + D && z0 + q < N; q++) { kap[z0 + q] = q > L ? 0 : sg * .021 * sin(3 * PI * q / L) * max(0, min(1, q / 20, (L - q) / 14)); chute[z0 + q] = clamp(q / 25, 0, 1) * (q > L + D - 6 ? (L + D - q) / 6 : 1); gr[z0 + q] = q < L ? gr[z0 + q] + .38 * clamp(min(q, L - q) / 18, 0, 1) : q < L + D - 12 ? .02 : -.2 }
-        const zr = z0 + L + D; gr[zr] += 12; gr[zr + W] -= 9; calm(zr - 4, zr + W + 40, 0); crevs.push({ z: zr, L: W, river: true }); plunge = { z: z0, end: zr }
+        const zr = z0 + L + D; gr[zr] += 6; gr[zr + W] -= 4.5; calm(zr - 4, zr + W + 40, 0); crevs.push({ z: zr, L: W, river: true }); plunge = { z: z0, end: zr }
       } else if (kind === 'chute') {      // an ice chute: a banked trough that swings hard one way and then the other
         const L = 210, T = 40, sg = R() < .5 ? -1 : 1      // the walls run on a little past the last bend, so the ball can slide back down to the floor
         for (let q = 0; q <= L + T && z0 + q < N; q++) { kap[z0 + q] = q > L ? kap[z0 + q] * .2 : sg * .0125 * sin(2 * PI * q / L) * min(1, q / 20, (L - q) / 20); chute[z0 + q] = clamp(min(q, L + T - q) / 30, 0, 1) }
@@ -706,7 +706,8 @@ const liftCard = (tall, aspect, hang) => { const w = tall * aspect / 2, y0 = han
 const liftCards = { chair: liftCard(4, 0.707, true), gondola: liftCard(4.2, 0.67, true), pylon: liftCard(6.3, 0.873), sign: liftCard(3.2, 0.59) }
 const liftMats = Object.fromEntries(['chair', 'gondola', 'pylon', 'sign'].map(n => [n, new THREE.MeshBasicMaterial({ alphaTest: .5, side: THREE.DoubleSide, visible: false })]))
 const liftCable = new THREE.BoxGeometry(27, .1, .1), liftCableMat = new THREE.MeshBasicMaterial({ color: 0x3a3f55 })
-let eagleGeo = null, rapidsMat = null
+let eagleGeo = null, rapidsMat = null, river = null
+const swell = (lat, z) => .34 * sin(lat * .23 + clock * 3.4) + .24 * sin(z * .6 + lat * .07 - clock * 4.6)      // the rapids heave: two sets of waves crossing each other
 const RAPIDS = new URLSearchParams(location.search).get('rapids') === 'wave' ? 'wave' : 'paint'      // which picture of the rapids to use
 const liftX = (l, i) => l.dir * (((l.ph + i * LIFT_SPAN / 3 + clock * LIFT_SPEED) % LIFT_SPAN) - LIFT_SPAN / 2)      // where carrier i of a line is right now
 const tarMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, color: 0x2c2430 })
@@ -1064,19 +1065,20 @@ function buildWorld() {
       icicles.setMatrixAt(q, mtx.compose(vec, quat.identity(), vec2.set(.7 + rnd(q + 2) * .6, len, .7 + rnd(q + 3) * .6))) } })
     icicles.frustumCulled = false; scene.add(icicles)
   }
-  if (eagleGroup) { scene.remove(eagleGroup); eagleGroup = null } eagles = []; floes = []; bankRocks = []
+  if (eagleGroup) { scene.remove(eagleGroup); eagleGroup = null } eagles = []; floes = []; bankRocks = []; river = null
   for (const g of crevs) if (g.river) { eagleGroup ||= new THREE.Group(); scene.add(eagleGroup)
     eagleGeo ||= { body: merge([['box', .5, .45, 1.3, 0, 0, 0, '#5b3a20'], ['box', .42, .42, .45, 0, .12, .8, '#f4f1e8'], ['cone', .16, .34, .16, 0, .04, 1.12, '#f2b21c'], ['box', .7, .08, .5, 0, 0, -.85, '#f4f1e8']]), wing: merge([['box', 1.9, .09, .8, .95, 0, 0, '#4a2e18'], ['box', .7, .07, .6, 2.1, 0, -.05, '#3a2413']]) }
     for (let i = 0; i < 6; i++) { const m = new THREE.Group(), b = new THREE.Mesh(eagleGeo.body, flat), wl = new THREE.Mesh(eagleGeo.wing, flat), wr = new THREE.Mesh(eagleGeo.wing, flat); wr.scale.x = -1; m.add(b, wl, wr); m.scale.setScalar(1.5); eagleGroup.add(m)
       eagles.push({ z: g.z + g.L * (.3 + .14 * (i % 3)), x0: -9 + i * 3.6, ph: i * 1.7, hit: false, t: 0, m, wl, wr, y0: groundAt(g.z - 3) }) }      // six eagles wheel over the river, right where the ball flies
-    { const P = [], U = [], I = [], e = new THREE.Vector3(), y = groundAt(g.z + g.L / 2) + .35; let n = 0      // the water itself: a sheet across the whole valley whose picture slides sideways, so the river runs
-      for (let lat = -240; lat <= 240; lat += 16, n++) { for (const z of [g.z + 2, g.z + g.L]) { pos(z, lat, e); P.push(e.x, e.y + bank(lat, z) + .35, e.z); U.push((z - g.z) / 15, lat / 15) } if (n) { const q = n * 2; I.push(q - 2, q - 1, q, q - 1, q + 1, q) } }
+    { const P = [], U = [], I = [], e = new THREE.Vector3(), zm = g.z + g.L / 2, zs = [g.z + 1, g.z + g.L * .34, g.z + g.L * .67, g.z + g.L + .5]; let n = 0      // the water itself: a sheet across the whole valley, nearly up to the banks, whose picture slides sideways so the river runs
+      river = { zm, D: 2.3, lats: [], zz: [], base: [] }
+      for (let lat = -240; lat <= 240; lat += 8, n++) { const yl = pos(zm, lat, e).y + bank(lat, zm) + river.D; zs.forEach(z => { pos(z, lat, e); P.push(e.x, yl, e.z); U.push((z - g.z) / 15, lat / 15); river.lats.push(lat); river.zz.push(z); river.base.push(yl) }); if (n) { const q = n * 4; for (let r = 0; r < 3; r++) I.push(q - 4 + r, q - 3 + r, q + r, q - 3 + r, q + 1 + r, q + r) } }
       const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); wg.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); wg.setIndex(I)
-      rapidsMat ||= new THREE.MeshBasicMaterial({ color: 0x3d8fe0, side: THREE.DoubleSide }); const wm = new THREE.Mesh(wg, rapidsMat); wm.frustumCulled = false; eagleGroup.add(wm)
+      rapidsMat ||= new THREE.MeshBasicMaterial({ color: 0x3d8fe0, side: THREE.DoubleSide }); const wm = new THREE.Mesh(wg, rapidsMat); wm.frustumCulled = false; eagleGroup.add(wm); river.mesh = wm
       if (!rapidsMat.map) art('tex-rapids-' + RAPIDS + '.jpg', tex => { tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.needsUpdate = true; rapidsMat.map = tex; rapidsMat.color.set(0xffffff); rapidsMat.needsUpdate = true }) }
     eagleGeo.ice ||= merge([['box', 3.2, 1, 2.4, 0, .1, 0, '#e9f4ff'], ['box', 2, .7, 1.6, .5, .75, .2, '#ffffff'], ['box', 1.2, .5, 1, -1.1, .5, -.5, '#cfe6fb']])
-    floes = []; for (let i = 0; i < 16; i++) { const m = new THREE.Mesh(eagleGeo.ice, flat); m.scale.setScalar(.7 + rnd(i * 3.3) * 1.1); eagleGroup.add(m); floes.push({ m, n: i % 3, sc: .8 + rnd(i * 3.3) * .7, z: g.z + 6 + rnd(i * 5.1) * (g.L - 12), x0: rnd(i * 7.7) * 90, v: 9 + rnd(i * 2.9) * 3, y: groundAt(g.z + g.L / 2) + .3, sp: rnd(i * 9.1) * 6 }) }
-    for (const [bz, turn] of [[g.z + 3.2, PI / 2], [g.z + g.L - 2.2, -PI / 2]]) for (let lat = -40; lat <= 40; lat += 20) bankRocks.push({ z: bz, lat, turn, y: groundAt(g.z + g.L / 2) - .3, m: null }) }      // slabs of ice ride the rapids across the course; wet rocks line the foot of both banks
+    floes = []; for (let i = 0; i < 16; i++) { const m = new THREE.Mesh(eagleGeo.ice, flat); m.scale.setScalar(.7 + rnd(i * 3.3) * 1.1); eagleGroup.add(m); floes.push({ m, n: i % 3, sc: .8 + rnd(i * 3.3) * .7, z: g.z + 6 + rnd(i * 5.1) * (g.L - 12), x0: rnd(i * 7.7) * 90, v: 20 + rnd(i * 2.9) * 5, sp: rnd(i * 9.1) * 6 }) }
+    for (const [bz, turn] of [[g.z + 3.2, PI / 2], [g.z + g.L - 2.2, -PI / 2]]) for (let lat = -40; lat <= 40; lat += 20) bankRocks.push({ z: bz, lat, turn, y: pos(g.z + g.L / 2, lat, vec).y + bank(lat, g.z + g.L / 2) + 2.3 - 1.1, m: null }) }      // slabs of ice ride the rapids across the course; wet rocks line the foot of both banks
   // ski lifts: two pylons, a cable, warning signs up the trail, and the carriers themselves (moved every frame)
   if (liftGroup) { scene.remove(liftGroup); liftGroup = null }
   if (lifts.length) {
@@ -3127,8 +3129,9 @@ function draw(dt) {
       if (carry) {}
       else if (sleigh.visible) { pos(santa.z, santa.x, sleigh3d.position).y += .25 + .15 * sin(time * 5); sleigh3d.rotation.set(0, headingAt(santa.z) + PI + cos(clock * 1.15 + santa.ph) * .25, cos(clock * 1.15 + santa.ph) * -.12); sleigh.visible = false } } }
   if (sleigh.visible) { pos(santa.z, santa.x, sleigh.position).y += .25 + .15 * sin(time * 5); sleigh.scale.setScalar(1.3); sleigh.rotation.set(0, headingAt(santa.z) + PI + cos(clock * 1.15 + santa.ph) * .25, cos(clock * 1.15 + santa.ph) * -.12) }
-  if (rapidsMat && rapidsMat.map && floes.length) rapidsMat.map.offset.y = -(clock * .68) % 1      // about ten metres a second, the same way the ice is going
-  for (const f of floes) { f.m.visible = f.z > dist - 40 && f.z < dist + 320; if (!f.m.visible) continue; const lat = (f.x0 + clock * f.v) % 90 - 45; pos(f.z, lat, f.m.position).y += bank(lat, f.z) + .45 + sin(clock * 3 + f.sp) * .2; f.m.rotation.set(sin(clock * 2.3 + f.sp) * .12, f.sp + clock * .4, sin(clock * 1.9 + f.sp) * .12) }      // the ice bobs and turns as the current carries it
+  if (rapidsMat && rapidsMat.map && floes.length) rapidsMat.map.offset.y = -(clock * 1.5) % 1      // over twenty metres a second, the same way the ice is going
+  if (river && river.zm > dist - 60 && river.zm < dist + 340) { const a = river.mesh.geometry.attributes.position; for (let i = 0; i < river.base.length; i++) a.setY(i, river.base[i] + swell(river.lats[i], river.zz[i])); a.needsUpdate = true }
+  for (const f of floes) { f.m.visible = f.z > dist - 40 && f.z < dist + 320; if (!f.m.visible) continue; const lat = (f.x0 + clock * f.v) % 90 - 45; pos(f.z, lat, f.m.position); f.m.position.y = pos(river.zm, lat, vec).y + bank(lat, river.zm) + river.D + swell(lat, f.z) - .1; f.m.rotation.set((swell(lat, f.z + 1.5) - swell(lat, f.z - 1.5)) * .25, f.sp + clock * .5, (swell(lat + 1.5, f.z) - swell(lat - 1.5, f.z)) * .25) }      // the ice bobs and turns as the current carries it
   for (const e of eagles) { const ex = e.x0 + sin(clock * .8 + e.ph) * 1.5, f = sin(clock * 7 + e.ph); if (e.hit) e.t += dt; e.m.visible = e.t < 1.6 && e.z > dist - 30 && e.z < dist + 300; if (!e.m.visible) continue
     pos(e.z, ex + e.t * (ex > x ? 9 : -9), e.m.position).y = e.y0 + 5 + sin(clock * 1.3 + e.ph) * .8 + e.t * 10; e.m.rotation.set(0, headingAt(e.z) + PI + (e.hit ? e.t * 9 : sin(clock * .8 + e.ph) * .3), e.hit ? e.t * 7 : 0); e.wl.rotation.z = f * .6; e.wr.rotation.z = -f * .6 }      // wings beat; one that is hit goes spinning up and away
   for (const l of lifts) if (l.cars && l.z > dist - 25 && l.z < dist + 260) l.cars.forEach((m, i) => { m.visible = !l.gone[i]; if (m.visible) { pos(l.z, liftX(l, i), m.position); m.rotation.z = sin(clock * 3 + i * 2) * .05; if (m.userData.model) { m.position.y += LIFT_CABLE - 3.1; m.rotation.y = headingAt(l.z) } } })
@@ -3224,5 +3227,5 @@ function draw(dt) {
 choose(level); mode('home'); loadModels(); requestAnimationFrame(frame)
 window.gameRunning = true
 </script>
-<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 4:00</div></body>
+<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 4:15</div></body>
 </html>

@@ -374,6 +374,7 @@ function buildTrack(L) {
   }
   tunnel = C.world === 'cavern' ? { z0: Math.round(C.len / 3) - 20, z1: Math.round(C.len / 3) + 130 } : null      // Crystal Cavern: a mine tunnel a third of the way down
   if (tunnel) for (let q = tunnel.z0 - 20; q < tunnel.z1 + 30; q++) kap[q] *= .25
+  chase = C.lakeAt ? layChase(C) : null
   // centre line in world space (positive kap = right-hand bend)
   for (let i = 0; i < N; i++) {
     th[i + 1] = th[i] - kap[i]
@@ -489,6 +490,12 @@ function populate(L) {
   { const houses = items.filter(o => o.k === HOUSE && o.z > 160 && o.z < C.len - 60); for (const f of [.22, .52, .82]) { const h = houses[(houses.length * f) | 0]; if (h) h.gold = true } }
   coins = []
   // gold coins are rare: a handful per course, one at a time, each in a different spot every run
+  if (chase) {      // the breaking ice has a course of its own: nothing else is left standing on it
+    const inside = z => z > chase.z0 - 14 && z < chase.z1 + 12
+    items = items.filter(o => !inside(o.z) || abs(o.x) > 17); lava = lava.filter(l => !inside(l.z))
+    for (let i = chase.z0 - 12; i < chase.z1 + 4; i++) snW[i] = 0
+    chase.floes.forEach((f, i) => { if (f.path && f.r > 1 && f.r % 3 === 1) items.push({ z: f.z, x: f.x, k: f.r % 2 ? PENGUIN : BOOST, i: 9000 + i, n: 0, dir: 1 }) })
+    items.sort((a, b) => a.z - b.z) }
   for (let z = 260 + R() * 160; z < C.len - 140; z += 300 + R() * 260) { if (C.mtn && (blocked(z) || blocked(z + 10))) continue
     coins.push({ z, x: (R() - .5) * 12, got: false }) }
   if (slingM) slingM.visible = false; fallOff = null; update.edge = 0; update.city = 0; update.chute = 0; arena = null; hurt = null; stopVictory(); twin = null; thumb = null; showStick(); shells = []; toldTank = false; belts = []; mallets = []; bosses = []; coals = []; bowl = aim = flight = cut = null; bombs = []
@@ -1080,6 +1087,7 @@ function buildWorld() {
     icicles.frustumCulled = false; scene.add(icicles)
   }
   buildTunnel()
+  buildChase()
   if (eagleGroup) { scene.remove(eagleGroup); eagleGroup = null } eagles = []; floes = []; bankRocks = []; river = null
   for (const g of crevs) if (g.river) { eagleGroup ||= new THREE.Group(); scene.add(eagleGroup)
     eagleGeo ||= { body: merge([['box', .5, .45, 1.3, 0, 0, 0, '#5b3a20'], ['box', .42, .42, .45, 0, .12, .8, '#f4f1e8'], ['cone', .16, .34, .16, 0, .04, 1.12, '#f2b21c'], ['box', .7, .08, .5, 0, 0, -.85, '#f4f1e8']]), wing: merge([['box', 1.9, .09, .8, .95, 0, 0, '#4a2e18'], ['box', .7, .07, .6, 2.1, 0, -.05, '#3a2413']]) }
@@ -2706,9 +2714,10 @@ function update(dt) {
   deep = pipe || world === 'shop' ? 0 : C.aval ? (chAt(dist) > 0 || dist > cityAt - 40 ? 0 : clamp((abs(x) - 14) / 3, 0, 1)) : clamp((abs(x) - roadW) / 3, 0, 1)     // 0 on the road, 1 out in the deep snow
   const prog = C.aval ? clamp(dist / C.len, 0, 1) : 0, ch = C.aval ? chAt(dist) : 0
   if (ch > .3 && !update.chute) { update.chute = 1; if (plunge) { loadClip('eagle', 'sfx-eaglecry.mp3'); loadClip('eagle2', 'sfx-eaglecry2-t.mp3'); loadClip('squawk', 'sfx-squawk-t.mp3') } tell(plunge && dist > plunge.z - 5 && dist < plunge.end ? 'THE PLUNGE!  HOLD ON' : 'ICE CHUTE!  HOLD ON', 1.6); sfx.whoosh() } else if (ch === 0 && update.chute) update.chute = 0
+  if (chase) edge = 21 - 10.4 * clamp((dist - chase.z0 + 30) / 26, 0, 1) * (1 - clamp((dist - chase.z1) / 25, 0, 1))      // solid ice hems the broken stretch in on both sides
   if (tunnel) edge = 21 - 12.5 * clamp((dist - tunnel.z0 + 60) / 50, 0, 1) * (1 - clamp((dist - tunnel.z1) / 25, 0, 1))      // the walls close in for the tunnel
   if (C.aval) edge = 19 + 11 * clamp((dist - cityAt + 90) / 70, 0, 1)      // forest hems the slope in; it opens out where the city begins
-  const target = (min(pipe ? 46 : C.aval ? 54 + 32 * prog + 12 * ch : C.coaster ? 60 : 36, (pipe ? 19 : 11) + grade * 95 + s + level * .4 + (C.aval ? 30 + 30 * prog + 12 * ch : 0) + (lakeAt && dist > lakeAt ? 9 : 0)) + (boost > 0 ? 9 : 0)) * (1 - (1 - DEEP_DRAG) * deep)
+  const target = (min(pipe ? 46 : C.aval ? 54 + 32 * prog + 12 * ch : C.coaster ? 60 : 36, (pipe ? 19 : 11) + grade * 95 + s + level * .4 + (C.aval ? 30 + 30 * prog + 12 * ch : 0) + (lakeAt && dist > lakeAt ? 9 : 0) + (chase && dist > chase.z0 && dist < chase.z1 ? 7 : 0)) + (boost > 0 ? 9 : 0)) * (1 - (1 - DEEP_DRAG) * deep)
   const bowlV = bowlOn() ? clamp(Math.sqrt(max(0, 26 * 26 - 40 * bowlBank(x * bowl.inS))), 10, 44) + (boost > 0 ? 9 : 0) : 0      // in the bowl, height is speed: down the dish it races, up the wall it labours
   speed += ((bowlV || target) - speed) * (1 - exp(-dt * (boost > 0 ? 3 : bowlV ? (air > 0 ? 0 : bowlV < speed ? .55 : 2.6) : target < speed ? (C.coaster ? .7 : 1.8) : C.coaster && grade > .2 ? 2.4 : .9)))      // a coaster drop picks up speed fast
   // bends throw the ball to the outside: steer into them
@@ -2867,6 +2876,7 @@ function update(dt) {
     if (!l.hot) { l.hot = true; flashScreen(l.water ? '#3fb4e0' : '#ff7a1f', .3); tell(l.pic ? 'SPLASH!  FISHING HOLE' : l.water ? 'SPLASH!  OPEN WATER' : 'LAVA!  STEER ROUND IT', 1.2); sfx.melt() }
     if (random() < .6) { pos(dist, x, vec).y += rb * .4; cloud(vec, 2, rb, 4, 1.2 + rb) }      // steam
   }
+  if (chase) chaseStep(dt, rb)
   if (tunnel && !cartRun && air > .3) for (const o of items) if (o.ride && abs(o.z - dist) < 4 + speed * dt && abs(o.x - x) < 4.6 + rb) { startCart(o); return }      // landed a jump on a mine cart: off down the side line
   for (const e of eagles) { if (e.hit || air <= .3 || abs(e.z - dist) > 2.5 + rb * .6 || abs(e.x0 + sin(clock * .8 + e.ph) * 1.5 - x) > 1.8 + rb) continue      // flying through the eagles over the river
     e.hit = true; e.side = e.x0 + sin(clock * .8 + e.ph) * 1.5 > x ? 1 : -1; const gain = 1500 * (rush > 0 ? 3 : 1); score += gain; smashed++; feed('EAGLE', gain); shake = max(shake, .25); sfx.swish?.(); sfx.clip('squawk', 1.5); e.m.getWorldPosition(vec); cloud(vec, 6, 1, 4, 1.2); if (notice < .2) tell('EAGLE STRIKE!', .9) }
@@ -2926,7 +2936,7 @@ function update(dt) {
   // grow on powder, melt on bare road
   const mid = snC[zi], wid = snW[zi]
   const fast = s >= CAR_SIZE ? FAST_GROW : 1
-  wet = pipe || C.aval || (wid > 0 && abs(x - mid) < wid + rb * .5)      // on the avalanche run the whole mountain is snow
+  wet = pipe || C.aval || (chase && dist > chase.z0 && dist < chase.z1) || (wid > 0 && abs(x - mid) < wid + rb * .5)      // on the avalanche run the whole mountain is snow
   if (!air) s = min(pipe ? PIPE_MAX : C.aval ? max(s, 5) : MAX_SIZE, s + dz * (pipe ? .0012 * fast : wet ? (mtn ? .005 : .0075) * fast : deep > .15 ? DEEP_GROW * deep * fast : -(.0065 + .001 * s) * (world === 'shop' ? (lowSide || (bowl && dist > bowl.z0 - 45) ? 0 : .6) : 1)))      // indoors the belts barely melt the ball: the danger there is mallets and bosses
   if (deep > .9 && !toldDeep) { toldDeep = true; tell('DEEP SNOW · SLOW GOING', 1.6) }
   peak = max(peak, s)
@@ -3127,6 +3137,78 @@ function railAt(r, s) { s = clamp(s, 0, r.len); let lo = 0, hi = r.n - 1; while 
 function railSeg(r, X) { X = clamp(X, r.x0, r.x1); let lo = 0, hi = r.n - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (r.p[m * 2] <= X) lo = m; else hi = m - 1 } return lo }      // only for rails that never double back
 function railY(r, X) { X = clamp(X, r.x0, r.x1); const i = railSeg(r, X), p = r.p, f = (X - p[i * 2]) / (p[i * 2 + 2] - p[i * 2] || 1); return p[i * 2 + 1] + (p[i * 2 + 3] - p[i * 2 + 1]) * f }
 function railS(r, X) { X = clamp(X, r.x0, r.x1); const i = railSeg(r, X), p = r.p, f = (X - p[i * 2]) / (p[i * 2 + 2] - p[i * 2] || 1); return r.L[i] + (r.L[i + 1] - r.L[i]) * f }
+// ---------- Frozen Harbor: the ice breaks up, and something very large is swimming under it ----------
+// The stretch is rows of floes, three lanes wide. One unbroken path always runs through them, never more than one lane over at a time; the rest is open water.
+// The beast strikes at set places, at whatever lane the ball is in when its shadow turns: every floe round a strike is whole, so there is always room to dodge.
+var chase, chaseGroup, beastArt
+function layChase(C) {
+  const ROW = 22, rows = 20, z0 = C.len - 540, z1 = z0 + ROW * rows, floes = [], strikes = [5, 9, 13, 17]; let lane = 1
+  for (let r = 0; r < rows; r++) { const near = strikes.some(q => abs(q - r) <= 1)
+    if (r > 1 && r % 2 === 0 && !strikes.includes(r + 1)) { const d = rnd(r * 7.7 + 3) < .5 ? -1 : 1; lane = lane + d < 0 || lane + d > 2 ? lane - d : lane + d }
+    for (let l = 0; l < 3; l++) if (l === lane || near || r < 1 || (abs(l - lane) === 1 && r % 2 === 0 && rnd(r * 3.1 + l) < .8) || rnd(r * 5.3 + l * 9.1) < .22) floes.push({ r, l, path: l === lane, z: z0 + ROW * (r + .5), x: (l - 1) * 7, tip: 0, tv: 0, rl: 0, rv: 0, sink: 0 }) }
+  for (let q = z0 - 20; q < z1 + 40; q++) kap[q] *= .35
+  return { z0, z1, ROW, rows, floes, strikes: strikes.map(r => ({ z: z0 + ROW * (r + .5), x: 0, armed: 0, done: 0 })), row: -1, on: 0, behind: 0, leap: null, sh: { z: 0, x: 0, a: 0 } }
+}
+function buildChase() {
+  if (chaseGroup) { scene.remove(chaseGroup); chaseGroup.traverse(m => { if (m.isMesh && m.geometry) m.geometry.dispose() }); chaseGroup = null }
+  if (!chase) return
+  const c = chase, G = chaseGroup = new THREE.Group(), e = new THREE.Vector3(); scene.add(G)
+  const strip = (l0, l1, up, jag, uv) => { const P = [], U = [], I = []; let k = 0; for (let z = c.z0 - 1; z <= c.z1 + 1; z += 4, k++) { const j = jag * (rnd(z * 1.7 + l0) - .5); for (const [lat, w] of [[l0 + (abs(l0) < abs(l1) ? j : 0), 0], [l1 + (abs(l1) < abs(l0) ? j : 0), 1]]) { pos(z, lat, e); P.push(e.x, e.y + bank(lat, z) + up, e.z); U.push(lat / uv, z / uv) } if (k) { const q = k * 2; I.push(q - 2, q, q - 1, q - 1, q, q + 1) } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); return g }
+  const add = (g, m) => { const q = new THREE.Mesh(g, m); q.frustumCulled = false; G.add(q); return q }
+  const waterMat2 = new THREE.MeshBasicMaterial({ color: 0x123a66, side: THREE.DoubleSide }), iceMat = new THREE.MeshBasicMaterial({ color: 0x9cc8e8, vertexColors: false, side: THREE.DoubleSide }), slabMat = new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide })
+  add(strip(-12, 12, .16, 0, 12), waterMat2); add(strip(-26, -11, .42, 1.6, 15), iceMat); add(strip(11, 26, .42, 1.6, 15), iceMat)
+  art('tex-rapids-paint.jpg', t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; waterMat2.map = c.water = t; waterMat2.color.set(0x5b8fb8); waterMat2.needsUpdate = true }, true)
+  art('tex-crackice.jpg', t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; iceMat.map = slabMat.map = t; iceMat.color.set(0xffffff); iceMat.needsUpdate = slabMat.needsUpdate = true }, true)
+  const slab = n => { const P = [], U = [], K = [], ring = [], hw = 3.35, hl = c.ROW / 2 - 1.2, M = 14      // a rough-edged slab, pale on top and deep blue down its sides
+    for (let i = 0; i < M; i++) { const a = i / M * 2 * PI, q = 1 / max(abs(cos(a)) / hw, abs(sin(a)) / hl), w = q * (.9 + .1 * rnd(n * 31 + i)); ring.push([cos(a) * w, sin(a) * w]) }
+    const v = (x, y, z, k) => { P.push(x, y, z); U.push(x / 13 + n * .37, z / 13 + n * .21); K.push(...k) }, T = [1.08, 1.08, 1.08], S = [.25, .42, .68]
+    for (let i = 0; i < M; i++) { const [ax, az] = ring[i], [bx, bz] = ring[(i + 1) % M]; v(0, 0, 0, T); v(bx, 0, bz, T); v(ax, 0, az, T); v(ax, 0, az, S); v(bx, 0, bz, S); v(ax * .92, -1.1, az * .95, S); v(bx, 0, bz, S); v(bx * .92, -1.1, bz * .95, S); v(ax * .92, -1.1, az * .95, S) }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); return g }
+  const slabs = [0, 1, 2, 3].map(slab)
+  for (const f of c.floes) { f.m = add(slabs[(f.r * 3 + f.l) % 4], slabMat); f.m.rotation.order = 'YXZ'; pos(f.z, f.x, f.m.position); f.y0 = f.m.position.y += bank(f.x, f.z) + .5; f.m.rotation.y = headingAt(f.z) }
+  const sm = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }); c.shadow = add(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2), sm); c.shadow.rotation.order = 'YXZ'; c.shadow.visible = false; c.shadow.renderOrder = 3
+  c.ring = add(new THREE.RingGeometry(.8, 1, 28).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0xeafaff, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -10 })); c.ring.visible = false; c.ring.renderOrder = 4
+  const spr = f => { const q = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false })); q.visible = false; G.add(q); art(f, t => { q.material.map = t; q.material.needsUpdate = true; q.userData.r = t.image.width / t.image.height }); return q }
+  art('tex-beastshadow.png', t => { sm.map = t; sm.needsUpdate = true }); c.beast = spr('tex-seabeast.png'); c.burst = spr('tex-iceburst.png'); c.beast.renderOrder = 5; c.burst.renderOrder = 6
+}
+function chaseLeap(c, z, x, big) { c.leap = { z, x, t: 0, t0: clock, big, dir: x > 0 ? -1 : 1 }; shake = max(shake, big ? .8 : .5); sfx.roar(); thump(38, .8, .6); burst('lowpass', 900, .8, .7, .4); burst('highpass', 2400, 1, .4, .25); pos(z, x, vec).y += 1; cloud(vec, 16, 5, 6, 2.4) }
+function chaseStep(dt, rb) {
+  const c = chase; if (dist < c.z0 - 70 || dist > c.z1 + 90) { c.sh.a = 0; return }
+  if (!c.on) { c.on = 1; tell('THIN ICE!', 1.8); burst('highpass', 3000, 1, .5, .5); thump(60, .5, .4) }
+  if (!c.behind && dist > c.z0 + c.ROW * 2.4) { c.behind = 1; tell("IT'S BEHIND YOU!", 1.7); sfx.roar(); shake = max(shake, .3) }
+  if (dist > c.z0 && dist < c.z1) { const r = floor((dist - c.z0) / c.ROW), f = c.floes.find(q => q.r === r && abs(q.x - x) < 3.9 && !q.sink), within = (dist - c.z0) - r * c.ROW
+    if (r !== c.row && air <= 0) { c.row = r; if (r) { air = .01; vz = 4.4; airTime = airMax = 0; cliffJump = false; burst('bandpass', 1500 + random() * 700, 2, .22, .08); const b = c.floes.find(q => q.r === r - 1 && abs(q.x - x) < 3.9); if (b) { b.tv -= .9; b.rv += (x - b.x) * .25; b.gone = clock } } }      // each floe kicks up as the ball leaves it, and tosses it over to the next
+    else if (air <= 0) {
+      if (f) { if (!f.hit) { f.hit = 1; f.tv += .55; thump(70, .25, .12) } f.rv += (x - f.x) * -.5 * dt }
+      else if (within > 1.5) { s = max(.45, s * .92); speed *= .82; air = .01; vz = 6.5; airTime = airMax = 0; cliffJump = false; combo = 0; shake = max(shake, .25); flashScreen('#3fb4e0', .3); sfx.melt(); if (notice < .3) tell('SPLASH!  STAY ON THE ICE', .9); pos(dist, x, vec).y += .6; cloud(vec, 14, 3, 6, 2) } } }      // into the water: it skips back out, colder, smaller and slower
+  for (const q of c.strikes) { if (q.done) continue; const d = q.z - dist
+    if (!q.armed && d < speed * 1.75) { q.armed = clock; q.x = clamp(x, -7, 7); q.fz = c.sh.z; q.fx = c.sh.x; tell('LOOK OUT BELOW!', 1); burst('lowpass', 240, 1, .6, .9) }
+    if (q.armed && !q.up && d < speed * .62) { q.up = 1; chaseLeap(c, q.z + 5, q.x, false) }      // it is already out of the water and looming as the ball comes past
+    if (q.up && d < 2) { q.done = 1; for (const f of c.floes) if (abs(f.z - q.z) < 12 && abs(f.x - q.x) < 4) { f.sink = 1; f.tv += 3; f.rv += 2.5 }
+      if (abs(x - q.x) < 3.4 + min(rb, 3) * .4) { s = max(.45, s * .82); speed *= .7; air = .01; vz = 13; airTime = airMax = 0; cliffJump = false; combo = 0; flashScreen('#3fb4e0', .4); sfx.bonk(); tell('TOSSED!', 1.2) }
+      else { score += 2500; feed('DODGED THE BEAST', 2500); sfx.whoosh() } } }
+  if (!c.out && dist >= c.z1 - 1) { c.out = 1; chaseLeap(c, dist + 3, x, true); air = .01; vz = 20; speed = max(speed, 34); airTime = airMax = 0; cliffJump = false; score += 10000; feed('ESCAPED THE BEAST', 10000); flashScreen('#ffffff', .4); tell('BLASTED ASHORE!', 1.7) }
+}
+function chaseDraw(dt) {
+  const c = chase; if (!chaseGroup) return; const near = dist > c.z0 - 330 && dist < c.z1 + 120; chaseGroup.visible = near; if (!near) return
+  if (c.water) c.water.offset.y = -(time * .12) % 1
+  for (const f of c.floes) { f.m.visible = f.z > dist - 45 && f.z < dist + 260; if (!f.m.visible) continue
+    if (f.gone && clock - f.gone > .15) f.sink = 1
+    if (f.sink && state === 'play') f.dn = min(6, (f.dn || 0) + dt * (1 + (f.dn || 0) * 3)); f.tv += (-f.tip * 26 - f.tv * 3.2) * dt; f.rv += (-f.rl * 26 - f.rv * 3.2) * dt; f.tip = clamp(f.tip + f.tv * dt, -.5, .5); f.rl = clamp(f.rl + f.rv * dt, -.5, .5)
+    f.m.position.y = f.y0 + sin(time * 1.6 + f.z + f.x) * .07 - (f.dn || 0); f.m.rotation.x = f.tip + sin(time * 1.3 + f.x + f.r) * .012; f.m.rotation.z = f.rl + sin(time * 1.1 + f.r * 2) * .014 }
+  // the shadow weaves about under the ball, then slides ahead and darkens where it means to come up
+  const h = c.sh, q = c.strikes.find(q => q.armed && !q.up), on = c.behind && dist < c.z1 && state === 'play'
+  if (q) { const k = clamp((clock - q.armed) / .8, 0, 1), e = k * k * (3 - 2 * k); h.z = q.fz + (q.z + 4 - q.fz) * e; h.x = q.fx + (q.x - q.fx) * e; h.a += (.92 - h.a) * min(1, dt * 7); h.w = 9 + 2.5 * k + sin(clock * 22) * .35 * k }
+  else { const tz = dist + 9 + 7 * sin(clock * .9), tx = clamp(x * .5 + sin(clock * 1.3) * 7, -8, 8); h.z += (tz - h.z) * (h.a > .02 ? min(1, dt * 5) : 1); h.x += (tx - h.x) * min(1, dt * 2.2); h.a += ((on && !(c.leap && c.leap.t < 1) ? .5 : 0) - h.a) * min(1, dt * 4); h.w = 8.4 }
+  c.shadow.visible = h.a > .02 && !!c.shadow.material.map; if (c.shadow.visible) { pos(h.z, h.x, c.shadow.position); c.shadow.position.y += bank(h.x, h.z) + .62; c.shadow.rotation.y = headingAt(h.z) + PI + sin(time * 4) * .12; c.shadow.scale.set(h.w, 1, h.w * 1.59); c.shadow.material.opacity = h.a }
+  c.ring.visible = !!q; if (q) { const k = (clock * 2.4) % 1, r = 5.4 - 2.6 * k; pos(q.z + 4, q.x, c.ring.position).y += bank(q.x, q.z) + .66; c.ring.scale.set(r, 1, r * 1.5); c.ring.material.opacity = .35 + .6 * k; if (state === 'play' && random() < .35) { pos(q.z + 4 + (random() - .5) * 8, q.x + (random() - .5) * 6, vec).y += .8; cloud(vec, 1, 1, 3, .9) } }      // white rings closing in on the spot, and water spitting up through the cracks
+  const L = c.leap; c.beast.visible = c.burst.visible = false
+  if (L) { L.t = clock - L.t0; const T = L.big ? 1.9 : 1.35, W = L.big ? 22 : 15, bz = L.big ? dist + 24 : L.z      // the last leap keeps pace with the flying ball, just ahead of it, so the whole animal is seen
+    if (L.t < T && c.beast.material.map) { const k = L.t / T, b = c.beast, w = W; b.visible = true; pos(bz + k * 3, (L.big ? x - (x > 0 ? 8 : -8) : L.x) + L.dir * (k - .35) * 9, b.position); b.position.y += (L.big ? 0 : -5) + sin(PI * k) * (L.big ? 15 : 11.5); b.scale.set(w * -L.dir * (L.dir > 0 ? -1 : 1), w / (b.userData.r || 1.45), 1); b.center.set(.5, .5); b.material.rotation = (.55 - k * 1.25); b.material.opacity = clamp((1 - k) * 5, 0, 1) * (L.big ? 1 : clamp((L.z + k * 3 - dist - 1) / 7, 0, 1)) }      // it fades as the ball goes by, so it never hides the ball
+    if (L.t < .85 && c.burst.material.map) { const k = L.t / .85, b = c.burst, w = W * (.55 + .75 * Math.sqrt(k)); b.visible = true; pos(L.big ? dist + 12 : L.z + .5, L.x, b.position); b.position.y += .2; b.center.set(.5, .03); b.scale.set(w, w / (b.userData.r || 1.08) * (.4 + 1.1 * sin(PI * min(1, k * .8 + .12))), 1); b.material.opacity = clamp((1 - k) * (L.big ? 1.3 : 2.4), 0, 1) * (L.big ? 1 : clamp((L.z - dist - 1) / 7, 0, 1)) }
+    if (L.t > T) c.leap = null }
+}
 function startCart(o) {
   const C = cartCourse(), dpr = min(2, devicePixelRatio || 1); cartCv.width = innerWidth * dpr; cartCv.height = innerHeight * dpr; cartCv.hidden = false; loadCartArt()
   cartRun = { rails: C.rails, gems: C.gems, endX: C.endX, len: C.endX, last: C.last, rail: C.rails[0], cp: C.rails[0], s: 240, X: 0, h: 0, vx: 0, vy: 0, v: 640, zm: 1000, shk: 0, combo: 0, pts: 0, pop: -9, airT: 0, clk: 0, rum: 0, fx: [], falls: [], rocks: [], wood: [], caveT: .6, crk: 0, spd: 560, buf: 0, coy: 0, t: 0, got: 0, end: null, camY: 0, spin: 0, lives: 2, hold: 0,
@@ -3346,6 +3428,7 @@ function draw(dt) {
     else { ball.position.copy(h.at).addScaledVector(h.dir, -w * 8); ball.position.y += w * 4 - w * w * 16; ball.scale.setScalar(r * (1 + .35 * exp(-w * 9))) }
     shadow.position.copy(ball.position).setY(bowl.floor + .2) }
 
+  if (chase) chaseDraw(dt)
   if (lakeAt) for (const o of live) if (o.slide && o.mesh && !o.bonk && !o.hit) pos(o.z, o.x, o.mesh.position)
   if (lakeAt) for (const l of lava) if (l.fish) { const ph = (time * .7 + l.z * .13) % 4.2, on = ph < 1.4 && abs(l.z - dist) < 170; l.fish.visible = on; if (on) { l.fish.userData.mixer?.setTime(ph); l.fish.position.y = l.fish.userData.y0 + sin(ph / 1.4 * PI) * 1.5; l.fish.rotation.x = (ph / 1.4 - .5) * 1.6 } }      // every few seconds it leaps out of its hole and drops back
   if (world !== 'shop') for (const o of live) { if (o.bonk || !o.mesh || o.z <= 95) continue
@@ -3534,5 +3617,5 @@ function draw(dt) {
 choose(level); mode('home'); loadModels(); requestAnimationFrame(frame)
 window.gameRunning = true
 </script>
-<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 3:00</div></body>
+<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 9:40 PM</div></body>
 </html>

@@ -198,7 +198,7 @@ const FREE = [0, 11]      // open from the start: the first course and Avalanche
 const needs = L => { let i = ORDER.indexOf(L) - 1; while (i >= 0 && FREE.includes(ORDER[i]) && ORDER[i] !== 0) i--; return i < 0 ? 0 : ORDER[i] }
 const finished = L => save.stars[L] > 0 || save.best[L] > 0
 // preview only: a link ending in ?try=coaster (and so on) starts the run just before that part. Nothing from such a visit is saved or posted
-const TRIES = { tricks: [1, () => 60], cave: [0, () => secret.z0 - 95, 1.6], ice: [3, () => chase.z0 - 85, 2.4], gears: [2, () => works.z0 - 85, 2.6], corkscrew: [5, () => tube.z0 - 85, 2.4], stampede: [7, () => herd.z0 - 85, 2.6], coaster: [4, () => coast.z - 95, 2], soda: [12, () => soda.z - 95, 2], rooftops: [8, () => pit.z0 - 95, 2.8], ridge: [10, () => pit.z0 - 95, 2.8] }
+const TRIES = { tricks: [1, () => 60], cave: [0, () => secret.z0 - 95, 2.2], ice: [3, () => chase.z0 - 85, 2.4], gears: [2, () => works.z0 - 85, 2.6], corkscrew: [5, () => tube.z0 - 85, 2.4], stampede: [7, () => herd.z0 - 85, 2.6], coaster: [4, () => coast.z - 95, 2], soda: [12, () => soda.z - 95, 2], rooftops: [8, () => pit.z0 - 95, 2.8], ridge: [10, () => pit.z0 - 95, 2.8] }
 const tryAt = (TEST_MODE && TRIES[new URLSearchParams(location.search).get('try')]) || null
 const isLocked = L => TEST_MODE || FREE.includes(L) ? false
   : save.legacy ? (COURSES[L].world === 'shop' ? !finished(13) : !COURSES[L].free && L >= save.open)      // anyone who had already beaten a course keeps the rules, and the open courses, they had
@@ -659,6 +659,7 @@ const SKY = 0xcfe2f7
 const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' })
 const scene = new THREE.Scene()
 scene.fog = new THREE.Fog(SKY, 60, 260)
+{ const take = scene.remove; scene.remove = function (...list) { take.apply(this, list); for (const m of list) if (m && m.traverse) m.traverse(q => { if (q.isSkinnedMesh && q.skeleton && q.skeleton.boneTexture) q.skeleton.dispose() }); return this } }      // every rigged figure carries a small picture of its bones on the graphics chip: give it back when the figure leaves, or hundreds pile up on every run
 const camera = new THREE.PerspectiveCamera(70, 1, .5, 4000)
 const skyLight = new THREE.HemisphereLight(0xe4eeff, 0x8399cf, .64); scene.add(skyLight)      // cool fill, bluer from below
 const SUN = new THREE.Vector3(-.42, .42, .8).normalize()
@@ -3173,8 +3174,9 @@ function placeSecret(C) {
   for (let k = 0; k < 160; k++) { const z = want + (k % 2 ? 1 : -1) * ((k + 1) >> 1) * 8; if (z < 110 || z + L > C.len - 70 || zones.some(([a, b]) => z + L > a && z - 30 < b)) continue
     const sd = kap[z] > 0 ? 1 : -1; secret = { z0: z, z1: z + L, sd, x: sd * 14.2, in: false, used: false, got: 0, run: 0, gems: [] }; break }      // it stands on the outside of the bend, where the road points at it
   if (!secret) return
-  const S = secret; items = items.filter(o => o.z < S.z0 - 30 || o.z > S.z0 + 7 || o.x * S.sd < 8.5)      // nothing stands in front of it
-  for (let z = S.z0 + 26, i = 0; z < S.z1 - 14; z += 4.2, i++) S.gems.push({ z, x: 5.2 * sin((z - S.z0) * .062 * (L > 160 ? 1 : 1.15)) * min(1, i / 5), c: i % 4, got: false })
+  const S = secret; items = items.filter(o => o.z < S.z0 - 42 || o.z > S.z0 + 7 || o.x * S.sd < 8.5)
+  items.push(S.house = { z: S.z0 - 27, x: S.x, k: HOUSE, n: 3, i: 7777, dir: 1 })      // an ordinary house stands in front, and only knocking it down shows what is behind
+  for (let z = S.z0 + 26, i = 0; z < S.z1 - 14; z += 4.2, i++) S.gems.push({ z, x: 5.2 * sin((z - S.z0) * .062 * (L > 160 ? 1 : 1.15)) * min(1, i / 5), c: i % 5, got: false })
 }
 let secretMats = null
 function buildSecret() {
@@ -3184,41 +3186,50 @@ function buildSecret() {
   if (!secretMats) { const cut = () => new THREE.MeshBasicMaterial({ alphaTest: .5, side: THREE.DoubleSide, visible: false }); secretMats = { rock: cut(), key: cut(), wall: new THREE.MeshBasicMaterial({ color: 0x5b76a8, vertexColors: true, side: THREE.DoubleSide }), gem: new THREE.MeshBasicMaterial({ vertexColors: true }) } }
   for (const [file, m] of [['tex-secretcave.png', secretMats.rock], ['tex-keyhole.png', secretMats.key]]) art(file, tex => { m.map = tex; m.visible = true; m.needsUpdate = true })
   art('tex-cavewall.jpg', tex => { tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.needsUpdate = true; secretMats.wall.map = tex; secretMats.wall.color.set(0xffffff); secretMats.wall.needsUpdate = true })
-  const h = headingAt(S.z0) + PI; S.rock = new THREE.Mesh(new THREE.PlaneGeometry(13.6, 10.2), secretMats.rock); pos(S.z0, S.x, S.rock.position).y += bank(S.x, S.z0) + 4.1; S.rock.rotation.y = h - S.sd * .22; G.add(S.rock)
+  const h = headingAt(S.z0) + PI; S.rock = new THREE.Mesh(new THREE.PlaneGeometry(13.6, 10.2), secretMats.rock); pos(S.z0, S.x, S.rock.position).y += bank(S.x, S.z0) + 4.1; S.rockY = S.rock.position.y; S.rock.rotation.y = h - S.sd * .22; G.add(S.rock)
   S.key = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 2.9), secretMats.key); pos(S.z0 - 1.6, S.x, S.key.position).y += bank(S.x, S.z0) + 3.2; S.keyY = S.key.position.y; S.keyH = h; G.add(S.key)
+  digSecret(8.6, 8.2)
+}
+function digSecret(W, H) {
   // the passage itself runs along the course, round the road, and is only ever drawn while the ball is inside it
-  const NA = 11, W = 8.6, H = 8.2, P = [], C = [], U = [], I = [], z0 = S.z0 - 16; let n = 0
+  const S = secret, G = secretGroup, e = new THREE.Vector3(); for (const m of [S.shell, S.gm]) if (m) { G.remove(m); if (m !== S.gm) m.geometry.dispose() } S.W = W; S.H = H
+  const NA = 11, P = [], C = [], U = [], I = [], z0 = S.z0 - 16; let n = 0
   for (let z = z0; z <= S.z1 + .1; z += 2.5, n++) { pos(z, 0, e); const cy = e.y + .5, glow = .5 + .5 * sin(n * .45)
     for (let a = 0; a <= NA; a++) { const an = PI * a / NA, bump = 1 + (rnd((n >> 1) * 13 + a) - .5) * .2 * sin(an); pos(z, cos(an) * W * (a % NA ? bump : 1), e); P.push(e.x, cy + sin(an) * H * bump, e.z); U.push(a / NA * 3, z / 13); const k = .55 + .5 * rnd((n >> 1) * 7 + a * 3); C.push(k * (.62 + .18 * glow), k * (.8 + .2 * glow), k * 1.25) }
-    for (const lat of [W, 0, -W]) { pos(z, lat, e); P.push(e.x, cy, e.z); U.push(lat / 9, z / 9); const k = lat ? .8 : 1.5; C.push(k * .8, k * .95, k * 1.15) }
-    if (n) { const R = NA + 4, b = n * R, q = b - R; for (let a = 0; a < NA; a++) I.push(q + a, b + a, q + a + 1, b + a, b + a + 1, q + a + 1); for (let a = NA + 1; a < NA + 3; a++) I.push(q + a, b + a, q + a + 1, b + a, b + a + 1, q + a + 1) } }
+    for (const lat of [W, 7.6, 0, -7.6, -W]) { pos(z, lat, e); P.push(e.x, cy + (abs(lat) > 8 ? (abs(lat) - 7.6) * .32 : 0), e.z); U.push(lat / 9, z / 9); const k = lat ? .8 : 1.5; C.push(k * .8, k * .95, k * 1.15) }
+    if (n) { const R = NA + 6, b = n * R, q = b - R; for (let a = 0; a < NA; a++) I.push(q + a, b + a, q + a + 1, b + a, b + a + 1, q + a + 1); for (let a = NA + 1; a < NA + 5; a++) I.push(q + a, b + a, q + a + 1, b + a, b + a + 1, q + a + 1) } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I)
   S.shell = new THREE.Mesh(g, secretMats.wall); S.shell.frustumCulled = false; S.shell.visible = false; G.add(S.shell)
   // cut crystals: the trail to follow down the middle, and bigger ones growing out of the walls, all in one draw call
-  if (!secretMats.geo) { const o = new THREE.OctahedronGeometry(1).toNonIndexed(), c = []; for (let i = 0; i < o.attributes.position.count; i++) { const k = .55 + .65 * rnd((i / 3 | 0) * 3.7); c.push(k, k, k) } o.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); secretMats.geo = o }
-  const big = []; for (let z = z0 + 8; z < S.z1 - 4; z += 6.5) for (const sd of [-1, 1]) if (rnd(z * 3 + sd) < .75) big.push({ z, x: sd * (W - .5), up: rnd(z * 5 + sd) * 3.4, sc: .5 + rnd(z * 7 + sd) * .7, tilt: sd * (.5 + rnd(z + sd) * .6) })
-  S.gm = new THREE.InstancedMesh(secretMats.geo, secretMats.gem, S.gems.length + big.length); S.gm.userData.keep = true; S.gm.frustumCulled = false; S.gm.visible = false; const col = new THREE.Color(), HUE = ['#4fe8ff', '#ffb23c', '#57f0a0', '#c58bff']
-  S.gems.forEach((q, i) => S.gm.setColorAt(i, col.set(HUE[q.c]))); big.forEach((q, i) => { i += S.gems.length; pos(q.z, q.x, vec).y += .3 + q.up; quat.setFromAxisAngle(vec2.set(sin(headingAt(q.z)), 0, cos(headingAt(q.z))), q.tilt); S.gm.setMatrixAt(i, mtx.compose(vec, quat, vec2.set(q.sc * .55, q.sc * 1.5, q.sc * .55))); S.gm.setColorAt(i, col.set(HUE[i % 4])) }); G.add(S.gm)
+  if (!secretMats.geo) { const P = [], K = [], M = 8, at = (r, y, a) => [cos(a * 2 * PI / M) * r, y, sin(a * 2 * PI / M) * r], tri = (a, b, c, k) => { P.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) K.push(k, k, k) }      // a brilliant-cut stone: flat table, a ring of kites and triangles round the crown, long facets running down to the point
+    for (let i = 0; i < M; i++) { const t0 = at(.56, .5, i), t1 = at(.56, .5, i + 1), m = at(.86, .3, i + .5), g0 = at(1, .06, i), g1 = at(1, .06, i + 1), gm = at(1, .06, i + .5), low = at(.52, -.42, i + .5), c = [0, -.95, 0], q = [1.5, .8, 1.15, .62][i % 4]
+      tri([0, .5, 0], t1, t0, 1.55); tri(t0, t1, m, 1.9 - q * .4); tri(t0, m, g0, q); tri(t1, g1, m, 1.7 - q * .5); tri(m, gm, g0, .7 + q * .3); tri(m, g1, gm, 1.35 - q * .3); tri(g0, gm, low, .5 + q * .35); tri(gm, g1, low, 1.2 - q * .4); tri(g0, low, c, .42 + q * .3); tri(low, g1, c, .95 - q * .3); tri(g0, c, at(.52, -.42, i - .5), .6) }
+    const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); o.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); secretMats.geo = o; secretMats.gem.side = THREE.DoubleSide }
+  const big = []; for (let z = z0 + 8; z < S.z1 - 4; z += 6.5) for (const sd of [-1, 1]) if (rnd(z * 3 + sd) < .75) big.push({ z, x: sd * (W - .7), up: rnd(z * 5 + sd) * H * .4, sc: .5 + rnd(z * 7 + sd) * .7, tilt: sd * (.5 + rnd(z + sd) * .6) })
+  S.gm = new THREE.InstancedMesh(secretMats.geo, secretMats.gem, S.gems.length + big.length); S.gm.userData.keep = true; S.gm.frustumCulled = false; S.gm.visible = false; const col = new THREE.Color(), HUE = ['#38a8ff', '#ff3a56', '#22d67a', '#b25cff', '#ffc02e']
+  S.gems.forEach((q, i) => S.gm.setColorAt(i, col.set(HUE[q.c]))); big.forEach((q, i) => { i += S.gems.length; pos(q.z, q.x, vec).y += .3 + q.up; quat.setFromAxisAngle(vec2.set(sin(headingAt(q.z)), 0, cos(headingAt(q.z))), q.tilt); S.gm.setMatrixAt(i, mtx.compose(vec, quat, vec2.setScalar(q.sc))); S.gm.setColorAt(i, col.set(HUE[i % 5])) }); G.add(S.gm)
 }
 function secretStep(dt, rb) { const S = secret
   if (!S.used) {
-    if (!S.told && dist > S.z0 - 62) { S.told = 1; if (!save.caves) tell('SOMETHING GLITTERS IN THE ROCKS…', 1.7) }      // a nudge until the first one is found, then you are on your own
-    if (dist < S.z0 - 1.2 || dist > S.z0 + 4 || abs(x - S.x) > 5.6 + rb * .5) return
+    if (!S.told && dist > S.z0 - 62) { S.told = 1; if (!save.caves) tell('SOMETHING GLITTERS BEHIND THAT HOUSE…', 1.8) }      // a nudge until the first one is found, then you are on your own
+    if (!S.open) { if (!S.house.hit) return; S.open = clock; score += 1000; feed('SECRET REVEALED', 1000); tell('A SECRET CAVE!  ROLL IN', 1.6); sfx.coin(); burst('bandpass', 700, 8, .35, .5, .1, 1500); thump(42, .7, .5); shake = max(shake, .35); pos(S.z0 - 1, S.x, vec).y += 2; cloud(vec, 26, 9, 6, 3) }
+    if (dist < S.z0 - 1.2 || dist > S.z0 + 4 || abs(x - S.x) > 6.4 + rb * .5) return
     S.used = S.in = true; S.new = !(save.caves || {})[level]; save.caves = { ...(save.caves || {}), [level]: 1 }; store()
     for (const o of items) if (!o.hit && o.k !== FINISH && o.z > S.z0 - 6 && o.z < S.z1 + 14) { if (PTS[o.k] && o.k !== BOOST && !o.scene) total--; o.hit = true }      // whatever stands on the road above is passed by, and does not count against you
     flock = []; nextFly = max(nextFly, S.z1 + 90); if (santa.on) santa.on = false; santa.next = max(santa.next, S.z1 + 110)
-    x = S.sd * 4; v = 0; air = vz = 0; score += 2500; feed('SECRET CAVE', 2500); tell('SECRET ROUTE!', 1.9); flashScreen('#ffffff', .6); shake = max(shake, .4); sfx.coin(); thump(60, .6, .35); puff(24, 4, 2); return }
+    { const big = rb + 1.5, H = max(8.2, 2.6 + 1.5 * big + 4.4); digSecret(max(8.6, H * .88), H); if (S.W > 10.5) for (const q of trees) if (!q.hit && q.z > S.z0 - 20 && q.z < S.z1 + 4 && abs(q.x) < S.W + 2.5) { q.hit = true; fellTree(q) } }
+    x = S.sd * 4; v = 0; air = vz = 0; camY = null; score += 2500; feed('SECRET CAVE', 2500); tell('SECRET ROUTE!', 1.9); flashScreen('#ffffff', .6); shake = max(shake, .4); sfx.coin(); thump(60, .6, .35); puff(24, 4, 2); return }
   if (!S.in) return
-  edge = 7
+  edge = max(4.5, S.W - 1.4 - rb * .55)
   for (const q of S.gems) { if (q.got || q.missed) continue; if (dist > q.z + 1.6) { q.missed = 1; S.run = 0; continue } if (abs(q.z - dist) > 1 + rb * .5 || abs(q.x - x) > 1.2 + rb * .8) continue
-    q.got = true; S.got++; S.run++; const gain = 100 * min(S.run, 10); score += gain; if (S.run % 5 === 0) feed('CRYSTALS ×' + S.run, gain); burst('bandpass', 900 + 90 * min(S.run, 14), 9, .3, .12); s = min(MAX_SIZE, s + .012) }
+    q.got = true; S.got++; S.run++; const gain = 100 * min(S.run, 10); score += gain; if (S.run % 5 === 0) feed('GEMS ×' + S.run, gain); burst('bandpass', 900 + 90 * min(S.run, 14), 9, .3, .12); s = min(MAX_SIZE, s + .012) }
   if (dist < S.z1) return
-  S.in = false; edge = 21; boost = 1.8; const all = S.got === S.gems.length, gain = all ? 10000 : S.new ? 5000 : 1000; score += gain; feed(all ? 'EVERY CRYSTAL!' : S.new ? 'CAVE FOUND' : 'CAVE CLEARED', gain); while (tier < UNLOCKS.length && s >= UNLOCKS[tier][0]) tier++; tell(all ? 'EVERY CRYSTAL!' : S.got + ' OF ' + S.gems.length + ' CRYSTALS', 1.7); flashScreen('#ffffff', .5); sfx.whoosh(); if (all) sfx.coin()
+  S.in = false; edge = 21; boost = 1.8; const all = S.got === S.gems.length, gain = all ? 10000 : S.new ? 5000 : 1000; score += gain; feed(all ? 'EVERY GEM!' : S.new ? 'CAVE FOUND' : 'CAVE CLEARED', gain); while (tier < UNLOCKS.length && s >= UNLOCKS[tier][0]) tier++; tell(all ? 'EVERY GEM!' : S.got + ' OF ' + S.gems.length + ' GEMS', 1.7); flashScreen('#ffffff', .5); sfx.whoosh(); if (all) sfx.coin()
 }
-function secretDraw(r) { const S = secret, near = dist > S.z0 - scene.fog.far && dist < S.z0 + 12, inside = S.used && dist < S.z1 + 34
-  S.rock.visible = S.key.visible = near && !S.used; if (S.key.visible) { S.key.rotation.y = S.keyH + sin(time * 1.6) * .55; S.key.position.y = S.keyY + .18 * sin(time * 2.3); S.key.scale.setScalar(1 + .05 * sin(time * 5)) }
+function secretDraw(r) { const S = secret, near = dist > S.z0 - scene.fog.far && dist < S.z0 + 12, inside = S.used && dist < S.z1 + 46
+  S.rock.visible = S.key.visible = near && !S.used && !!S.open; if (S.open) { const k = clamp((clock - S.open) / .45, 0, 1), up = 1 - (1 - k) ** 3 * cos(k * 5); S.rock.scale.set(1, max(.02, up), 1); S.rock.position.y = S.rockY - 4.1 * (1 - up) } if (S.key.visible) { S.key.rotation.y = S.keyH + sin(time * 1.6) * .55; S.key.position.y = S.keyY + .18 * sin(time * 2.3); S.key.scale.setScalar(1 + .05 * sin(time * 5)) }
   S.shell.visible = S.gm.visible = inside; if (S.in) { ball.position.y += .5; shadow.position.y += .5 }
-  if (inside) { S.gems.forEach((q, i) => { const on = !q.got && q.z > dist - 6; if (on) { pos(q.z, q.x, vec).y += 1.5 + .15 * sin(time * 4 + i); quat.setFromAxisAngle(UP, time * 2.4 + i * .5) } S.gm.setMatrixAt(i, on ? mtx.compose(vec, quat, vec2.set(.42, .72, .42)) : mtx.makeScale(0, 0, 0)) }); S.gm.instanceMatrix.needsUpdate = true }
+  if (inside) { S.gems.forEach((q, i) => { const on = !q.got && q.z > dist - 6; if (on) { pos(q.z, q.x, vec).y += 1.5 + .15 * sin(time * 4 + i); quat.setFromAxisAngle(UP, time * 2.4 + i * .5) } S.gm.setMatrixAt(i, on ? mtx.compose(vec, quat, vec2.setScalar(1.12)) : mtx.makeScale(0, 0, 0)) }); S.gm.instanceMatrix.needsUpdate = true }
 }
 // ───────────────────────── main loop ─────────────────────────
 // ---------- Crystal Cavern: the mine tunnel, and the 2D mine-cart ride that starts when the ball jumps a ramp onto a cart ----------
@@ -3499,12 +3510,12 @@ function makeKit() {      // the water tower and the air unit, modelled here and
   K.ac = kitGeo([[plane(2.7, 2.3, 0, 1.55, -1.01, PI), 'front'], [plane(2.7, 2.3, 0, 1.55, 1.01, 0), 'front'], [plane(2.02, 2.3, 1.35, 1.55, 0, PI / 2), 'side'], [plane(2.02, 2.3, -1.35, 1.55, 0, -PI / 2), 'side'], [box(2.95, .24, 2.25, 0, 2.68, 0), 'snow'], ...feet, ...lumps])
   K.fan = kitGeo([[new THREE.CircleGeometry(.8, 20).rotateY(PI), 'fan']])
 }
-function facadeTex() {      // a wall of lit windows, drawn once
+function facadeTex() { if (facadeTex.t) return facadeTex.t      // a wall of lit windows, drawn once
   const cv = document.createElement('canvas'); cv.width = 128; cv.height = 256; const g = cv.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#3b3560'; g.fillRect(0, 0, 128, 256); g.fillStyle = '#332d55'; for (let y = 0; y < 256; y += 32) g.fillRect(0, y, 128, 4)
   for (let y = 0; y < 8; y++) for (let x = 0; x < 4; x++) { const q = rnd(y * 7 + x * 13.3); g.fillStyle = q < .5 ? '#ffcf73' : q < .65 ? '#ffb04d' : '#54508a'; g.fillRect(8 + x * 32, 9 + y * 32, 17, 17); g.fillStyle = '#241f45'; g.fillRect(16 + x * 32, 9 + y * 32, 1.6, 17); g.fillStyle = '#dfe6ff'; g.fillRect(6 + x * 32, 26 + y * 32, 21, 2.5) }
-  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; return facadeTex.t = t
 }
-function streetTex() { const cv = document.createElement('canvas'); cv.width = 128; cv.height = 256; const g = cv.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#2a2c4a'; g.fillRect(0, 0, 128, 256); g.fillStyle = '#e9d79a'; for (let y = 8; y < 256; y += 32) g.fillRect(62, y, 4, 16); for (let i = 0; i < 9; i++) { const l = i % 2, x = l ? 88 : 36, y = rnd(i * 5) * 250; const q = g.createRadialGradient(x, y, 1, x, y, 16); q.addColorStop(0, l ? '#ffefb8' : '#ff6a5a'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(x - 16, y - 16, 32, 32) } const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t }
+function streetTex() { if (streetTex.t) return streetTex.t; const cv = document.createElement('canvas'); cv.width = 128; cv.height = 256; const g = cv.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#2a2c4a'; g.fillRect(0, 0, 128, 256); g.fillStyle = '#e9d79a'; for (let y = 8; y < 256; y += 32) g.fillRect(62, y, 4, 16); for (let i = 0; i < 9; i++) { const l = i % 2, x = l ? 88 : 36, y = rnd(i * 5) * 250; const q = g.createRadialGradient(x, y, 1, x, y, 16); q.addColorStop(0, l ? '#ffefb8' : '#ff6a5a'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(x - 16, y - 16, 32, 32) } const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; return streetTex.t = t }
 function buildPit(LAT) {
   if (pitGroup) { scene.remove(pitGroup); pitGroup.traverse(m => { if (m.isMesh && !m.userData.keep) m.geometry.dispose() }); pitGroup = null }
   if (!pit) return
@@ -3835,7 +3846,7 @@ function buildCoast() {      // the station: a gate of steel towers across the r
   if (!coast) return
   coastLoad(); const G = coastGroup = new THREE.Group(), h = headingAt(coast.z), y = groundAt(coast.z)
   const card = (file, w, tall, lat, up, dz, rep) => { const geo = new THREE.PlaneGeometry(w, tall), m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ alphaTest: .4, side: THREE.DoubleSide, visible: false })); if (rep) { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * rep[0], uv.getY(i) * rep[1]) }
-    pos(coast.z + dz, lat, m.position); m.position.y = y + up; m.rotation.y = h + PI; G.add(m); art(file, tex => { if (rep) { tex = tex.clone(); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.needsUpdate = true } m.material.map = tex; m.material.visible = true; m.material.needsUpdate = true }) }
+    pos(coast.z + dz, lat, m.position); m.position.y = y + up; m.rotation.y = h + PI; G.add(m); art(file, tex => { if (rep) { tex = coastArt['3d' + file] ||= tex.clone(); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.needsUpdate = true } m.material.map = tex; m.material.visible = true; m.material.needsUpdate = true }) }
   for (const sd of [-1, 1]) card('coast-truss.png', 2.5, 10, sd * 9.6, 5, 0, [1, 4])
   card('coast-track.png', 26, 1.33, 0, .62, .3, [2, 1]); card('coast-car.png', 7.4, 3.8, 0, 3.2, .1); card('coast-track.png', 22, 1.13, 0, 10.2, .05, [2, 1]); card('hd-runawaycoaster.png', 17, 2.24, 0, 9.4, -.4)
   for (const sd of [-1, 1]) card('coast-fire.png', 4.6, 4.5, sd * 9.6, 11.8, -.3)
@@ -4361,6 +4372,7 @@ function draw(dt) {
       if (w > 0 && w < .5) { const j = (.5 - w) * 1.6; camPos.x += (random() - .5) * j; camPos.y += (random() - .5) * j; camPos.z += (random() - .5) * j } }
     else if (panK > .01) { const P = B1.p; vec.set(P.x - ballPos.x, 0, P.z - ballPos.z).normalize(); const far = Math.hypot(P.x - ballPos.x, P.z - ballPos.z); tmpB.copy(ballPos).addScaledVector(vec, -(16 + 4 * r + max(0, 45 - far) * .5)); tmpB.y = ballPos.y + 9 + 2 * r; camPos.lerp(tmpB, panK); tmpA.copy(ballPos).lerp(P, .35); tmpA.y = ballPos.y + r + (P.y + 26 - ballPos.y) * .42; lookAt.lerp(tmpA, panK) }      // far enough back that the ball and Santa are both in the picture, however close to him it is      // as he draws breath for HO-HO-HO the camera pulls back to show the ball and him together
   }
+  if (secret && secret.used && state !== 'home' && dist > secret.z0 - 2 && dist < secret.z1 + back + 3) { const S = secret, f = firm(dist - back) + .5, lat = clamp(x * .7, -S.W * .45, S.W * .45); pos(dist - back, lat, camPos); camPos.y = min(f + 2.4 + 1.5 * r, f + S.H * sqrt(1 - (lat / S.W) ** 2) - 1.7); camY = camPos.y; pos(dist + 14 + 5 * r, x * .5, lookAt); lookAt.y = firm(dist + 14 + 5 * r) + .8 + r * .7 }      // in the hidden cave the view keeps low behind the ball, always under the roof
   if (pit && pit.roof && state !== 'home' && dist > pit.z0 - 30 && dist < pit.z1 + 40) {      // on the rooftops the view rides at the height of whatever roof the ball is on, and leans up and down with its flight
     const w = pit, real = w.y + air; w.camB += ((w.base < -50 || w.fall ? w.camB : w.base) - w.camB) * (1 - exp(-max(dt, .004) * 4)); const lean = clamp(real - w.camB, -18, 30), gz = dist + 12 + 5 * r; camPos.y = firm(dist - back) + up + w.camB + lean * .6; camY = camPos.y - w.camB; lookAt.y = firm(gz) + r * .5 + w.camB + lean * .55 }
   if (pit && !pit.roof && pit.fall) lookAt.y += max(-14, pit.y * .6)      // the view tips down after a ball that has gone into the chasm
@@ -4493,5 +4505,5 @@ function draw(dt) {
 choose(level); mode('home'); loadModels(); requestAnimationFrame(frame)
 window.gameRunning = true
 </script>
-<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 4:58 AM</div></body>
+<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 5:10 AM</div></body>
 </html>

@@ -1644,7 +1644,7 @@ function toModels() {
       // nearest first: anything still shown as a picture or a block becomes its 3D model as soon as one is free
   for (const q of rivals) if (q.mesh && !q.out && !q.mesh.userData.model) { const m = modelFor({ k: 'sled' + q.n % 2 }); if (m) { m.position.copy(q.mesh.position); scene.remove(q.mesh); q.mesh = m; scene.add(m) } }      // the racers ride real snowmobiles
   for (const o of live) { if (!o.mesh || o.mesh.userData.model || o.bonk || !MODELS[modelId(o)]) continue; const m = modelFor(o); if (!m) continue
-    m.position.copy(o.mesh.position); m.rotation.y = o.k === RAMP && o.aim && bowl ? Math.atan2(bowl.c.x - m.position.x, bowl.c.z - m.position.z) : headingAt(o.z) + (isBench(o) ? PI + (o.x > 0 ? -.45 : .45) : FACES_YOU.has(o.k) || (o.k === CAR && o.i % 3 === 0) ? PI : 0); if (o.spin != null) m.rotation.y = headingAt(o.z) + o.spin; if (o.k === MINECART) { const old = m.getObjectByName('gems'); if (old) m.remove(old); if (!o.ride && (o.i % 5 || (tunnel && o.z < tunnel.z0))) m.add(gemHeap(o.i)) } scene.remove(o.mesh); o.mesh = m; scene.add(m) }
+    m.position.copy(o.mesh.position); m.rotation.y = o.k === RAMP && o.aim && bowl ? Math.atan2(bowl.c.x - m.position.x, bowl.c.z - m.position.z) : headingAt(o.z) + (isBench(o) ? PI + (o.x > 0 ? -.45 : .45) : FACES_YOU.has(o.k) || (o.k === CAR && o.i % 3 === 0) ? PI : 0); if (o.spin != null) m.rotation.y = headingAt(o.z) + o.spin; fillCart(o, m); scene.remove(o.mesh); o.mesh = m; scene.add(m) }
 }
 let modelTick = 0
 function repaint() {
@@ -1654,6 +1654,10 @@ function repaint() {
     if (o.mesh.material !== flat) continue
     m.position.copy(o.mesh.position); m.rotation.copy(o.mesh.rotation); scene.remove(o.mesh); o.mesh = m; scene.add(m) }
 }
+function fillCart(o, m) {      // a heap of gems in the cart: nine in ten before the tunnel (every tenth one is empty), four in five after it
+  if (o.k !== MINECART || !m.userData.model) return; const old = m.getObjectByName('gems'); if (old) m.remove(old)
+  if (o.ride) return; const early = tunnel && o.z < tunnel.z0, nth = early ? items.filter(q => q.k === MINECART && !q.ride && q.z < o.z).length : 0
+  if (early ? nth % 10 !== 9 : o.i % 5) m.add(gemHeap(o.i)) }
 function addMesh(o) {
   const key = o.k + ':' + (o.k === SKIER || o.k === ELF ? o.i % 6 + ':' + o.i % 3 : o.k === CAR ? o.n + ':' + o.i % 2 : o.n)
   const g = geoCache[key] ??= (() => { const parts = partsFor(o), soft = parts.filter(q => q[0] === 'puff'); return { hard: merge(parts.filter(q => q[0] !== 'puff')), soft: soft.length ? mergeSoft(soft) : null } })()
@@ -1666,6 +1670,7 @@ function addMesh(o) {
   if (o.k === CAR && o.i % 3 === 0) m.rotation.y += PI
   if (o.spin != null) m.rotation.y = headingAt(o.z) + o.spin
   if (m.userData.model && FACES_YOU.has(o.k)) m.rotation.y = headingAt(o.z) + PI
+  fillCart(o, m)
   o.mesh = m; scene.add(m); live.push(o)
 }
 // Soft shadows that all fall away from the course's sun (ahead and to the right). Each is one flat quad with its edge worked out in the shader:

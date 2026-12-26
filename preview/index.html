@@ -57,6 +57,9 @@ button:disabled{opacity:.4}
 @keyframes pop{0%{transform:translateX(-14px);opacity:0}12%{transform:none;opacity:1}75%{opacity:1}100%{opacity:0}}
 #info{position:absolute;top:23%;left:4%;right:4%;text-align:center;line-height:1.02;font-size:clamp(20px,3.8vh,32px);color:var(--gold);pointer-events:none}
 #info,#combo,#report h1{font-family:'Kanit','Arial Black',Impact,sans-serif;font-weight:900;font-style:italic;letter-spacing:0;-webkit-text-stroke:5px #0d1730;paint-order:stroke fill;text-shadow:0 3px 0 #0d1730}      /* momentary alerts and pop-up values: bold slanted lettering with a navy outline, drawn behind the letters so they stay readable */
+#trick{position:absolute;left:50%;top:calc(max(14px,env(safe-area-inset-top)) + 108px);width:min(88vw,400px);aspect-ratio:800/161;transform:translateX(-50%);background:url(hd-trickframe.png) center/100% 100% no-repeat;display:flex;align-items:center;justify-content:center;gap:10px;box-sizing:border-box;padding:0 9%;white-space:nowrap;font:italic 900 clamp(17px,5vw,23px) Kanit,'Arial Black',Impact,sans-serif;color:#fff;-webkit-text-stroke:4px #0d1730;paint-order:stroke fill;pointer-events:none}
+#trick[hidden]{display:none}#trick::before{content:'';position:absolute;inset:26% 4.5%;background:#0d1730c4;z-index:-1;border-radius:8px}#trick b{color:var(--gold);font-weight:900}#trick.good{color:#a6f4ff}#trick.bad,#trick.bad b{color:#ff8d8d}#trick.go b{color:#8df5a8}
+#course .cavekey{display:inline-block;width:21px;height:21px;margin:-3px 0 -2px 7px;vertical-align:-4px}#course .cavekey.no{filter:grayscale(1) brightness(1.25);opacity:.75}
 #arrows{position:absolute;top:13%;width:100%;text-align:center;font-size:clamp(30px,6vh,52px);color:var(--gold);animation:blink .28s infinite alternate}
 @keyframes blink{to{opacity:.35}}
 #flash{position:absolute;inset:0;opacity:0}
@@ -118,6 +121,7 @@ button:disabled{opacity:.4}
     <div id="feed"></div>
     <div id="arrows" hidden></div>
     <div id="info"></div>
+    <div id="trick" hidden></div>
     <div id="bottom">
       <div id="sizebox"><span class="lab" id="sizelab"></span><div id="sizebar"><div id="sizefill"></div></div><div id="next"></div></div>
       <div id="speedbox"><div class="lab" id="speedlab">KM/H</div><div id="speed">0</div></div>
@@ -571,6 +575,7 @@ function populate(L) {
     for (let q = 2; q < N; q++) if (chute[q] > 0 && !chute[q - 1]) for (const lat of [-4, 0, 4]) items.push({ z: q - 6, x: lat, k: BOOST, i: ++n, n: 0, dir: 1 })      // a row of boosts fires the ball into every chute
     for (let sz = 260; sz < cityAt - 150; sz += 330) { if (blocked(sz) || blocked(sz + 20)) continue; const sd = R() < .5 ? -1 : 1; for (let j = 0; j < 5; j++) items.push({ z: sz + j * 5, x: sd * (j * 4 - 8), k: SKIER, i: ++n, n: j, dir: sd }) } }      // a ski class now and then, strung out in a line across the slope
   if (C.aval) for (const o of items) if (o.k === TREE) { o.k = SNOWMAN; o.pine = true }      // the pines here are the modelled ones, standing in the open to be knocked flat
+  placeSecret(C)
   for (const o of items) if (PTS[o.k] && o.k !== BOOST && !o.scene) total++
   if (C.world !== 'shop') items.push({ z: C.len, x: 0, k: FINISH })      // the workshop ends when Santa is beaten, not at a line
   items.sort((p, q) => p.z - q.z)
@@ -592,7 +597,7 @@ function populate(L) {
       if (rnd(i * 19 + sd) < .7) trees.push({ z: z + 1, x: sd * (30 + rnd(i * 23 + sd) * 16), sc: 1.4 + rnd(i * 29 + sd) * 1.6 })
       continue }
     if (C.mtn && (rid[min(N - 1, i * 3)] > .15 || rnd(i * 41 + sd) > clamp((i * 3 / C.len - .2) * 1.7, 0, 1))) continue      // bare rock up high, forest lower down
-    if (C.pipe) { if (rnd(i * 13 + sd) < .75) trees.push({ z, x: sd * (19 + rnd(i * 3 + sd) * 14), sc: 1.1 + rnd(i * 5 + sd) * 1.3 }); continue }   // pines line the rim
+    if (C.pipe) { if (rnd(i * 13 + sd) < .75) trees.push({ z, x: sd * (22 + rnd(i * 3 + sd) * 12), sc: 1.1 + rnd(i * 5 + sd) * 1.3 }); continue }   // pines line the rim
     if (C.world !== 'shop' && !built.has(sd * (i + 5000)) && rnd(i * 13 + sd) < .7) trees.push({ z, x: sd * (11.5 + rnd(i * 3 + sd) * 9.5), sc: 1 + rnd(i * 5 + sd) * .9, front: true })
     if (C.world === 'shop' && z > C.len - RING - 45) continue
     if (C.world === 'space') continue      // nothing beyond the edge of the coil but stars
@@ -606,6 +611,7 @@ function populate(L) {
   if (tube) trees = trees.filter(q => q.z < tube.z0 - 8 || q.z > tube.z1 + 8)
   if (works) trees = trees.filter(q => q.z < works.z0 - 4 || q.z > works.z1 + 4 || abs(q.x) > 32)
   if (herd) trees = trees.filter(q => q.z < herd.z0 - 4 || q.z > herd.z1 + 4 || abs(q.x) > 34)
+  if (secret) trees = trees.filter(q => q.z < secret.z0 - 30 || q.z > secret.z0 + 3 || q.x * secret.sd < 0 || abs(q.x) > 25)      // a clearing in the pines in front of the hidden cave
   treeFirst = treeBack = 0
 }
 
@@ -1114,6 +1120,8 @@ function buildWorld() {
   buildGears(LAT)
   buildTube()
   buildSoda()
+  buildSecret()
+  buildTricks()
   if (eagleGroup) { scene.remove(eagleGroup); eagleGroup = null } eagles = []; floes = []; bankRocks = []; river = null
   for (const g of crevs) if (g.river) { eagleGroup ||= new THREE.Group(); scene.add(eagleGroup)
     eagleGeo ||= { body: merge([['box', .5, .45, 1.3, 0, 0, 0, '#5b3a20'], ['box', .42, .42, .45, 0, .12, .8, '#f4f1e8'], ['cone', .16, .34, .16, 0, .04, 1.12, '#f2b21c'], ['box', .7, .08, .5, 0, 0, -.85, '#f4f1e8']]), wing: merge([['box', 1.9, .09, .8, .95, 0, 0, '#4a2e18'], ['box', .7, .07, .6, 2.1, 0, -.05, '#3a2413']]) }
@@ -2203,7 +2211,7 @@ for (const L of TITLE_ART) { const img = titleArt[L] = new Image(); img.decoding
 function picker() {
   const locked = isLocked(level), at = ORDER.indexOf(level)
   $('course').innerHTML = 'COURSE ' + (at + 1) + ' / ' + ORDER.length + '<b>' + (locked ? '🔒 ' : '') + (titleArt[level] && titleArt[level].complete && titleArt[level].naturalWidth ? '<img' + (locked ? ' class="shut"' : '') + ' src="' + titleArt[level].src + '" alt="' + COURSES[level].n + '">' : COURSES[level].n) + '</b>' +
-    (locked ? 'FINISH ' + COURSES[needs(level)].n + ' FIRST' : '<span class="stars">' + starRow(save.stars[level] || 0) + '</span> · ' + COURSES[level].len + ' M' + (COURSES[level].pipe ? ' · RACE' : COURSES[level].mtn ? ' · MOUNTAIN' : COURSES[level].world ? ' · ADVANCED' : '')) + dailyLine(level, 'i')
+    (locked ? 'FINISH ' + COURSES[needs(level)].n + ' FIRST' : '<span class="stars">' + starRow(save.stars[level] || 0) + '</span>' + (SECRETS[level] ? '<img class="cavekey' + ((save.caves || {})[level] ? '' : ' no') + '" src="tex-keyhole.png" alt="' + ((save.caves || {})[level] ? 'Secret cave found' : 'A secret cave is hidden here') + '">' : '') + ' · ' + COURSES[level].len + ' M' + (COURSES[level].pipe ? ' · RACE' : COURSES[level].mtn ? ' · MOUNTAIN' : COURSES[level].world ? ' · ADVANCED' : '')) + dailyLine(level, 'i')
   $('prev').disabled = at === 0; $('nextc').disabled = at === ORDER.length - 1
   $('tip').textContent = tipText('home')
   $('go').disabled = locked
@@ -2220,7 +2228,7 @@ function choose(L) {
   for (const m of stuck) ball.remove(m)
   live = []; debris.length = 0; stuck = []
   applyTheme(level); buildTrack(level); populate(level); buildWorld(); makeRivals()
-  dist = x = v = air = vz = boost = roll = threat = wind = airTime = airMax = 0; s = COURSES[level].aval ? 1.9 : START_SIZE; speed = COURSES[level].aval ? 30 : 12; av = -70; camY = null
+  dist = x = v = air = vz = boost = roll = threat = wind = airTime = airMax = 0; lip = null; trickRun = 0; s = COURSES[level].aval ? 1.9 : START_SIZE; speed = COURSES[level].aval ? 30 : 12; av = -70; camY = null
   for (const p of avProps) scene.remove(p.m); avProps.length = 0; avNext = 0
   ball.quaternion.identity()
   picker(); hud()
@@ -2741,7 +2749,7 @@ function update(dt) {
 
   // steeper slope and a heavier ball both mean more speed
   boost = max(0, boost - dt)
-  deep = pipe || world === 'shop' || (works && dist > works.z0 - 2 && dist < works.z1 + 2) || (tube && tube.in) || (chase && dist > chase.z0 && dist < chase.z1) ? 0 : C.aval ? (chAt(dist) > 0 || dist > cityAt - 40 ? 0 : clamp((abs(x) - 14) / 3, 0, 1)) : clamp((abs(x) - roadW) / 3, 0, 1)     // 0 on the road, 1 out in the deep snow
+  deep = pipe || world === 'shop' || (works && dist > works.z0 - 2 && dist < works.z1 + 2) || (tube && tube.in) || (secret && secret.in) || (chase && dist > chase.z0 && dist < chase.z1) ? 0 : C.aval ? (chAt(dist) > 0 || dist > cityAt - 40 ? 0 : clamp((abs(x) - 14) / 3, 0, 1)) : clamp((abs(x) - roadW) / 3, 0, 1)     // 0 on the road, 1 out in the deep snow
   const prog = C.aval ? clamp(dist / C.len, 0, 1) : 0, ch = C.aval ? chAt(dist) : 0
   if (ch > .3 && !update.chute) { update.chute = 1; if (plunge) { loadClip('eagle', 'sfx-eaglecry.mp3'); loadClip('eagle2', 'sfx-eaglecry2-t.mp3'); loadClip('squawk', 'sfx-squawk-t.mp3') } tell(plunge && dist > plunge.z - 5 && dist < plunge.end ? 'THE PLUNGE!  HOLD ON' : 'ICE CHUTE!  HOLD ON', 1.6); sfx.whoosh() } else if (ch === 0 && update.chute) update.chute = 0
   if (works) edge = 21
@@ -2749,19 +2757,21 @@ function update(dt) {
   if (chase) edge = 21 - 10.4 * clamp((dist - chase.z0 + 30) / 26, 0, 1) * (1 - clamp((dist - chase.z1) / 25, 0, 1))      // solid ice hems the broken stretch in on both sides
   if (tunnel) edge = 21 - 12.5 * clamp((dist - tunnel.z0 + 60) / 50, 0, 1) * (1 - clamp((dist - tunnel.z1) / 25, 0, 1))      // the walls close in for the tunnel
   if (C.aval) edge = 19 + 11 * clamp((dist - cityAt + 90) / 70, 0, 1)      // forest hems the slope in; it opens out where the city begins
-  const target = (min(pipe ? 46 : C.aval ? 54 + 32 * prog + 12 * ch : C.coaster ? 60 : 36, (pipe ? 19 : 11) + grade * 95 + s + level * .4 + (C.aval ? 30 + 30 * prog + 12 * ch : 0) + (lakeAt && dist > lakeAt ? 9 : 0) + (chase && dist > chase.z0 && dist < chase.z1 ? 9 : 0) + (herd && dist > herd.z0 && dist < herd.z1 ? 6 : 0) + (works && dist > works.z0 && dist < works.z1 ? -2 : 0) + (tube && tube.in ? 13 : 0)) + (boost > 0 ? 9 : 0)) * (1 - (1 - DEEP_DRAG) * deep)
+  const target = (min(pipe ? 46 : C.aval ? 54 + 32 * prog + 12 * ch : C.coaster ? 60 : 36, (pipe ? 19 : 11) + grade * 95 + s + level * .4 + (C.aval ? 30 + 30 * prog + 12 * ch : 0) + (lakeAt && dist > lakeAt ? 9 : 0) + (chase && dist > chase.z0 && dist < chase.z1 ? 9 : 0) + (herd && dist > herd.z0 && dist < herd.z1 ? 6 : 0) + (works && dist > works.z0 && dist < works.z1 ? -2 : 0) + (tube && tube.in ? 13 : 0) + (secret && secret.in ? 4 : 0)) + (boost > 0 ? 9 : 0)) * (1 - (1 - DEEP_DRAG) * deep)
   const bowlV = bowlOn() ? clamp(Math.sqrt(max(0, 26 * 26 - 40 * bowlBank(x * bowl.inS))), 10, 44) + (boost > 0 ? 9 : 0) : 0      // in the bowl, height is speed: down the dish it races, up the wall it labours
   speed += ((bowlV || target) - speed) * (1 - exp(-dt * (boost > 0 ? 3 : bowlV ? (air > 0 ? 0 : bowlV < speed ? .55 : 2.6) : target < speed ? (C.coaster ? .7 : 1.8) : C.coaster && grade > .2 ? 2.4 : .9)))      // a coaster drop picks up speed fast
   // bends throw the ball to the outside: steer into them
   const throwMax = ch > .3 ? 14.5 : C.coaster && grade > .2 ? 10 : 8.5, drift = air > 0 || pipe ? 0 : clamp(-bend * speed * speed * .8, -throwMax, throwMax) - (ch > 0 ? sign(x) * clamp(abs(x) - 6.5, 0, 12) * min(1, ch * 2) : 0)      // a coaster bend at speed throws much harder
   const before = x
-  if (pipe) {
+  if (lip) lipStep(dt, dir)
+  else if (pipe) {
     // halfpipe: steering and bends carry the ball up the walls, gravity pulls it back to the floor
     const a = abs(x), wall = a > PIPE_FLAT ? 2.75 * (a - PIPE_FLAT) * sign(x) : 0
     v += (dir * 30 - wall - (air > 0 ? 0 : bend * speed * speed)) * dt
     v *= exp(-dt * 2)
     x += v * dt
-    if (abs(x) > edge) {      // shot over the lip: thrown back in, slower and a little smaller
+    if (abs(x) > edge && air <= 0 && dir === sign(x) && v * x > 0 && abs(v) > 2) lipUp(dir)
+    else if (abs(x) > edge) {      // shot over the lip: thrown back in, slower and a little smaller
       x = sign(x) * edge; v *= -.4; speed *= .85; s -= .03; shake = max(shake, .25)
       if (notice < .2) tell('OVER THE LIP!  STEER INTO THE TURN', .9)
       sfx.stone(); puff(8, 2, 1.4)
@@ -2792,7 +2802,7 @@ function update(dt) {
 
   const dz = speed * dt, was = groundAt(dist)
   dist += dz
-  const fell = was - groundAt(dist)      // how far the ground dropped away under the ball this frame
+  const fell = was - groundAt(dist); if (lip) lip.fr += (fell / dt - lip.fr) * min(1, dt * 6)      // how far the ground dropped away under the ball this frame
   if (air > 0) {
     air += vz * dt + fell; vz -= (world === 'space' ? 9 : 22) * dt;
     if (world === 'cavern' && air > CEILING && vz > 0 && !(tunnel && dist > tunnel.z0 - 5 && dist < tunnel.z1 + 70)) { vz = -5; s *= .9; combo = 0; shake = .5; flashScreen('#7fd0ff', .3); tell('OUCH!  LOW CEILING', 1.2); sfx.bonk(); puff(16, 2, 1.5); { const r = icRamps.findIndex((o, i) => !icFall[i] && dist > o.z - 2 && dist < o.z + 26); if (r >= 0) icFall[r] = clock } }      // jump too high underground and you meet the icicles airTime += dt; airMax = max(airMax, air)
@@ -2802,7 +2812,8 @@ function update(dt) {
       if (wall && miss > rb * 1.5 + 1.2) {     // dropped too far before reaching the other side
         s *= .78; speed *= .45; combo = 0; shake = .45
         flashScreen('#ff465a', .3); tell('FELL SHORT!  CROSS GAPS AT SPEED', 1.4); sfx.bonk(); puff(18, 2, 1.5)
-      } else stomp()
+      } else if (lip) lipDown()
+      else stomp()
     }
   } else if (fell > 1.5 + dz * .25) {      // rolled off a cliff or into a gap
     // The crevasse rule: a boosted ball carries enough lift to reach the far side; an unboosted one that missed the ramp just drops.
@@ -2898,7 +2909,7 @@ function update(dt) {
     if (coals.length && coals[coals.length - 1].z < dist - 15) coals = []
   }
   // molten caramel melts a ball of any size: nearly all of it for every second spent in a pool
-  for (const l of lava) {
+  if (!(secret && secret.in)) for (const l of lava) {
     if (air > 0 || abs(l.z - dist) > l.hl || ((l.z - dist) / l.hl) ** 2 + ((l.x - x) / l.hw) ** 2 > 1) continue
     if (l.rock) { speed -= speed * 1.1 * dt; s = max(.9, s - .5 * dt); shake = max(shake, .25); combo = 0; if (!l.hot) { l.hot = true; tell('BARE ROCK!', .8); burst('bandpass', 500, 1, .4, .3) } continue }      // scree rattles the ball and scrapes snow off it
     if (l.thin) { if (rb * 2 < 2.6) { if (!l.hot) { l.hot = true; burst('highpass', 3000, 1, .2, .25); if (notice < .2) tell('THIN ICE!  IT HELD', .9) } continue }      // a small ball skates across; a big one goes straight through
@@ -2912,6 +2923,7 @@ function update(dt) {
   if (herd) herdStep(dt, rb)
   if (works) gearStep(dt, rb)
   if (tube) tubeStep(dt, rb)
+  if (secret) secretStep(dt, rb)
   if (soda && !soda.used && !cartRun) { if (!soda.told && dist > soda.z - 75) { soda.told = 1; tell('SODA GEYSERS!  ROLL INTO ONE', 1.8) }
     for (const j of soda.jets) if (abs(j.z - dist) < 2.5 + speed * dt && abs(j.x - x) < 3 + rb * .7) { soda.used = 1; startSky(j); return } }
   if (tunnel && !cartRun && air > .3) for (const o of items) if (o.ride && abs(o.z - dist) < 4 + speed * dt && abs(o.x - x) < 4.6 + rb) { startCart(o); return }      // landed a jump on a mine cart: off down the side line
@@ -2973,7 +2985,7 @@ function update(dt) {
   // grow on powder, melt on bare road
   const mid = snC[zi], wid = snW[zi]
   const fast = s >= CAR_SIZE ? FAST_GROW : 1
-  wet = pipe || C.aval || (works && dist > works.z0 && dist < works.z1) || (tube && tube.in) || (chase && dist > chase.z0 && dist < chase.z1) || (wid > 0 && abs(x - mid) < wid + rb * .5)      // on the avalanche run the whole mountain is snow
+  wet = pipe || C.aval || (secret && secret.in) || (works && dist > works.z0 && dist < works.z1) || (tube && tube.in) || (chase && dist > chase.z0 && dist < chase.z1) || (wid > 0 && abs(x - mid) < wid + rb * .5)      // on the avalanche run the whole mountain is snow
   if (!air) s = min(pipe ? PIPE_MAX : C.aval ? max(s, 5) : MAX_SIZE, s + dz * (pipe ? .0012 * fast : wet ? (mtn ? .005 : .0075) * fast : deep > .15 ? DEEP_GROW * deep * fast : -(.0065 + .001 * s) * (world === 'shop' ? (lowSide || (bowl && dist > bowl.z0 - 45) ? 0 : .6) : 1)))      // indoors the belts barely melt the ball: the danger there is mallets and bosses
   if (deep > .9 && !toldDeep) { toldDeep = true; tell('DEEP SNOW · SLOW GOING', 1.6) }
   peak = max(peak, s)
@@ -3074,6 +3086,114 @@ function update(dt) {
   else hud()
 }
 
+// ---------- Mountain Halfpipe: tricks off the lip. Steer up and over the lip to take off, hold to spin, let go to land ----------
+let lip = null, lipK = 0, trickRun = 0, flameCard = null, trickOff = 0
+function buildTricks() {
+  $('trick').hidden = true
+  if (flameCard) flameCard.visible = false
+  if (!pipe || flameCard) return
+  new Image().src = 'hd-trickframe.png'
+  const g = new THREE.PlaneGeometry(1, 1); g.rotateX(-PI / 2)      // lies flat, its picture pointing along +x; trickDraw turns that to face down the course
+  flameCard = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, visible: false, fog: false })); flameCard.visible = false; flameCard.frustumCulled = false; scene.add(flameCard)
+  art('tex-iceflame.png', tex => { flameCard.material.map = tex; flameCard.material.visible = true; flameCard.material.needsUpdate = true })
+}
+function lipUp(sd) {      // the harder the ball hits the lip, the longer it hangs
+  const T = clamp(.95 + (abs(v) - 3) * .06, .95, 1.7), fr = max(0, gr[min(N - 1, floor(dist))]) * speed
+  lip = { sd, t: 0, fr, rot: 0, goal: 0, hold: sd, kind: 0, turns: [0, 0], ax: 0 }
+  air = .01; vz = max(4, 11 * T - fr); airTime = airMax = 0; cliffJump = false; x = sd * edge; v = 0; sfx.whoosh(); puff(12, 2, 1.6); shake = max(shake, .15); clearTimeout(trickOff)
+  if ((save.lipTip || 0) < 3) { save.lipTip = (save.lipTip || 0) + 1; tell('HOLD TO SPIN!  LET GO TO LAND', 1.5) }
+}
+const lipLeft = () => { const u = vz + lip.fr; return (u + sqrt(max(0, u * u + 44 * max(0, air)))) / 22 }      // seconds until the ball is back on the wall
+function lipStep(dt, dir) {
+  const L = lip, W = 2 * PI / .42; L.t += dt; x = L.sd * (edge + .9 * sin(min(1, L.t) * PI)); v = 0
+  if (L.rot >= L.goal - 1e-6) {      // between turns: a held finger starts another. Toward the lip is a flip, back toward the pipe is a spin
+    if (dir) { L.kind = dir === L.sd ? 0 : 1; L.goal += 2 * PI; if (L.t > .05) burst('bandpass', 500 + 180 * (L.turns[0] + L.turns[1]), 3, .25, .22, 0, 900) } }
+  if (L.rot < L.goal) { const step = min(W * dt, L.goal - L.rot), t = headingAt(dist); L.rot += step
+    vec.set(L.kind ? 0 : sin(t), L.kind ? 1 : 0, L.kind ? 0 : cos(t)); ball.quaternion.premultiply(quat.setFromAxisAngle(vec, step * L.sd))
+    if (L.rot >= L.goal - 1e-6) { L.turns[L.kind]++; sfx.click?.() } }
+  L.left = lipLeft(); trickText(L.left < .5 && dir ? 'go' : '')
+}
+const trickName = T => [T[0] && 'FLIP ' + T[0] * 360, T[1] && 'SPIN ' + T[1] * 360].filter(Boolean).join(' + ') || 'BIG AIR'
+function trickText(cls, pts) { const L = lip, el = $('trick'), html = trickName(L.turns) + (cls === 'go' ? ' <b>LET GO!</b>' : pts ? ' <b>' + pts + '</b>' : ''); el.hidden = false; if (el.className !== cls) el.className = cls; if (L.html !== html) { L.html = html; el.innerHTML = html } }
+function lipDown() {
+  const L = lip, done = L.goal - L.rot < .5, n = L.turns[0] + L.turns[1] + (done && L.rot < L.goal - 1e-6 ? 1 : 0); if (done && L.rot < L.goal - 1e-6) L.turns[L.kind]++
+  x = L.sd * (edge - .5); airTime = airMax = 0; sfx.land(); puff(20, 3, 1.5); $('info').textContent = ''; notice = 0
+  if (!done) { v = -L.sd * 5; s = max(.4, s * .95); speed *= .78; combo = 0; trickRun = 0; shake = max(shake, .4); flashScreen('#ff465a', .25); sfx.bonk(); trickText('bad', 'MISSED!') }
+  else { trickRun = min(trickRun + (n ? 1 : 0), 5); const both = L.turns[0] && L.turns[1] ? 1.5 : 1, pts = n ? Math.round(800 * n * (n + 1) * both * (1 + .25 * (trickRun - 1)) / 50) * 50 : 200
+    v = -L.sd * 8; score += pts; feed(trickRun > 1 ? 'CLEAN ×' + trickRun : n ? 'CLEAN LANDING' : 'LIP HOP', pts); trickText('good', '+' + pts.toLocaleString()); shake = max(shake, .2)
+    if (n) { boost = max(boost, min(2.4, .6 + .35 * n + .1 * trickRun)); flashScreen('#8fe6ff', .25); burst('bandpass', 700, 6, .4, .2, 0, 1700); thump(120, .4, .15) } }
+  lip = null; clearTimeout(trickOff); trickOff = setTimeout(() => { if (!lip) $('trick').hidden = true }, 1100)
+}
+function trickDraw(dt, r) {      // the icy flame: it whirls with the ball in the air, and streams behind it after a clean landing
+  if (!flameCard) return
+  if (pipe && !$('trick').hidden) $('arrows').hidden = true
+  const on = pipe && state !== 'home' && (lip || boost > 0); flameCard.visible = !!on; if (!on) return
+  const k = lip ? min(1, lip.t * 6) : min(1, boost * 3), len = (4.2 + 3 * r) * (1 + .06 * sin(time * 31)), wd = (2.4 + 3.4 * r) * (1 + .1 * sin(time * 43 + 1)), a0 = clamp(x, -16.4, 16.4)
+  pos(dist + 1.5, a0, tmpA).y += bank(a0, dist + 1.5); pos(dist - 1.5, a0, tmpB).y += bank(a0, dist - 1.5); tmpA.sub(tmpB).normalize()      // forward, along the slope
+  pos(dist, a0 + .6, tmpB).y += bank(a0 + .6, dist); pos(dist, a0 - .6, tmpC).y += bank(a0 - .6, dist); tmpB.sub(tmpC).normalize()      // across, following the wall
+  tmpC.crossVectors(tmpB, tmpA).normalize(); if (tmpC.y < 0) tmpC.negate(); tmpB.crossVectors(tmpA, tmpC)
+  if (lip && lip.rot < lip.goal) { const c = cos(lip.rot * lip.sd), q = sin(lip.rot * lip.sd); if (lip.kind) { vec.copy(tmpA).multiplyScalar(c).addScaledVector(tmpB, q); tmpB.multiplyScalar(c).addScaledVector(tmpA, -q); tmpA.copy(vec) } else { vec.copy(tmpB).multiplyScalar(c).addScaledVector(tmpC, q); tmpC.multiplyScalar(c).addScaledVector(tmpB, -q); tmpB.copy(vec) } }
+  mat4.makeBasis(tmpA, tmpC, tmpB); flameCard.quaternion.setFromRotationMatrix(mat4)
+  flameCard.position.copy(ball.position).addScaledVector(tmpA, -len * .5 + r * 2.9 + .6).addScaledVector(tmpC, lip ? 0 : -r * .55); flameCard.scale.set(len, 1, wd); flameCard.material.opacity = .95 * k
+}
+// ---------- hidden caves: on most courses a crack in the rocks, marked with a gold keyhole, leads off the road into a passage full of crystals ----------
+const SECRETS = { 0: 250, 3: 130, 4: 380, 7: 230, 8: 330, 12: 760, 13: 420 }      // course: roughly how far down it to look for a clear place
+let secret = null, secretGroup = null
+function placeSecret(C) {
+  secret = null; const want = SECRETS[COURSES.indexOf(C)]; if (!want) return
+  const L = C.len < 900 || lakeAt ? 150 : 210, zones = [works, herd, chase, tube, tunnel].filter(Boolean).map(q => [q.z0 - 50, q.z1 + 30])
+  if (soda) zones.push([soda.z - 90, soda.z + 190]); if (lakeAt) zones.push([lakeAt - 50, 1e9]); if (townAt < 1e9) zones.push([townAt - 70, 1e9]); if (bowl) zones.push([bowl.z0 - 60, 1e9])
+  for (const q of [...cliffs, ...crevs, ...lifts, ...mounds]) zones.push([q.z - 24, q.z + (q.L || 0) + 24])
+  for (let k = 0; k < 160; k++) { const z = want + (k % 2 ? 1 : -1) * ((k + 1) >> 1) * 8; if (z < 110 || z + L > C.len - 70 || zones.some(([a, b]) => z + L > a && z - 30 < b)) continue
+    const sd = kap[z] > 0 ? 1 : -1; secret = { z0: z, z1: z + L, sd, x: sd * 14.2, in: false, used: false, got: 0, run: 0, gems: [] }; break }      // it stands on the outside of the bend, where the road points at it
+  if (!secret) return
+  const S = secret; items = items.filter(o => o.z < S.z0 - 30 || o.z > S.z0 + 7 || o.x * S.sd < 8.5)      // nothing stands in front of it
+  for (let z = S.z0 + 26, i = 0; z < S.z1 - 14; z += 4.2, i++) S.gems.push({ z, x: 5.2 * sin((z - S.z0) * .062 * (L > 160 ? 1 : 1.15)) * min(1, i / 5), c: i % 4, got: false })
+}
+let secretMats = null
+function buildSecret() {
+  if (secretGroup) { scene.remove(secretGroup); secretGroup.traverse(m => { if (m.isMesh && !m.userData.keep) m.geometry.dispose() }); secretGroup = null }
+  if (!secret) return
+  const S = secret, G = secretGroup = new THREE.Group(), e = new THREE.Vector3(); scene.add(G)
+  if (!secretMats) { const cut = () => new THREE.MeshBasicMaterial({ alphaTest: .5, side: THREE.DoubleSide, visible: false }); secretMats = { rock: cut(), key: cut(), wall: new THREE.MeshBasicMaterial({ color: 0x5b76a8, vertexColors: true, side: THREE.DoubleSide }), gem: new THREE.MeshBasicMaterial({ vertexColors: true }) } }
+  for (const [file, m] of [['tex-secretcave.png', secretMats.rock], ['tex-keyhole.png', secretMats.key]]) art(file, tex => { m.map = tex; m.visible = true; m.needsUpdate = true })
+  art('tex-cavewall.jpg', tex => { tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.needsUpdate = true; secretMats.wall.map = tex; secretMats.wall.color.set(0xffffff); secretMats.wall.needsUpdate = true })
+  const h = headingAt(S.z0) + PI; S.rock = new THREE.Mesh(new THREE.PlaneGeometry(13.6, 10.2), secretMats.rock); pos(S.z0, S.x, S.rock.position).y += bank(S.x, S.z0) + 4.1; S.rock.rotation.y = h - S.sd * .22; G.add(S.rock)
+  S.key = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 2.9), secretMats.key); pos(S.z0 - 1.6, S.x, S.key.position).y += bank(S.x, S.z0) + 3.2; S.keyY = S.key.position.y; S.keyH = h; G.add(S.key)
+  // the passage itself runs along the course, round the road, and is only ever drawn while the ball is inside it
+  const NA = 11, W = 8.6, H = 8.2, P = [], C = [], U = [], I = [], z0 = S.z0 - 16; let n = 0
+  for (let z = z0; z <= S.z1 + .1; z += 2.5, n++) { pos(z, 0, e); const cy = e.y + .5, glow = .5 + .5 * sin(n * .45)
+    for (let a = 0; a <= NA; a++) { const an = PI * a / NA, bump = 1 + (rnd((n >> 1) * 13 + a) - .5) * .2 * sin(an); pos(z, cos(an) * W * (a % NA ? bump : 1), e); P.push(e.x, cy + sin(an) * H * bump, e.z); U.push(a / NA * 3, z / 13); const k = .55 + .5 * rnd((n >> 1) * 7 + a * 3); C.push(k * (.62 + .18 * glow), k * (.8 + .2 * glow), k * 1.25) }
+    for (const lat of [W, 0, -W]) { pos(z, lat, e); P.push(e.x, cy, e.z); U.push(lat / 9, z / 9); const k = lat ? .8 : 1.5; C.push(k * .8, k * .95, k * 1.15) }
+    if (n) { const R = NA + 4, b = n * R, q = b - R; for (let a = 0; a < NA; a++) I.push(q + a, b + a, q + a + 1, b + a, b + a + 1, q + a + 1); for (let a = NA + 1; a < NA + 3; a++) I.push(q + a, b + a, q + a + 1, b + a, b + a + 1, q + a + 1) } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I)
+  S.shell = new THREE.Mesh(g, secretMats.wall); S.shell.frustumCulled = false; S.shell.visible = false; G.add(S.shell)
+  // cut crystals: the trail to follow down the middle, and bigger ones growing out of the walls, all in one draw call
+  if (!secretMats.geo) { const o = new THREE.OctahedronGeometry(1).toNonIndexed(), c = []; for (let i = 0; i < o.attributes.position.count; i++) { const k = .55 + .65 * rnd((i / 3 | 0) * 3.7); c.push(k, k, k) } o.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); secretMats.geo = o }
+  const big = []; for (let z = z0 + 8; z < S.z1 - 4; z += 6.5) for (const sd of [-1, 1]) if (rnd(z * 3 + sd) < .75) big.push({ z, x: sd * (W - .5), up: rnd(z * 5 + sd) * 3.4, sc: .5 + rnd(z * 7 + sd) * .7, tilt: sd * (.5 + rnd(z + sd) * .6) })
+  S.gm = new THREE.InstancedMesh(secretMats.geo, secretMats.gem, S.gems.length + big.length); S.gm.userData.keep = true; S.gm.frustumCulled = false; S.gm.visible = false; const col = new THREE.Color(), HUE = ['#4fe8ff', '#ffb23c', '#57f0a0', '#c58bff']
+  S.gems.forEach((q, i) => S.gm.setColorAt(i, col.set(HUE[q.c]))); big.forEach((q, i) => { i += S.gems.length; pos(q.z, q.x, vec).y += .3 + q.up; quat.setFromAxisAngle(vec2.set(sin(headingAt(q.z)), 0, cos(headingAt(q.z))), q.tilt); S.gm.setMatrixAt(i, mtx.compose(vec, quat, vec2.set(q.sc * .55, q.sc * 1.5, q.sc * .55))); S.gm.setColorAt(i, col.set(HUE[i % 4])) }); G.add(S.gm)
+}
+function secretStep(dt, rb) { const S = secret
+  if (!S.used) {
+    if (!S.told && dist > S.z0 - 62) { S.told = 1; if (!save.caves) tell('SOMETHING GLITTERS IN THE ROCKS…', 1.7) }      // a nudge until the first one is found, then you are on your own
+    if (dist < S.z0 - 1.2 || dist > S.z0 + 4 || abs(x - S.x) > 5.6 + rb * .5) return
+    S.used = S.in = true; S.new = !(save.caves || {})[level]; save.caves = { ...(save.caves || {}), [level]: 1 }; store()
+    for (const o of items) if (!o.hit && o.k !== FINISH && o.z > S.z0 - 6 && o.z < S.z1 + 14) { if (PTS[o.k] && o.k !== BOOST && !o.scene) total--; o.hit = true }      // whatever stands on the road above is passed by, and does not count against you
+    flock = []; nextFly = max(nextFly, S.z1 + 90); if (santa.on) santa.on = false; santa.next = max(santa.next, S.z1 + 110)
+    x = S.sd * 4; v = 0; air = vz = 0; score += 2500; feed('SECRET CAVE', 2500); tell('SECRET CAVE!  GRAB THE CRYSTALS', 1.9); flashScreen('#ffffff', .6); shake = max(shake, .4); sfx.coin(); thump(60, .6, .35); puff(24, 4, 2); return }
+  if (!S.in) return
+  edge = 7
+  for (const q of S.gems) { if (q.got || q.missed) continue; if (dist > q.z + 1.6) { q.missed = 1; S.run = 0; continue } if (abs(q.z - dist) > 1 + rb * .5 || abs(q.x - x) > 1.2 + rb * .8) continue
+    q.got = true; S.got++; S.run++; const gain = 100 * min(S.run, 10); score += gain; if (S.run % 5 === 0) feed('CRYSTALS ×' + S.run, gain); burst('bandpass', 900 + 90 * min(S.run, 14), 9, .3, .12); s = min(MAX_SIZE, s + .012) }
+  if (dist < S.z1) return
+  S.in = false; edge = 21; boost = 1.8; const all = S.got === S.gems.length, gain = all ? 10000 : S.new ? 5000 : 1000; score += gain; feed(all ? 'EVERY CRYSTAL!' : S.new ? 'CAVE FOUND' : 'CAVE CLEARED', gain); while (tier < UNLOCKS.length && s >= UNLOCKS[tier][0]) tier++; tell(all ? 'EVERY CRYSTAL!' : S.got + ' OF ' + S.gems.length + ' CRYSTALS', 1.7); flashScreen('#ffffff', .5); sfx.whoosh(); if (all) sfx.coin()
+}
+function secretDraw(r) { const S = secret, near = dist > S.z0 - scene.fog.far && dist < S.z0 + 12, inside = S.used && dist < S.z1 + 34
+  S.rock.visible = S.key.visible = near && !S.used; if (S.key.visible) { S.key.rotation.y = S.keyH + sin(time * 1.6) * .55; S.key.position.y = S.keyY + .18 * sin(time * 2.3); S.key.scale.setScalar(1 + .05 * sin(time * 5)) }
+  S.shell.visible = S.gm.visible = inside; if (S.in) { ball.position.y += .5; shadow.position.y += .5 }
+  if (inside) { S.gems.forEach((q, i) => { const on = !q.got && q.z > dist - 6; if (on) { pos(q.z, q.x, vec).y += 1.5 + .15 * sin(time * 4 + i); quat.setFromAxisAngle(UP, time * 2.4 + i * .5) } S.gm.setMatrixAt(i, on ? mtx.compose(vec, quat, vec2.set(.42, .72, .42)) : mtx.makeScale(0, 0, 0)) }); S.gm.instanceMatrix.needsUpdate = true }
+}
 // ───────────────────────── main loop ─────────────────────────
 // ---------- Crystal Cavern: the mine tunnel, and the 2D mine-cart ride that starts when the ball jumps a ramp onto a cart ----------
 let tunnel = null, tunnelGroup = null, torches = [], tunnelProps = [], cartRun = null, torchGlow = null
@@ -3781,6 +3901,8 @@ function draw(dt) {
   if (herd) herdDraw(dt)
   if (works) gearDraw(dt)
   if (tube) tubeDraw(dt)
+  if (secret) secretDraw(r)
+  trickDraw(dt, r)
   if (soda) sodaDraw()
   if (world === 'candy') for (const o of live) if (o.mint && o.mesh && o.mesh.userData.model && !o.bonk) { o.mesh.rotation.z = sin(time * 2.2 + o.z) * .16; o.mesh.rotation.y = headingAt(o.z) + sin(time * 1.4 + o.z * 2) * .4 }      // the peppermints rock and catch the light
   if (lakeAt) for (const o of live) if (o.slide && o.mesh && !o.bonk && !o.hit) pos(o.z, o.x, o.mesh.position)
@@ -3826,11 +3948,12 @@ function draw(dt) {
   }
   // chase camera: backs away more slowly than the ball grows, so a bigger ball fills more of the screen
   const back = 7.2 + 2.9 * r, up = 2.9 + 2.15 * r, tall = camera.aspect < 1
-  pos(dist - back, x * .9, camPos)
-  const wantY = firm(dist - back) + up + air * .6 + bank(x * .9, dist - back) + deep * 1.5      // eased, so cliffs don't snap the view
+  lipK += ((lip ? 1 : 0) - lipK) * (1 - exp(-dt * 5)); const camX = .9 + .1 * lipK, lookX = .75 + .22 * lipK      // over the halfpipe's lip the view swings out with the ball
+  pos(dist - back, x * camX, camPos)
+  const wantY = firm(dist - back) + up + air * .6 + bank(x * camX, dist - back) + deep * 1.5      // eased, so cliffs don't snap the view
   camY = camY === null ? wantY : camY + (wantY - camY) * (1 - exp(-max(dt, .004) * 7)); camPos.y = camY
   if (shake > 0 && !calm) { camPos.x += (random() - .5) * min(shake, .5) * 1.3; camPos.y += (random() - .5) * min(shake, .5) * 1.3 }
-  pos(dist + 12 + 5 * r, x * .75, lookAt); lookAt.y = firm(dist + 12 + 5 * r) + r * .5 + bank(x * .75, dist) + air * .55
+  pos(dist + 12 + 5 * r, x * lookX, lookAt); lookAt.y = firm(dist + 12 + 5 * r) + r * .5 + bank(x * lookX, dist) + air * .55
   if (bowl && bosses[1] && bosses[1].on) { const c = bowl.c, f = aim ? aim.from : flight ? flight.from : null      // in the bowl the camera turns inward, to keep Santa in view
     if (!f && arena) { const A = arena, hn = Math.hypot(A.hx, A.hz) || 1, hx = A.hx / hn, hz = A.hz / hn      // the usual chase view, behind wherever the ball is heading
       camPos.set(ballPos.x - hx * back, 0, ballPos.z - hz * back); const cr = Math.hypot(camPos.x - c.x, camPos.z - c.z), want = max(ballPos.y + up + air * .6, bowl.y + bowlBank(bowl.R - min(cr, bowl.R + 24)) + 2.5 + r)
@@ -3972,5 +4095,5 @@ function draw(dt) {
 choose(level); mode('home'); loadModels(); requestAnimationFrame(frame)
 window.gameRunning = true
 </script>
-<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 5:30 AM</div></body>
+<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 3:53 AM</div></body>
 </html>

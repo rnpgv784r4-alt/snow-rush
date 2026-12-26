@@ -104,11 +104,14 @@ button:disabled{opacity:.4}
 #course i{display:block;font-style:normal;color:var(--gold);font-size:13px}#report .daily{color:var(--gold)}#report .daily img{display:block;margin:8px auto 1px;height:24px;width:auto}#report .daily.new img{height:auto;width:min(100%,300px);margin:6px auto 2px}
 #row2{display:flex;gap:10px;justify-content:center}#share2{display:inline-block}#share2[hidden]{display:none}
 #go,#courses,#share2{font-family:'Kanit','Arial Black',Impact,sans-serif;font-weight:900;font-style:italic;letter-spacing:0;white-space:nowrap}      /* bold slanted lettering to sit with the logo */
+#level{display:flex;width:min(270px,70vw);background:#0d1730cc;border:2px solid #ffffffb0;border-radius:8px;padding:3px;gap:3px}#level[hidden]{display:none}
+#level button{flex:1;min-width:0;width:auto;height:44px;border:0;border-radius:5px;background:none;color:#ffffffd0;font-family:'Kanit','Arial Black',Impact,sans-serif;font-weight:900;font-style:italic;letter-spacing:0;font-size:17px;white-space:nowrap}#level button.on{background:#dff1ff;color:var(--ink);text-shadow:none}
 #go{background:var(--gold);color:var(--ink);border:0;font-size:25px;width:min(270px,70vw);height:60px;text-shadow:none;box-shadow:0 5px 0 #b46a1c}
 #courses,#share2{height:38px;padding:0 18px;font-size:15px}
 #tip{font-size:15px;text-align:center;padding:0 8%}
 #news{max-width:90%;background:linear-gradient(180deg,#58c4f5,#2a8fd8);color:#fff;text-shadow:0 1px 2px #0b3a6b;border:1px solid #c9f0ff;box-shadow:0 0 12px #6fd0ff88;border-radius:6px;padding:5px 12px;font-size:15px;font-weight:700;line-height:1.25;text-align:center;text-wrap:balance;max-height:80px;overflow:hidden;transition:opacity .35s,transform .35s,max-height .35s,padding .35s,margin .35s,border-width .35s}#news[hidden]{display:none}#news.off{opacity:0;transform:translateY(20px);max-height:0;padding-top:0;padding-bottom:0;margin-top:-10px;border-width:0;box-shadow:none;pointer-events:none}
 @media(max-height:640px){#board{display:none}}
+@media(max-height:700px){#menu{gap:7px}#level button{height:40px}}
 @media(max-height:520px){#logo{top:2%}#logo img{width:auto;height:34vh}#menu{flex-direction:row;justify-content:center;flex-wrap:wrap;bottom:3%}#tip,#news{display:none}#report{top:58px;padding:8px;line-height:1.25}#report h1{font-size:30px}#go{height:46px;width:200px}}
 </style>
 </head>
@@ -146,6 +149,7 @@ button:disabled{opacity:.4}
   <div id="place"></div>
   <div id="menu">
     <div id="pick"><button id="prev" aria-label="Previous course">◀︎</button><div id="course"></div><button id="nextc" aria-label="Next course">▶︎</button></div>
+    <div id="level" role="radiogroup" aria-label="Game mode"><button id="easy" role="radio">EASY</button><button id="noteasy" role="radio">NOT EASY</button></div>
     <button id="go">ROLL OUT ▶︎</button>
     <div id="row2"><button id="courses" hidden>COURSES</button><button id="share2" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="margin-right:6px;vertical-align:-2px"><path d="M12 15V3M7.5 7.5 12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>SHARE</button></div>
     <div id="tip"></div>
@@ -2242,7 +2246,7 @@ const ordinal = n => n + (['', 'ST', 'ND', 'RD'][n] || 'TH')
 const starRow = n => '★'.repeat(n) + '☆'.repeat(3 - n)
 function hud() {
   const C = COURSES[level]
-  if (state === 'home') { $('scorelab').textContent = 'BEST'; $('score').textContent = (save.best[level] || 0).toLocaleString(); $('combo').textContent = ''; return }
+  if (state === 'home') { $('scorelab').textContent = 'BEST'; $('score').textContent = (bests()[level] || 0).toLocaleString(); $('combo').textContent = ''; return }
   $('scorelab').textContent = 'SCORE'; $('score').textContent = score.toLocaleString()
   $('combo').textContent = combo > 1 ? '×' + combo + ' COMBO' : ''
   $('progtext').textContent = C.n + '  ' + min(C.len, floor(dist)) + ' / ' + C.len + ' M'
@@ -2262,12 +2266,13 @@ function hud() {
 const TITLE_ART = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], titleArt = {}
 for (const L of TITLE_ART) { const img = titleArt[L] = new Image(); img.decoding = 'async'; img.onload = () => { if (state === 'home' && level === L) picker() }; img.src = 'ttl-' + L + '.png' }
 function picker() {
+  for (const [id, on] of [['easy', !!save.easy], ['noteasy', !save.easy]]) { $(id).classList.toggle('on', on); $(id).setAttribute('aria-checked', on) }
   const locked = isLocked(level), at = ORDER.indexOf(level)
   $('course').innerHTML = 'COURSE ' + (at + 1) + ' / ' + ORDER.length + '<b>' + (locked ? '🔒 ' : '') + (titleArt[level] && titleArt[level].complete && titleArt[level].naturalWidth ? '<img' + (locked ? ' class="shut"' : '') + ' src="' + titleArt[level].src + '" alt="' + COURSES[level].n + '">' : COURSES[level].n) + '</b>' +
     (locked ? 'FINISH ' + COURSES[needs(level)].n + ' FIRST' : '<span class="stars">' + starRow(save.stars[level] || 0) + '</span>' + (SECRETS[level] ? '<img class="cavekey' + ((save.caves || {})[level] ? '' : ' no') + '" src="tex-keyhole.png" alt="' + ((save.caves || {})[level] ? 'Secret cave found' : 'A secret cave is hidden here') + '">' : '') + ' · ' + COURSES[level].len + ' M' + (COURSES[level].pipe ? ' · RACE' : COURSES[level].mtn ? ' · MOUNTAIN' : COURSES[level].world ? ' · ADVANCED' : '')) + dailyLine(level, 'i')
   $('prev').disabled = at === 0; $('nextc').disabled = at === ORDER.length - 1
   $('tip').textContent = tipText('home')
-  $('go').disabled = locked
+  $('go').disabled = locked; requestAnimationFrame(fitBoard)
 }
 function choose(L) {
   level = clamp(L, 0, COURSES.length - 1)
@@ -2297,7 +2302,7 @@ function mode(m) {
   $('hud').hidden = m === 'home'; $('prog').hidden = m === 'home'; $('place').hidden = m !== 'play'
   $('a2hs').hidden = true; if (m === 'over' || m === 'win') { if (!save.played) { save.played = 1; store() } } else if (m === 'home') homeScreenTip()
   $('pause').hidden = menu; $('share').hidden = !menu; $('veil').hidden = !menu; $('menu').hidden = !menu      // the share button shows whenever the game is not running
-  $('logo').hidden = m !== 'home'; $('pick').hidden = m !== 'home'; newsOn()
+  $('logo').hidden = m !== 'home'; $('pick').hidden = $('level').hidden = m !== 'home'; newsOn()
   $('report').hidden = m === 'home' || m === 'play'
   $('courses').hidden = m === 'home' || m === 'play'; $('share2').hidden = m === 'home' || m === 'play'      // a labelled share button beside COURSES on the pause and result screens
   $('info').textContent = ''; $('arrows').hidden = true
@@ -2306,8 +2311,8 @@ function mode(m) {
   $('go').textContent = m === 'pause' ? 'RESUME ▶︎' : m === 'over' ? 'TRY AGAIN ▶︎' : m === 'win' ? (nextCourse() !== null ? 'NEXT COURSE ▶︎' : 'ROLL AGAIN ▶︎') : 'ROLL OUT ▶︎'
   $('tip').textContent = tipText(m)
   const line = score.toLocaleString() + ' POINTS · ⌀ ' + metres(s)
-  if (m === 'pause') $('report').innerHTML = '<h1>' + heading('PAUSED') + '</h1>' + COURSES[level].n + '<br>' + line
-  if (m === 'over') $('report').innerHTML = '<em>' + COURSES[level].n + ' · ' + floor(dist) + ' M</em><h1>' + heading(overTitle) + '</h1>' + line + '<br>BIGGEST ⌀ ' + metres(peak)
+  if (m === 'pause') $('report').innerHTML = '<h1>' + heading('PAUSED') + '</h1>' + COURSES[level].n + (save.easy ? ' · EASY' : '') + '<br>' + line
+  if (m === 'over') $('report').innerHTML = '<em>' + COURSES[level].n + (save.easy ? ' · EASY' : '') + ' · ' + floor(dist) + ' M</em><h1>' + heading(overTitle) + '</h1>' + line + '<br>BIGGEST ⌀ ' + metres(peak)
   if (m === 'home') picker()
   if (m === 'home') $('board').innerHTML = ''
   showBoard()
@@ -2330,14 +2335,14 @@ function start() {
 function finish() {
   const got = pipe ? (place === 1 ? 3 : place <= 3 ? 2 : 1) : 1 + (smashed >= total * .3) + (smashed >= total * .55)
   save.stars[level] = max(save.stars[level] || 0, got)
-  save.best[level] = max(save.best[level] || 0, score)
+  bests()[level] = max(bests()[level] || 0, score)
   if (level < 9) save.open = max(save.open, min(9, level + 2))
   store()
   mode('win')
-  const newDaily = boardUp && score > 0 && score > (daily[level] ? +daily[level].score : 0)      // beat everyone who has played this course today
+  const newDaily = !save.easy && boardUp && score > 0 && score > (daily[level] ? +daily[level].score : 0)      // beat everyone who has played this course today
   if (newDaily) { flashScreen('#ffd24a', .4); setTimeout(() => sfx.coin(), 500) }
-  $('report').innerHTML = '<em>' + COURSES[level].n + '</em><h1>' + heading(pipe ? ordinal(place) + ' PLACE!' : world === 'shop' ? 'WORKSHOP WRECKED!' : 'COURSE CLEAR!') + '</h1><div class="stars">' + starRow(got) + '</div>' + score.toLocaleString() + ' POINTS' +
-    '<br>⌀ ' + metres(s) + ' ' + rank(s) + (pipe ? '<br>WIN THE RACE FOR THREE STARS' : ' · SMASHED ' + smashed + ' / ' + total) + '<br><em>BEST ' + save.best[level].toLocaleString() + '</em><span id="dailyend"' + (newDaily ? ' data-new="1"' : '') + '>' + (newDaily ? '<div class="daily new"><img src="hd-newdaily.png" alt="NEW DAILY HIGH SCORE!" onerror="this.replaceWith(this.alt)"></div>' : dailyLine(level, 'div')) + '</span>'
+  $('report').innerHTML = '<em>' + COURSES[level].n + (save.easy ? ' · EASY' : '') + '</em><h1>' + heading(pipe ? ordinal(place) + ' PLACE!' : world === 'shop' ? 'WORKSHOP WRECKED!' : 'COURSE CLEAR!') + '</h1><div class="stars">' + starRow(got) + '</div>' + score.toLocaleString() + ' POINTS' +
+    '<br>⌀ ' + metres(s) + ' ' + rank(s) + (pipe ? '<br>WIN THE RACE FOR THREE STARS' : ' · SMASHED ' + smashed + ' / ' + total) + '<br><em>BEST ' + bests()[level].toLocaleString() + '</em><span id="dailyend"' + (newDaily ? ' data-new="1"' : '') + '>' + (newDaily ? '<div class="daily new"><img src="hd-newdaily.png" alt="NEW DAILY HIGH SCORE!" onerror="this.replaceWith(this.alt)"></div>' : dailyLine(level, 'div')) + '</span>'
   endBoard(); fitReport()
   sfx.win()
 }
@@ -2367,7 +2372,7 @@ function gemFeed(S) {      // one line that counts up as the gems come in, inste
   e.firstChild.nodeValue = 'GEMS ×' + S.got; e.lastChild.textContent = '+' + S.pts.toLocaleString(); e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''
 }
 function snowLoss(name, before) {      // the ball has just been knocked down from size `before`
-  const lost = (before - s) * RADIUS * 2, f = $('feed'), e = document.createElement('div'); e.className = 'loss'; e.textContent = name; const i = document.createElement('i'); i.textContent = '−' + (lost < .1 ? Math.round(lost * 100) + ' CM' : lost.toFixed(1) + ' M'); e.append(i); f.append(e); e.onanimationend = () => e.remove(); while (f.children.length > 6) f.firstChild.remove()
+  const lost = (before - afterMercy(before)) * RADIUS * 2, f = $('feed'), e = document.createElement('div'); e.className = 'loss'; e.textContent = name; const i = document.createElement('i'); i.textContent = '−' + (lost < .1 ? Math.round(lost * 100) + ' CM' : lost.toFixed(1) + ' M'); e.append(i); f.append(e); e.onanimationend = () => e.remove(); while (f.children.length > 6) f.firstChild.remove()
   sfx.pop(); puff(46, 3 + RADIUS * before, 3.4); pos(dist, x, vec).y += RADIUS * before; cloud(vec, 16, RADIUS * before * 1.6, 6, 2.2 + before * .5); pulse = -2.2; const b = $('sizebox'); b.classList.remove('ouch'); void b.offsetWidth; b.classList.add('ouch')
 }
 function flashScreen(colr, strength) {
@@ -2451,7 +2456,15 @@ function fitReport() {      // a result card never runs under the buttons: it st
   r.classList.toggle('tight', r.scrollHeight > room); if (room > 120) r.style.maxHeight = room + 'px'
 }
 addEventListener('resize', fitReport)
-function showBoard(askName) {
+function fitBoard() {      // the home screen's list sits between the logo and the course picker, with as many names as there is room for
+  const b = $('board'); if (b.hidden || state !== 'home') return
+  const top = $('logo').getBoundingClientRect().bottom - 18, room = $('menu').getBoundingClientRect().top - 8 - top, rows = [...b.querySelectorAll('.row')]; b.style.top = top + 'px'; b.style.visibility = ''; for (const q of rows) q.style.display = ''
+  for (let i = rows.length - 1; i > 0 && b.offsetHeight > room; i--) rows[i].style.display = 'none'
+  if (b.offsetHeight > room && !b.querySelector('form')) b.style.visibility = 'hidden' }
+new ResizeObserver(() => requestAnimationFrame(fitBoard)).observe($('menu'))      // tips and news come and go above and below the picker
+addEventListener('resize', () => requestAnimationFrame(fitBoard))
+function showBoard(askName) { drawBoard(askName); requestAnimationFrame(fitBoard) }
+function drawBoard(askName) {
   const home = $('board'), end = $('reportboard')
   home.hidden = state !== 'home' || !boardUp
   if (!home.hidden && !home.querySelector('form')) home.innerHTML = '<h2>TOP SCORES · ' + esc(COURSES[level].n) + '</h2>' + boardRows(level, 5) +
@@ -2461,7 +2474,7 @@ function showBoard(askName) {
 }
 async function postScore() {
   if (save.name && rude(save.name)) { save.name = ''; store() }      // a name saved before the filter existed has to be picked again
-  if (!save.name || score <= (save.sent[level] || 0)) return
+  if (save.easy || !save.name || score <= (save.sent[level] || 0)) return
   try {
     await boardCall('scores', { course: level, name: save.name, score, size: +s.toFixed(2) })
     save.sent[level] = score; store()
@@ -2471,7 +2484,8 @@ async function postScore() {
 function endBoard() {      // after a run: show the list, and post the score (asking for a name the first time)
   if (!boardUp || tryAt) return
   $('report').insertAdjacentHTML('beforeend', '<div id="reportboard"></div>')
-  showBoard(!save.name && score > 0)
+  showBoard(!save.easy && !save.name && score > 0)
+  if (save.easy) $('reportboard').insertAdjacentHTML('afterend', '<div class="note">EASY SCORES STAY OFF THE LEADERBOARD</div>')
   postScore()
 }
 document.addEventListener('click', e => { if (e.target.id === 'rename') { $('board').innerHTML = ''; showBoard(true); $('board').querySelector('input')?.focus() } })
@@ -2489,6 +2503,7 @@ document.addEventListener('submit', e => {
 // ───────────────────────── input ─────────────────────────
 const view = $('view')
 $('go').onclick = start
+for (const [id, v] of [['easy', true], ['noteasy', false]]) $(id).onclick = () => { save.easy = v; store(); sfx.click(); picker(); hud() }
 $('pause').onclick = () => mode('pause')
 $('courses').onclick = () => { choose(level); mode('home') }
 const stepCourse = d => choose(ORDER[clamp(ORDER.indexOf(level) + d, 0, ORDER.length - 1)])
@@ -2764,7 +2779,7 @@ function arenaStep(dt) {
   chain -= dt; if (chain < 0) combo = 0
   if ((notice -= dt) < 0) $('info').textContent = ''
   $('arrows').hidden = true; showStick()
-  if (s < .25) { overTitle = 'MELTED!'; store(); mode('over'); sfx.melt() } else hud()
+  mercy(); if (s < .25) { overTitle = 'MELTED!'; store(); mode('over'); sfx.melt() } else hud()
 }
 function startAim() {      // a launch ramp: time stops, an arrow swings across Santa, and a tap locks it. There is not long.
   const B = bosses[1], k = 4 - B.hp, from = arena ? arena.p.clone() : pos(dist, x, new THREE.Vector3())
@@ -2797,7 +2812,14 @@ function flightStep(dt) {
   if (arena) { const A = arena, rx = A.p.x - bowl.c.x, rz = A.p.z - bowl.c.z, rho = Math.hypot(rx, rz) || 1; A.vx = -rz / rho * 20; A.vz = rx / rho * 20; A.air = 5; A.vy = 0; if (flight.hit) A.deer = min(A.deer ?? 1e9, clock + 2.2); flight = null; return }      // it bounces back to where it launched from, rolling on round the bowl
   dist += 14; x = 0; v = 0; speed = 20; air = 6; vz = 0; airTime = 0; airMax = 6; cliffJump = false; flight = null
 }
-function update(dt) {
+// EASY: every loss of snow is halved, the ball and the rides run a little slower, avalanches chase less hard, rival racers ease off and ridges are
+// kinder. NOT EASY is the game as it always was. Easy runs earn stars and open courses, but keep their own best scores and stay off the shared leaderboard.
+let sizeBefore = 0
+const afterMercy = was => save.easy && s < was ? was - (was - s) * .5 : s
+const mercy = () => { if (save.easy && state === 'play') s = sizeBefore = afterMercy(sizeBefore) }
+const bests = () => save.easy ? save.easyBest ||= [] : save.best
+function update(dt) { sizeBefore = s; step(dt); mercy() }
+function step(dt) {
   if (cut) return cutStep(dt)
   if (aim) return aimStep(dt)
   if (flight) return flightStep(dt)
@@ -2819,7 +2841,7 @@ function update(dt) {
   if (chase) edge = 21 - 10.4 * clamp((dist - chase.z0 + 30) / 26, 0, 1) * (1 - clamp((dist - chase.z1) / 25, 0, 1))      // solid ice hems the broken stretch in on both sides
   if (tunnel) edge = 21 - 12.5 * clamp((dist - tunnel.z0 + 60) / 50, 0, 1) * (1 - clamp((dist - tunnel.z1) / 25, 0, 1))      // the walls close in for the tunnel
   if (C.aval) edge = 19 + 11 * clamp((dist - cityAt + 90) / 70, 0, 1)      // forest hems the slope in; it opens out where the city begins
-  const target = (min(pipe ? 46 : C.aval ? 54 + 32 * prog + 12 * ch : C.coaster ? 60 : 36, (pipe ? 19 : 11) + grade * 95 + s + level * .4 + (C.aval ? 30 + 30 * prog + 12 * ch : 0) + (lakeAt && dist > lakeAt ? 9 : 0) + (chase && dist > chase.z0 && dist < chase.z1 ? 9 : 0) + (herd && dist > herd.z0 && dist < herd.z1 ? 6 : 0) + (works && dist > works.z0 && dist < works.z1 ? -2 : 0) + (tube && tube.in ? 13 : 0) + (secret && secret.in ? 4 : 0)) + (boost > 0 ? 9 : 0)) * (1 - (1 - DEEP_DRAG) * deep)
+  const target = (save.easy && !pipe ? .92 : 1) * (min(pipe ? 46 : C.aval ? 54 + 32 * prog + 12 * ch : C.coaster ? 60 : 36, (pipe ? 19 : 11) + grade * 95 + s + level * .4 + (C.aval ? 30 + 30 * prog + 12 * ch : 0) + (lakeAt && dist > lakeAt ? 9 : 0) + (chase && dist > chase.z0 && dist < chase.z1 ? 9 : 0) + (herd && dist > herd.z0 && dist < herd.z1 ? 6 : 0) + (works && dist > works.z0 && dist < works.z1 ? -2 : 0) + (tube && tube.in ? 13 : 0) + (secret && secret.in ? 4 : 0)) + (boost > 0 ? 9 : 0)) * (1 - (1 - DEEP_DRAG) * deep)
   const bowlV = bowlOn() ? clamp(Math.sqrt(max(0, 26 * 26 - 40 * bowlBank(x * bowl.inS))), 10, 44) + (boost > 0 ? 9 : 0) : 0      // in the bowl, height is speed: down the dish it races, up the wall it labours
   speed += ((bowlV || target) - speed) * (1 - exp(-dt * (boost > 0 ? 3 : bowlV ? (air > 0 ? 0 : bowlV < speed ? .55 : 2.6) : target < speed ? (C.coaster ? .7 : 1.8) : C.coaster && grade > .2 ? 2.4 : .9)))      // a coaster drop picks up speed fast
   // bends throw the ball to the outside: steer into them
@@ -2853,8 +2875,8 @@ function update(dt) {
   if (mtn && rid[zi] > 0 && !air) {
     if (C.wind) { wind = 5.5 * sin(clock * .8) * rid[zi] * (C.coaster && grade > .2 ? .3 : 1); x += wind * dt }
     if (C.coaster && abs(x) <= 7.2 && update.edge > 0) update.edge = max(0, update.edge - dt * .6)      // time spent hanging over the edge without steering back; it drains once you are safe
-    const safe = clamp((speed - 24) / 22, 0, 1)      // how much mercy the ridge shows: none at an easy pace, plenty when you arrive flat out off a plunge
-    if (C.coaster && rid[zi] > .6 && abs(x) > 7.2 && abs(x) <= 8 + 3 * safe && (update.edge = (update.edge || 0) + (side * x < 0 ? -dt : dt)) < .3 + 1.6 * safe) { update.edge = max(0, update.edge); if (v * x > 0) v *= exp(-(1 + 4.5 * safe) * dt); v -= sign(x) * (2 + 7 * safe) * dt; x -= sign(x) * (.4 + 2 * safe) * dt; speed -= speed * .5 * dt; shake = max(shake, .12); if (notice < .15) { tell('ON THE EDGE!  STEER BACK', .7); sfx.snow?.() } }      // over the lip but not gone: the ball teeters, slows, and is eased back toward the crest, so only a real mistake goes over
+    const safe = max(save.easy ? 1 : 0, clamp((speed - 24) / 22, 0, 1))      // how much mercy the ridge shows: none at an easy pace, plenty when you arrive flat out off a plunge
+    if (C.coaster && rid[zi] > .6 && abs(x) > 7.2 && abs(x) <= 8 + 3 * safe && (update.edge = (update.edge || 0) + (side * x < 0 ? -dt : dt)) < .3 + (save.easy ? 3 : 1.6) * safe) { update.edge = max(0, update.edge); if (v * x > 0) v *= exp(-(1 + 4.5 * safe) * dt); v -= sign(x) * (2 + 7 * safe) * dt; x -= sign(x) * (.4 + 2 * safe) * dt; speed -= speed * .5 * dt; shake = max(shake, .12); if (notice < .15) { tell('ON THE EDGE!  STEER BACK', .7); sfx.snow?.() } }      // over the lip but not gone: the ball teeters, slows, and is eased back toward the crest, so only a real mistake goes over
     else if (C.coaster && rid[zi] > .6 && abs(x) > 7.2) { update.edge = 0; fallOff = { t: 0, side: sign(x) }; combo = 0; shake = .5; flashScreen('#ffffff', .35); tell('OFF THE RIDGE!', 1.6); sfx.whoosh(); sfx.scream?.() }
     else if (rid[zi] > .6 && abs(x) > 7.2) {
       s *= .75; speed *= .45; x = 0; v = 0; combo = 0; shake = .45
@@ -3028,8 +3050,8 @@ function update(dt) {
   if (C.chase) {
     if (C.aval) { if (dist > cityAt - 120 && !update.city) { update.city = 1; tell('THE CITY!  SMASH THROUGH · OR TAKE A STREET', 2.6) } if (dist > parkAt - 20 && update.city === 1) { update.city = 2; tell('THE PARK!  FINISH AHEAD', 1.8) }
       s = min(s, 4.6); if (ch > .3) av = min(av, dist - 36 - target * (dist > cityAt ? .8 : .955) * dt)      // in a chute the ball outruns it: the wall drops back and cannot catch up
-      av = max(av + target * (dist > cityAt ? .8 : .955 - .045 * clamp(1 - dist / 600, 0, 1)) * dt, dist - 52); shake = max(shake, .04 + speed / 700); if (random() < .6) { pos(dist + random() * 34 - 6, (random() < .5 ? -1 : 1) * (15 + random() * 9), vec).y += 1; cloud(vec, 1, 3, 5, 4 + random() * 3) } }      // it runs at nearly your top speed, never more than a few lengths back, so every stumble lets it close in; powder boils up along both flanks
-    else av += max(20 + max(0, av) * .006, dist - av > 90 ? speed * 1.02 : 0) * dt
+      av = max(av + target * (save.easy ? .84 : 1) * (dist > cityAt ? .8 : .955 - .045 * clamp(1 - dist / 600, 0, 1)) * dt, dist - (save.easy ? 78 : 52)); shake = max(shake, .04 + speed / 700); if (random() < .6) { pos(dist + random() * 34 - 6, (random() < .5 ? -1 : 1) * (15 + random() * 9), vec).y += 1; cloud(vec, 1, 3, 5, 4 + random() * 3) } }      // it runs at nearly your top speed, never more than a few lengths back, so every stumble lets it close in; powder boils up along both flanks
+    else av += max(20 + max(0, av) * .006, dist - av > 90 ? speed * 1.02 : 0) * (save.easy ? .88 : 1) * dt
     threat = clamp(1 - (dist - av) / 80, 0, 1)
     if (threat > .5) shake = max(shake, (threat - .5) * .3)
     if (dist - av < 1.5) { overTitle = 'BURIED!'; store(); mode('over'); sfx.melt(); return }
@@ -3101,7 +3123,7 @@ function update(dt) {
     for (const q of rivals) {
       if (q.out) continue
       const gap = q.z - dist
-      q.z += q.sp * (gap > 110 ? .86 : gap < -50 ? 1.1 : 1) * dt                    // the pack never gets hopelessly far ahead or behind
+      q.z += q.sp * (save.easy ? .94 : 1) * (gap > 110 ? .86 : gap < -50 ? 1.1 : 1) * dt                    // the pack never gets hopelessly far ahead or behind
       q.x = clamp(6.5 * sin(q.z * .035 + q.ph) - kap[min(N - 1, q.z | 0)] * q.sp * q.sp * .35, -11, 11)
       q.cool -= dt
       if (q.z > dist) place++
@@ -3140,13 +3162,13 @@ function update(dt) {
   if (!air && !wet && deep < .15 && !pipe && random() < .22) {      // melting on bare road: slushy drops fall away behind
     pos(dist - rb * .4, x + (random() - .5) * rb, vec).y += rb * .5; const sz = .1 + random() * .14 * (1 + s * .2); fling('ball', sz, sz * .7, sz, vec, '#9fbde6', .25, .5)
   }
-  if (score > (save.best[level] || 0)) save.best[level] = score
+  if (score > (bests()[level] || 0)) bests()[level] = score
 
   // heads-up for the bend about a second ahead
   const ahead = kap[min(N - 1, floor(dist + speed * 1.1))], show = abs(ahead) > .0065 && abs(bend) < abs(ahead)
   $('arrows').hidden = !show || bowlOn(); if (show) $('arrows').textContent = ahead < 0 ? '◀︎ ◀︎ ◀︎' : '▶︎ ▶︎ ▶︎'
 
-  if (s < .25) { overTitle = pipe ? 'WIPED OUT!' : 'MELTED!'; store(); mode('over'); sfx.melt() }
+  mercy(); if (s < .25) { overTitle = pipe ? 'WIPED OUT!' : 'MELTED!'; store(); mode('over'); sfx.melt() }
   else if (dist >= C.len && !bowl) finish()
   else hud()
 }
@@ -3430,7 +3452,7 @@ function tubeStep(dt, rb) {
   x = clamp(t.a * 2, -6, 6); v = 0      // the rest of the game sees the ball running down the middle
   const off = q => abs(Math.atan2(sin(q - t.a), cos(q - t.a))) * t.R
   for (const q of t.gates) if (!q.hit && !q.miss && dist > q.z - 1) { if (off(q.a) < 5.2 + rb * .2) { q.hit = 1; t.chain++; q.m.material = t.doneMat; const gain = 500 * min(t.chain, 8); score += gain; feed('RING ×' + t.chain, gain); speed = min(speed + 2.6, 58); shake = max(shake, .12); sfx.coin?.(); burst('bandpass', 900 + 140 * t.chain, 5, .35, .14) } else { q.miss = 1; t.chain = 0 } }
-  for (const q of t.spikes) if (!q.hit && abs(q.z - dist) < 1.5 + rb * .4 && off(q.a) < 1.4 * q.sc + rb * .55) { q.hit = 1; q.m.visible = false; const was = s; s *= .6; speed *= .65; t.w = t.w * -.5 || 1; t.chain = 0; combo = 0; shake = max(shake, .8); flashScreen('#ff465a', .45); sfx.bonk(); snowLoss('ICE CRYSTAL', was); tell(s < .5 ? 'ONE MORE AND YOU MELT!' : 'CRUNCH!', .9); tubeAt(q.z, q.a, vec, tubeN); cloud(vec, 26, 3, 9, 2.4) }
+  for (const q of t.spikes) if (!q.hit && abs(q.z - dist) < 1.5 + rb * .4 && off(q.a) < 1.4 * q.sc + rb * .55) { q.hit = 1; q.m.visible = false; const was = s; s *= .6; speed *= .65; t.w = t.w * -.5 || 1; t.chain = 0; combo = 0; shake = max(shake, .8); flashScreen('#ff465a', .45); sfx.bonk(); snowLoss('ICE CRYSTAL', was); tell(afterMercy(was) < .5 ? 'ONE MORE AND YOU MELT!' : 'CRUNCH!', .9); tubeAt(q.z, q.a, vec, tubeN); cloud(vec, 26, 3, 9, 2.4) }
 }
 function tubeCam(dt, r) {
   const t = tube; t.cam += (t.a - t.cam) * (1 - exp(-max(dt, .004) * 7)); const back = 13 + 2.4 * r, up = 6.2 + 1.1 * r
@@ -3678,7 +3700,7 @@ function roofStep(w, dt, rb) {      // here the ground has height: `base` is wha
   if (w.fall) { w.fall += dt; w.vy -= 34 * dt; w.y += w.vy * dt; speed *= exp(-dt * 1.4); air = 0
     if (w.fall < 1.15) return
     w.fall = 0; w.falls++; v = 0; side = 0; combo = 0; camY = null; w.last = null; flashScreen('#ffffff', .6); pulse = 1
-    if (w.tries > 0) { w.tries--; const c = w.cells.filter(q => q.kind === 'roof' && q.i <= w.at).pop(); C.ride = 0; craneAt(C, clock); w.y = w.base = w.camB = c.h; dist = c.z0 + 2; x = clamp(0, c.x0 + 3, c.x1 - 3); speed = 30; air = 1; vz = 0; airTime = airMax = 0; cliffJump = false; w.last = c; w.at = c.i
+    if (w.tries > 0) { w.tries--; const roofs = w.cells.filter(q => q.kind === 'roof'), c = roofs.filter(q => q.i <= w.at).pop() || roofs[0]; C.ride = 0; craneAt(C, clock); w.y = w.base = w.camB = c.h; dist = c.z0 + 2; x = clamp(0, c.x0 + 3, c.x1 - 3); speed = 30; air = 1; vz = 0; airTime = airMax = 0; cliffJump = false; w.last = c; w.at = c.i
       for (const o of w.obs) if (o.t === undefined) o.cool = clock + .8; sfx.whoosh(); tell(w.tries ? 'TRY AGAIN!  ' + w.tries + ' RETRY LEFT' : 'LAST TRY!', 1.3) }      // back at the start of the last whole roof
     else { w.off = 1; w.y = w.base = w.camB = 0; dist = w.z1 + 3; x = 0; s = max(.5, s * .65); speed = 24; air = 6; vz = 0; airTime = airMax = 0; cliffJump = false; shake = .5; sfx.bonk(); tell('THROWN CLEAR!', 1.5) } return }
   // riding the crane: the platform carries the ball up and over the street, then tips it off
@@ -3891,7 +3913,7 @@ function chaseStep(dt, rb) {
     if (!q.armed) { if (d > speed * lead) break; q.armed = clock; q.x = clamp(x + v * .1, -8.5, 8.5); q.d0 = d; q.fz = c.sh.z; q.fx = c.sh.x; tell(q.i ? 'MOVE!' : 'HE SEES YOU!  GET OFF THE RED', q.i ? .7 : 1.4); burst('bandpass', 1500, 14, .5, .1); burst('bandpass', 1500, 14, .5, .1, .16) }
     if (!q.up && d < speed * 1.02) { q.up = 1; q.d1 = d; chaseLeap(c, q.z, q.x, false); c.leap.q = q; c.leap.first = !q.i }
     if (q.up && d < .6) { q.done = clock; for (const f of c.floes) if (abs(f.z - q.z) < 12 && abs(f.x - q.x) < 4) { f.sink = 1; f.tv += 3; f.rv += 2.5 } pos(q.z, q.x, vec).y += 1; cloud(vec, 18, 5, 8, 2.6); thump(40, 1, .4)
-      if (air < 6 && abs(x - q.x) < 3.2 + min(rb, 3) * .4) { const was = s; s *= .7; speed *= .62; air = .01; vz = 11; airTime = airMax = 0; cliffJump = false; combo = 0; c.dodged = 0; shake = .9; flashScreen('#ff465a', .5); sfx.bonk(); snowLoss('CHOMPED', was); tell(s < .7 ? 'ONE MORE AND YOU MELT!' : 'CHOMP!', 1.2) }
+      if (air < 6 && abs(x - q.x) < 3.2 + min(rb, 3) * .4) { const was = s; s *= .7; speed *= .62; air = .01; vz = 11; airTime = airMax = 0; cliffJump = false; combo = 0; c.dodged = 0; shake = .9; flashScreen('#ff465a', .5); sfx.bonk(); snowLoss('CHOMPED', was); tell(afterMercy(was) < (save.easy ? .38 : .7) ? 'ONE MORE AND YOU MELT!' : 'CHOMP!', 1.2) }
       else { c.dodged++; const gain = 2000 * c.dodged; score += gain; feed('DODGED ×' + c.dodged, gain); sfx.whoosh(); tell('MISSED YOU!', .8) } }
     break }
   if (!c.out && dist >= c.z1 - 1) { c.out = 1; chaseLeap(c, dist + 3, x, true); air = .01; vz = 20; speed = max(speed, 34); airTime = airMax = 0; cliffJump = false; score += 10000; feed('ESCAPED THE BEAST', 10000); flashScreen('#ffffff', .4); tell('BLASTED ASHORE!', 1.7) }
@@ -4366,7 +4388,7 @@ function frame(now) {
   }
   const dt = min(.055, (now - last) / 1000 || 0) * (state === 'play' && chase ? chaseSlow() : 1)
   last = now; time += dt
-  if (state === 'cart') { cartStep(dt); return }      // the 2D ride has the screen to itself; the mountain is not drawn behind it
+  if (state === 'cart') { cartStep(save.easy ? dt * .85 : dt); return }      // the 2D ride has the screen to itself; the mountain is not drawn behind it
   if (state === 'play') update(dt); else shake = max(0, shake - dt)      // a jolt still running when a run ends dies away, where it used to carry on behind the menus until the next run
   ds += (s - ds) * (1 - exp(-dt * 5))
   draw(dt)
@@ -4605,5 +4627,5 @@ function draw(dt) {
 choose(level); mode('home'); loadModels(); requestAnimationFrame(frame)
 window.gameRunning = true
 </script>
-<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 8:25 AM</div></body>
+<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 8:33 AM</div></body>
 </html>

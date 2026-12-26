@@ -375,6 +375,7 @@ function buildTrack(L) {
   tunnel = C.world === 'cavern' ? { z0: Math.round(C.len / 3) - 20, z1: Math.round(C.len / 3) + 130 } : null      // Crystal Cavern: a mine tunnel a third of the way down
   if (tunnel) for (let q = tunnel.z0 - 20; q < tunnel.z1 + 30; q++) kap[q] *= .25
   chase = C.lakeAt ? layChase(C) : null
+  herd = C.world === 'iceage' ? layHerd() : null
   // centre line in world space (positive kap = right-hand bend)
   for (let i = 0; i < N; i++) {
     th[i + 1] = th[i] - kap[i]
@@ -490,9 +491,13 @@ function populate(L) {
   { const houses = items.filter(o => o.k === HOUSE && o.z > 160 && o.z < C.len - 60); for (const f of [.22, .52, .82]) { const h = houses[(houses.length * f) | 0]; if (h) h.gold = true } }
   coins = []
   // gold coins are rare: a handful per course, one at a time, each in a different spot every run
+  if (herd) {      // the canyon the herd runs down is kept clear, apart from things small enough to roll over
+    items = items.filter(o => o.z < herd.z0 - 6 || o.z > herd.z1 + 6 || (abs(o.x) < 13 && [SNOWMAN, DEER, BOOST].includes(o.k)) || abs(o.x) > 34); lava = lava.filter(l => l.z < herd.z0 - 20 || l.z > herd.z1 + 10)
+    items.push({ z: herd.zb - 58, x: 6, k: BOOST, i: 9900, n: 0, dir: 1 }); items.sort((a, b) => a.z - b.z) }
   if (chase) {      // the breaking ice has a course of its own: nothing else is left standing on it
     const inside = z => z > chase.z0 - 14 && z < chase.z1 + 12
-    items = items.filter(o => !inside(o.z) || abs(o.x) > 17); lava = lava.filter(l => !inside(l.z))
+    items = items.filter(o => !inside(o.z) || (abs(o.x) > 20 && (o.k === LODGE || o.k === BOAT)));      // boats are the only things that belong out there now
+    lava = lava.filter(l => !inside(l.z))
     for (let i = chase.z0 - 12; i < chase.z1 + 4; i++) snW[i] = 0
     chase.floes.forEach((f, i) => { if (f.path && f.r > 1 && f.r % 3 === 1) items.push({ z: f.z, x: f.x, k: f.r % 2 ? PENGUIN : BOOST, i: 9000 + i, n: 0, dir: 1 }) })
     items.sort((a, b) => a.z - b.z) }
@@ -587,6 +592,7 @@ function populate(L) {
   }
   if (C.aval) { trees = trees.filter(q => !crevs.some(g => g.river && q.z > g.z - 3 && q.z < g.z + g.L + 3))      // nothing grows in the river
     const sides = items.filter(o => abs(o.x) > 9 && ([HOUSE, SHOP, LODGE, TENT].includes(o.k) || o.crag) && o.z < cityAt); trees = trees.filter(q => abs(q.x) > 27 || !sides.some(o => abs(o.z - q.z) < HALF[o.k] + (o.village ? 7 : o.crag ? 5 : 3) && abs(o.x - q.x) < HALF[o.k] + (o.village ? 7 : o.crag ? 5 : 3))) }      // a clearing round every cabin
+  if (herd) trees = trees.filter(q => q.z < herd.z0 - 4 || q.z > herd.z1 + 4 || abs(q.x) > 34)
   treeFirst = treeBack = 0
 }
 
@@ -1088,6 +1094,7 @@ function buildWorld() {
   }
   buildTunnel()
   buildChase()
+  buildHerd()
   if (eagleGroup) { scene.remove(eagleGroup); eagleGroup = null } eagles = []; floes = []; bankRocks = []; river = null
   for (const g of crevs) if (g.river) { eagleGroup ||= new THREE.Group(); scene.add(eagleGroup)
     eagleGeo ||= { body: merge([['box', .5, .45, 1.3, 0, 0, 0, '#5b3a20'], ['box', .42, .42, .45, 0, .12, .8, '#f4f1e8'], ['cone', .16, .34, .16, 0, .04, 1.12, '#f2b21c'], ['box', .7, .08, .5, 0, 0, -.85, '#f4f1e8']]), wing: merge([['box', 1.9, .09, .8, .95, 0, 0, '#4a2e18'], ['box', .7, .07, .6, 2.1, 0, -.05, '#3a2413']]) }
@@ -1477,7 +1484,7 @@ function toyFor(o) {
 // 3D character models (.glb): rigged, with a walk loop, built from separate parts that fly apart when smashed.
 // They load in the background; until one arrives (or if it never does) the painted picture stands in.
 const MODELS = { bear: { scale: 2 }, deer: { scale: 2.1 }, goat: { scale: 2 }, yeti: { scale: 2.5 }, reindeer: { scale: 2.6, join: true },
-  snowman: { scale: 2.5 }, toypenguin: { scale: 3.1, join: true }, hpenguin: { scale: 3.1 }, seal: { scale: 2.5 }, mammoth: { scale: 1.9 }, sabre: { scale: 2.5 }, ski0: { scale: 1.9 }, ski1: { scale: 1.9 }, ski2: { scale: 1.9 }, elf: { scale: 1.55, clip: 'walk' },
+  snowman: { scale: 2.5 }, toypenguin: { scale: 3.1, join: true }, hpenguin: { scale: 3.1 }, seal: { scale: 2.5 }, mammoth: { scale: 1.9 }, bull: { scale: 1, clip: 'charge', join: true }, ribs: { scale: 4.6, still: true }, beast: { scale: 1, clip: 'leap', join: true }, sabre: { scale: 2.5 }, ski0: { scale: 1.9 }, ski1: { scale: 1.9 }, ski2: { scale: 1.9 }, elf: { scale: 1.55, clip: 'walk' },
   duck: { scale: 4, join: true }, ragdoll: { scale: 1.8, join: true }, teddy: { scale: 1.7, join: true }, jack: { scale: 1.9, join: true }, horse: { scale: 2.4, join: true }, rover: { scale: 1.7 }, bat: { scale: 2.6 }, santa: { scale: 11 }, robot: { scale: 8.7 },
   bus: { scale: 2.02 }, tent: { scale: 1.12 }, tent1: { scale: 1.12 }, sled0: { scale: 1.18 }, sled1: { scale: 1.85 }, car0: { scale: 1.85 }, car1: { scale: 1.59 }, car2: { scale: 1.46 }, car3: { scale: 2.38 }, car4: { scale: 1.72 }, tank: { scale: 2.81 }, sleigh: { scale: 2.4, clip: 'fly' }, icicles: { scale: 1, still: true }, benchdrum: { scale: 2.2, clip: 'work', lift: .66, join: true }, benchhorse: { scale: 2, clip: 'work', lift: .66, join: true }, benchtrain: { scale: 1.9, clip: 'work', lift: .66, join: true }, benchrobot: { scale: 2, clip: 'work', lift: .66, join: true }, benchgift: { scale: 2, clip: 'work', lift: .66, join: true }, claw: { scale: 1 }, log0: { scale: 3.2, still: true, join: true }, log1: { scale: 3.2, still: true, join: true }, log2: { scale: 3.2, still: true, join: true }, spire: { scale: 3, still: true, join: true }, floe0: { scale: 2.3, still: true, join: true }, floe1: { scale: 2.3, still: true, join: true }, floe2: { scale: 2.3, still: true, join: true }, bankrock: { scale: 3.4, still: true, join: true }, torch: { scale: 3.4, still: true, join: true }, arch: { scale: 3.3, still: true, join: true }, buffer: { scale: 3, still: true, join: true }, ridecart: { scale: 2.7, still: true, join: true }, eagle: { scale: 2.4, clip: 'fly' }, eagledazed: { scale: 3, clip: 'stunned' }, boulder0: { scale: 3, still: true, join: true }, boulder1: { scale: 3.3, still: true, join: true }, boulder2: { scale: 3.4, still: true, join: true }, ledge: { scale: 3.4, still: true, join: true, lift: .47 }, crag: { scale: 4.6, still: true, join: true, lift: 1 }, icewall: { scale: 3.2, still: true, join: true, file: 'icewall2' }, pine: { scale: 2.6, clip: 'tumble', join: true }, village: { scale: 3, still: true, join: true }, jetty: { scale: 3, still: true, join: true }, fish: { scale: 2.6, clip: 'jump', join: true }, goal: { scale: 2.2, still: true, join: true }, stone: { scale: 2.6, still: true, join: true }, skater: { scale: 1.9, clip: 'skate', join: true }, walker: { scale: 1.9, clip: 'walk', join: true }, fisher: { scale: 1.9, clip: 'fish', join: true }, icebreaker: { scale: 2.6, clip: 'bob', join: true }, hut0: { scale: 2.1, still: true, lift: 1.1, join: true }, hut1: { scale: 2.1, still: true, lift: 1.1, join: true }, sling: { scale: 1, still: true }, slingpad: { scale: 3, still: true, file: 'sling' }, santaseat: { scale: .8, clip: 'drive' }, popcorn: { scale: 1.47 }, boat: { scale: 2.61 }, minecart: { scale: 3.24 }, sat: { scale: 2.06 }, gondola: { scale: 1.7 }, lift: { scale: 2.5, clip: 'sway' }, train: { scale: 0.97, join: true } }
 const TOY_MODEL = { 'n-train': 'train', 'n-duck': 'duck', 'n-bear': 'teddy', 'n-jack': 'jack', 'n-horse': 'horse', doll: 'ragdoll', penguin: 'toypenguin' }
@@ -2255,7 +2262,7 @@ function finish() {
 // a heading only uses its picture once that picture has arrived, and otherwise shows as ordinary text, so nothing ever waits on an image.
 const HEADING = { 'PAUSED': 'paused', 'MELTED!': 'melted', 'COURSE CLEAR!': 'clear', 'WIPED OUT!': 'wipedout', 'BURIED!': 'buried',
   '1ST PLACE!': 'place1', '2ND PLACE!': 'place2', '3RD PLACE!': 'place3', '4TH PLACE!': 'place4', '5TH PLACE!': 'place5', '6TH PLACE!': 'place6',
-  'WHITE GROWS · GRAY MELTS': 'whitegrows', 'CLIFFS AHEAD · LAND ON POWDER': 'cliffs', 'STAY ON THE RIDGE!': 'ridge', 'OUTRUN THE AVALANCHE!': 'avalanche', 'RIDE THE AVALANCHE!': 'avalanche2', 'CLIFF!  LAND ON THE POWDER': 'cliff', 'MINE CART!  TAP TO JUMP': 'minecart', 'END OF THE LINE!': 'endline', 'THE PLUNGE!  HOLD ON': 'plunge', 'RIVER JUMP!  HIT THE EAGLES': 'riverjump', 'RACE!  CATCH THE SNOWMOBILES': 'race',
+  'WHITE GROWS · GRAY MELTS': 'whitegrows', 'STAMPEDE!': 'stampede', 'CLIFFS AHEAD · LAND ON POWDER': 'cliffs', 'STAY ON THE RIDGE!': 'ridge', 'OUTRUN THE AVALANCHE!': 'avalanche', 'RIDE THE AVALANCHE!': 'avalanche2', 'CLIFF!  LAND ON THE POWDER': 'cliff', 'MINE CART!  TAP TO JUMP': 'minecart', 'END OF THE LINE!': 'endline', 'THE PLUNGE!  HOLD ON': 'plunge', 'RIVER JUMP!  HIT THE EAGLES': 'riverjump', 'RACE!  CATCH THE SNOWMOBILES': 'race',
   'DODGE THE REINDEER AND SANTA!': 'reindeer', 'WATCH FOR LAVA!': 'lava', 'WATCH THE SKI LIFTS!': 'skilifts', 'MIND THE OPEN WATER!': 'openwater', 'INTO THE CAVERN!': 'cavern',
   'WELCOME TO THE ICE AGE!': 'iceage', 'GOLD RUSH!  3X POINTS': 'goldrush', 'SMASH THE TOYS!': 'smashtoys', 'FACTORY FLOOR!': 'factoryfloor', 'BACK ON THE BELT!': 'backbelt', 'FIRE!': 'fire', 'SCOOPED!': 'scooped', 'THE SNOW BOWL': 'snowbowl', 'RAM SANTA!': 'ramsanta', 'SANTA ROARS!': 'santaroars', 'WATCH THE JAWS!': 'jaws', 'SNOW AND TOYS MAKE YOU GROW': 'snowtoys', 'BOSS: TIN ROBOT!': 'bossrobot', 'FINAL BOSS: SANTA!': 'bosssanta', 'WORKSHOP WRECKED!': 'wrecked', 'GROW BIG · FLATTEN DOWNTOWN!': 'downtown', 'ALL THE FUN OF THE FAIR!': 'fair', 'LOW GRAVITY!  HOLD ON': 'lowgravity' }
 const headingArt = {}
@@ -2714,10 +2721,11 @@ function update(dt) {
   deep = pipe || world === 'shop' ? 0 : C.aval ? (chAt(dist) > 0 || dist > cityAt - 40 ? 0 : clamp((abs(x) - 14) / 3, 0, 1)) : clamp((abs(x) - roadW) / 3, 0, 1)     // 0 on the road, 1 out in the deep snow
   const prog = C.aval ? clamp(dist / C.len, 0, 1) : 0, ch = C.aval ? chAt(dist) : 0
   if (ch > .3 && !update.chute) { update.chute = 1; if (plunge) { loadClip('eagle', 'sfx-eaglecry.mp3'); loadClip('eagle2', 'sfx-eaglecry2-t.mp3'); loadClip('squawk', 'sfx-squawk-t.mp3') } tell(plunge && dist > plunge.z - 5 && dist < plunge.end ? 'THE PLUNGE!  HOLD ON' : 'ICE CHUTE!  HOLD ON', 1.6); sfx.whoosh() } else if (ch === 0 && update.chute) update.chute = 0
+  if (herd) edge = 21 - 8 * clamp((dist - herd.z0 + 24) / 24, 0, 1) * (1 - clamp((dist - herd.z1) / 24, 0, 1))      // the canyon walls
   if (chase) edge = 21 - 10.4 * clamp((dist - chase.z0 + 30) / 26, 0, 1) * (1 - clamp((dist - chase.z1) / 25, 0, 1))      // solid ice hems the broken stretch in on both sides
   if (tunnel) edge = 21 - 12.5 * clamp((dist - tunnel.z0 + 60) / 50, 0, 1) * (1 - clamp((dist - tunnel.z1) / 25, 0, 1))      // the walls close in for the tunnel
   if (C.aval) edge = 19 + 11 * clamp((dist - cityAt + 90) / 70, 0, 1)      // forest hems the slope in; it opens out where the city begins
-  const target = (min(pipe ? 46 : C.aval ? 54 + 32 * prog + 12 * ch : C.coaster ? 60 : 36, (pipe ? 19 : 11) + grade * 95 + s + level * .4 + (C.aval ? 30 + 30 * prog + 12 * ch : 0) + (lakeAt && dist > lakeAt ? 9 : 0) + (chase && dist > chase.z0 && dist < chase.z1 ? 7 : 0)) + (boost > 0 ? 9 : 0)) * (1 - (1 - DEEP_DRAG) * deep)
+  const target = (min(pipe ? 46 : C.aval ? 54 + 32 * prog + 12 * ch : C.coaster ? 60 : 36, (pipe ? 19 : 11) + grade * 95 + s + level * .4 + (C.aval ? 30 + 30 * prog + 12 * ch : 0) + (lakeAt && dist > lakeAt ? 9 : 0) + (chase && dist > chase.z0 && dist < chase.z1 ? 7 : 0) + (herd && dist > herd.z0 && dist < herd.z1 ? 6 : 0)) + (boost > 0 ? 9 : 0)) * (1 - (1 - DEEP_DRAG) * deep)
   const bowlV = bowlOn() ? clamp(Math.sqrt(max(0, 26 * 26 - 40 * bowlBank(x * bowl.inS))), 10, 44) + (boost > 0 ? 9 : 0) : 0      // in the bowl, height is speed: down the dish it races, up the wall it labours
   speed += ((bowlV || target) - speed) * (1 - exp(-dt * (boost > 0 ? 3 : bowlV ? (air > 0 ? 0 : bowlV < speed ? .55 : 2.6) : target < speed ? (C.coaster ? .7 : 1.8) : C.coaster && grade > .2 ? 2.4 : .9)))      // a coaster drop picks up speed fast
   // bends throw the ball to the outside: steer into them
@@ -2877,6 +2885,7 @@ function update(dt) {
     if (random() < .6) { pos(dist, x, vec).y += rb * .4; cloud(vec, 2, rb, 4, 1.2 + rb) }      // steam
   }
   if (chase) chaseStep(dt, rb)
+  if (herd) herdStep(dt, rb)
   if (tunnel && !cartRun && air > .3) for (const o of items) if (o.ride && abs(o.z - dist) < 4 + speed * dt && abs(o.x - x) < 4.6 + rb) { startCart(o); return }      // landed a jump on a mine cart: off down the side line
   for (const e of eagles) { if (e.hit || air <= .3 || abs(e.z - dist) > 2.5 + rb * .6 || abs(e.x0 + sin(clock * .8 + e.ph) * 1.5 - x) > 1.8 + rb) continue      // flying through the eagles over the river
     e.hit = true; e.side = e.x0 + sin(clock * .8 + e.ph) * 1.5 > x ? 1 : -1; const gain = 1500 * (rush > 0 ? 3 : 1); score += gain; smashed++; feed('EAGLE', gain); shake = max(shake, .25); sfx.swish?.(); sfx.clip('squawk', 1.5); e.m.getWorldPosition(vec); cloud(vec, 6, 1, 4, 1.2); if (notice < .2) tell('EAGLE STRIKE!', .9) }
@@ -3137,10 +3146,83 @@ function railAt(r, s) { s = clamp(s, 0, r.len); let lo = 0, hi = r.n - 1; while 
 function railSeg(r, X) { X = clamp(X, r.x0, r.x1); let lo = 0, hi = r.n - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (r.p[m * 2] <= X) lo = m; else hi = m - 1 } return lo }      // only for rails that never double back
 function railY(r, X) { X = clamp(X, r.x0, r.x1); const i = railSeg(r, X), p = r.p, f = (X - p[i * 2]) / (p[i * 2 + 2] - p[i * 2] || 1); return p[i * 2 + 1] + (p[i * 2 + 3] - p[i * 2 + 1]) * f }
 function railS(r, X) { X = clamp(X, r.x0, r.x1); const i = railSeg(r, X), p = r.p, f = (X - p[i * 2]) / (p[i * 2 + 2] - p[i * 2] || 1); return r.L[i] + (r.L[i + 1] - r.L[i]) * f }
+// ---------- Mammoth Valley: the stampede ----------
+// The herd comes up from behind, in waves. Each animal's shadow reaches past the ball first, so there is time to get out of its way.
+// Anything smaller than the ball can be bowled over; anything bigger throws the ball aside. At the end their leader turns round and charges.
+var herd, herdGroup
+function layHerd() {
+  const z0 = 880, z1 = 1420, W = [[46, 1.3], [96, 1.9], [146, 1.3, 1.3], [206, 2.7], [262, 1.9, 1.3], [306, 1.3, 1.9], [350, 2.7, 1.3]], B = []
+  W.forEach(([at, a, b], i) => { B.push({ at: z0 + at, sc: a, aim: true, side: i % 2 ? 1 : -1 }); if (b) B.push({ at: z0 + at + 5, sc: b, aim: false, side: i % 2 ? 1 : -1 }) })
+  for (let q = z0 - 20; q < z1 + 20; q++) kap[q] *= .35
+  return { z0, z1, zb: z1 - 48, beasts: B, pool: [], arches: [z0 + 178, z0 + 334].map(z => ({ z, m: null, bones: [] })), boss: { on: 0, z: 0, x: 0, t: 0 }, on: 0, cool: 0, rum: 0, col: 0 }
+}
+function buildHerd() {
+  if (herdGroup) { scene.remove(herdGroup); herdGroup = null }
+  if (!herd) return
+  const h = herd, G = herdGroup = new THREE.Group(), e = new THREE.Vector3(); scene.add(G)
+  const P = [], U = [], I = [], K = []      // canyon walls, rough along the top and leaning back a little
+  for (const sd of [-1, 1]) { let k = 0; for (let z = h.z0 - 30; z <= h.z1 + 24; z += 6, k++) { const end = min(1, (z - h.z0 + 30) / 40, (h.z1 + 24 - z) / 30), tall = max(0, end) * (15 + 6 * rnd(z * 1.3 + sd)); let j = 0
+      for (const [lat, up, v, c] of [[17.5, -1.5, 0, .62], [18.6, .42, .5, .9], [20.5 + 1.5 * rnd(z + sd), 1, 1.05, 1.06], [30, 1.02, 1.6, 1.5]]) { pos(z, sd * (lat + (j ? (rnd(z * 2.1 + j * 7 + sd) - .5) * 1.6 : 0)), e); P.push(e.x, e.y + (up < 0 ? up : up * tall), e.z); U.push(z / 24, v * .95); K.push(c, c, c * 1.04); j++ }
+      if (k) for (let q = 0; q < 3; q++) { const b = P.length / 3 - 8 + q; I.push(b, b + 4, b + 1, b + 1, b + 4, b + 5) } } }
+  const I2 = I.filter((v, i) => { const t = (i / 3 | 0) * 3; return max(I[t], I[t + 1], I[t + 2]) - min(I[t], I[t + 1], I[t + 2]) < 6 })
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); g.setIndex(I2)
+  const wall = new THREE.MeshBasicMaterial({ color: 0x9a6a4c, vertexColors: true, side: THREE.DoubleSide }), wm = new THREE.Mesh(g, wall); wm.frustumCulled = false; G.add(wm)
+  art('tex-canyon.jpg', t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; wall.map = t; wall.color.set(0xffffff); wall.needsUpdate = true }, true)
+  h.shadows = [0, 1, 2, 3].map(() => { const q = new THREE.Mesh(new THREE.CircleGeometry(1, 20).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0x1a1424, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -10 })); q.visible = false; q.frustumCulled = false; G.add(q); return q })
+  h.dust = [0, 1, 2].map(() => { const q = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, opacity: 0 })); q.visible = false; q.center.set(.5, .06); G.add(q); return q })
+  art('tex-dustwall.png', t => { for (const q of h.dust) { q.material.map = t; q.material.needsUpdate = true } })
+}
+function herdBreak(h, a, b, vx) { if (b.hit) return; b.hit = 1; b.v = new THREE.Vector3(vx + (rnd(b.m.id) - .5) * 5, 2.5 + rnd(b.m.id * 3) * 3.5, 3 + rnd(b.m.id * 7) * 5); b.w = new THREE.Vector3(rnd(b.m.id * 2) * 7 - 3.5, rnd(b.m.id * 5) * 7 - 3.5, rnd(b.m.id * 9) * 8 - 4) }
+function herdStep(dt, rb) {
+  const h = herd; if (dist < h.z0 - 40 || dist > h.z1 + 60) return
+  if (!h.on) { h.on = 1; h.F = clamp(s / 3.6, .8, 1.75); for (const b of h.beasts) b.sc *= h.F; tell('STAMPEDE!', 2); sfx.roar(); shake = max(shake, .5); thump(34, .9, 1) }
+  h.cool -= dt; h.rum -= dt; if (h.rum < 0 && dist < h.z1) { h.rum = .34; thump(42 + 10 * rnd(clock * 9), .3, .16); if (h.pool.some(q => q.b && abs(q.b.z - dist) < 26)) shake = max(shake, .13) }      // hooves
+  for (const b of h.beasts) {
+    if (!b.on) { if (dist < b.at) continue; b.on = 1; b.z = dist - 30; b.x = clamp(b.aim ? x : (h.lastX || 0) + (abs((h.lastX || 0) + b.side * 9.5) > 11.5 ? -b.side : b.side) * 9.5, -11.5, 11.5); if (b.aim) h.lastX = b.x; b.ph = rnd(b.at) * .7 }
+    if (b.gone) continue
+    const d = b.z - dist; if (b.down) { b.down += dt; b.z += b.v * dt; b.v *= exp(-dt * 2); b.x += b.vx * dt; b.vx *= exp(-dt * 1.5); if (b.down > 2.2 || d < -25) b.gone = 1; continue }
+    b.z += (speed + (d < 12 ? 14 : 14 + (d - 12) * .6)) * dt; if (d > 120 || b.z > h.zb + 6) { b.gone = 1; continue }
+    if (random() < dt * 14 && d > -8 && d < 60) { pos(b.z - 2, b.x, vec).y += .5; cloud(vec, 1, 1.5, 2, 2) }
+    if (h.cool <= 0 && air < b.sc * 2.4 && abs(d) < 1.7 * b.sc + rb * .6 && abs(b.x - x) < b.sc * .95 + rb * .62) { const away = sign(b.x - x) || 1
+      if (rb * 2 > b.sc * 2.6 * (boost > 0 ? .75 : 1)) { b.down = .01; b.v = speed + 9; b.vx = away * 13; const gain = Math.round(b.sc / h.F * 1500 / 50) * 50; score += gain; smashed++; feed(b.sc > 2.4 * h.F ? 'BIG MAMMOTH' : 'MAMMOTH BOWLED OVER', gain); shake = max(shake, .4); sfx.bonk(); thump(50, .7, .3); pos(b.z, b.x, vec).y += 2; cloud(vec, 14, 3, 5, 2.2); h.cool = .25 }
+      else { h.cool = 1; v = -away * 13; s = max(.5, s * .88); speed *= .8; air = .01; vz = 8; airTime = airMax = 0; cliffJump = false; combo = 0; shake = max(shake, .5); flashScreen('#ff465a', .3); sfx.bonk(); tell('TRAMPLED!', 1) } } }
+  for (const a of h.arches) for (const b of a.bones) { if (b.hit) continue; const d = b.z - dist      // the bones: the ball smashes any rib it touches, and the herd brings down the rest
+    if (abs(d) < 1.4 + rb * .5 && b.rib && abs(x) > 8.4 - rb * .8 && sign(x) === sign(b.x)) { herdBreak(h, a, b, sign(b.x) * 2); score += 500; feed('GIANT RIB', 500); sfx.wood?.(true); shake = max(shake, .25) }
+    else if (d < 9 && h.beasts.some(q => q.on && !q.gone && abs(q.z - b.z) < 4 && q.sc > 1.5) || d < -2) herdBreak(h, a, b, sign(b.x) * 1.2) }
+  // the leader: he has turned to face the ball, trumpets out of the dust, then comes
+  const B = h.boss; if (!B.on && dist > h.zb - 84) { B.on = 1; B.z = h.zb; B.x = clamp(x, -8, 8) * .5; B.t0 = clock; tell('BOOST INTO HIM!', 1.6); sfx.roar(); shake = max(shake, .4) }
+  if (B.on === 1) { B.t = clock - B.t0; const d = B.z - dist; if (B.t > .75) B.z -= 13 * dt; if (d > 24) B.x += clamp(x - B.x, -7 * dt, 7 * dt)
+    if (abs(d) < 4.4 * h.F + rb * .5 && abs(B.x - x) < 2.6 * h.F + rb * .6 && air < 7) { B.on = 2; B.t0 = clock
+      if (boost > 0) { score += 12000; smashed++; feed('TOPPLED THE LEADER', 12000); tell('TOPPLED!', 1.5); flashScreen('#ffffff', .4); shake = .8; B.fall = 1; sfx.roar(); thump(34, 1, .6) }
+      else { B.on = 3; v = (sign(x - B.x) || 1) * 14; s = max(.5, s * .8); speed *= .6; air = .01; vz = 14; airTime = airMax = 0; cliffJump = false; combo = 0; shake = .7; flashScreen('#ff465a', .35); sfx.bonk(); tell('TUSKED!', 1.3) } pos(B.z, B.x, vec).y += 3; cloud(vec, 22, 5, 6, 2.6) }
+    else if (d < -7) { B.on = 3; score += 5000; feed('DODGED THE LEADER', 5000); sfx.whoosh() } }
+}
+function herdDraw(dt) {
+  const h = herd; if (!herdGroup) return; const near = dist > h.z0 - 330 && dist < h.z1 + 90; herdGroup.visible = near; if (!near) return
+  const run = state === 'play' ? dt : 0
+  if (dist > h.z0 - 260 && h.pool.length < 5) { const m = modelFor({ k: 'bull' }); if (m) { const u = m.userData, mx = u.mixer ||= new THREE.AnimationMixer(m), tone = [1, .82, 1.12, .92, 1][h.pool.length]; mx.stopAllAction(); u.acts = {}; for (const c of u.model.clips) u.acts[c.name] = mx.clipAction(c)
+      m.traverse(q => { q.frustumCulled = false; if (q.isMesh) { q.material = q.material.clone(); q.material.color.multiplyScalar(tone) } }); m.visible = false; herdGroup.add(m); h.pool.push({ m, b: null, act: '' }) } }      // four for the herd, and the last one kept for their leader
+  for (const a of h.arches) if (!a.m && dist > a.z - 300) { const m = modelFor({ k: 'ribs' }); if (!m) break; pos(a.z, 0, m.position); m.rotation.y = headingAt(a.z); m.traverse(q => { q.frustumCulled = false }); herdGroup.add(m); a.m = m; m.updateMatrixWorld(true)
+      m.traverse(q => { if (!q.isMesh) return; q.geometry.computeBoundingBox(); const c = q.geometry.boundingBox.getCenter(new THREE.Vector3()).applyMatrix4(q.matrix); a.bones.push({ m: q, rib: /Rib/i.test(q.name), x: c.x * 4.6, z: a.z + c.z * 4.6, hit: 0 }) }) }
+  for (const a of h.arches) if (a.m) { a.m.visible = a.z > dist - 45; for (const b of a.bones) if (b.hit && a.m.visible) { b.v.y -= 9 * run; b.m.position.addScaledVector(b.v, run); b.m.rotation.x += b.w.x * run; b.m.rotation.y += b.w.y * run; b.m.rotation.z += b.w.z * run } }
+  const play = (q, name, t, once) => { const A = q.m.userData.acts; if (!A[name]) return; if (q.act !== name) { q.m.userData.mixer.stopAllAction(); A[name].reset().play(); q.act = name } A[name].time = once ? min(t, A[name].getClip().duration - .02) : t % A[name].getClip().duration; q.m.userData.mixer.update(0) }
+  const set = (q, z, lat, sc, turn) => { q.m.visible = true; pos(z, lat, q.m.position).y += bank(lat, z); q.m.rotation.set(0, headingAt(z) + turn, 0); q.m.scale.setScalar(sc) }
+  h.pool.forEach((q, i) => { if (i < 4) { if (q.b && (q.b.gone || !h.beasts.includes(q.b))) q.b = null; if (!q.b) q.b = h.beasts.find(b => b.on && !b.gone && !h.pool.some(o => o.b === b)) || null
+      const b = q.b, sh = h.shadows[i]; q.m.visible = sh.visible = false; if (!b) return; const d = b.z - dist
+      if (d > -7 || b.down) { set(q, b.z, b.x, b.sc, 0); if (b.down) { play(q, 'stumble', b.down, true); q.m.rotation.z = -sign(b.vx || 1) * min(1.35, b.down * 3.4); q.m.position.y += max(0, sin(min(1, b.down * 1.5) * PI)) * 2.4 + .8 * min(1, b.down * 3) } else play(q, 'charge', clock * 1.25 + b.ph) }
+      if (!b.down && d < 6) { const L = clamp((d + 34) / 26, .1, 1); sh.visible = true; pos(max(b.z + 6 * b.sc, dist + 3 + 7 * L), b.x, sh.position).y += bank(b.x, b.z) + .4; sh.rotation.y = headingAt(b.z); sh.scale.set(b.sc * 1.5, 1, b.sc * 4.4 * L); sh.material.opacity = .62 * L * clamp((6 - d) / 5, 0, 1) } } })
+  const B = h.boss, q = h.pool[4]; if (q) { q.m.visible = false; if (B.on) { const t = clock - B.t0; if (!(B.on === 2 && t > 2.4) && B.z > dist - 14) { set(q, B.z, B.x, 2.8 * (h.F || 1), PI); if (B.on === 1) play(q, B.t < .75 ? 'trumpet' : 'charge', B.t < .75 ? B.t * 1.5 : clock * 1.3, B.t < .75); else if (B.fall) { play(q, 'stumble', t, true); q.m.rotation.z = min(1.4, t * 3); q.m.position.y += 1.2 * min(1, t * 3) } else play(q, 'charge', clock * 1.3) } } }
+  // dust: rolling along both walls beside the ball, closing in when it slows, and a bank of it ahead that the leader comes out of
+  const on = dist > h.z0 && dist < h.z1 - 6, slow2 = clamp((34 - speed) / 16, 0, 1)
+  h.dust.forEach((d, i) => { const O = d.material; if (i < 2) { O.opacity += ((on ? .78 : 0) - O.opacity) * min(1, dt * 3); const sd = i ? 1 : -1, lat = sd * (15.5 - 4 * slow2 + sin(clock * 3 + i) * .7); pos(dist + 1 + sin(clock * 2 + i * 2) * 1.5, lat, d.position); d.position.y += -.6 + sin(clock * 6 + i) * .25; const w = 14 + sin(clock * 4 + i * 3); d.scale.set(w, w * .31, 1) }
+    else { const k = h.zb + 3 - dist; O.opacity = clamp((170 - k) / 60, 0, 1) * clamp((k - 6) / 24, 0, 1); pos(h.zb + 3, 0, d.position); d.position.y -= .8; const w = 40 + 2 * sin(clock * 2.4); d.scale.set(w, w * .33, 1) }
+    d.visible = O.opacity > .02 && !!O.map })
+}
 // ---------- Frozen Harbor: the ice breaks up, and something very large is swimming under it ----------
 // The stretch is rows of floes, three lanes wide. One unbroken path always runs through them, never more than one lane over at a time; the rest is open water.
 // The beast strikes at set places, at whatever lane the ball is in when its shadow turns: every floe round a strike is whole, so there is always room to dodge.
 var chase, chaseGroup, beastArt
+const obj = new THREE.Object3D()
 function layChase(C) {
   const ROW = 22, rows = 20, z0 = C.len - 540, z1 = z0 + ROW * rows, floes = [], strikes = [5, 9, 13, 17]; let lane = 1
   for (let r = 0; r < rows; r++) { const near = strikes.some(q => abs(q - r) <= 1)
@@ -3157,16 +3239,29 @@ function buildChase() {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); return g }
   const add = (g, m) => { const q = new THREE.Mesh(g, m); q.frustumCulled = false; G.add(q); return q }
   const waterMat2 = new THREE.MeshBasicMaterial({ color: 0x123a66, side: THREE.DoubleSide }), iceMat = new THREE.MeshBasicMaterial({ color: 0x9cc8e8, vertexColors: false, side: THREE.DoubleSide }), slabMat = new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide })
-  add(strip(-12, 12, .16, 0, 12), waterMat2); add(strip(-26, -11, .42, 1.6, 15), iceMat); add(strip(11, 26, .42, 1.6, 15), iceMat)
+  // open water from bank to bank, with a torn edge where the solid ice begins; everything between is loose pack ice, all of it moving
+  const lakeY = (z, lat, up) => { pos(z, lat, e); pos(z, 0, vec); return vec.y + up }
+  { const P = [], U = [], I = []; let k = 0; for (let z = c.z0 - 2; z <= c.z1 + 3; z += 6, k++) for (const lat of [-50, 0, 50]) { const y = lakeY(z, lat, .15); P.push(e.x, y, e.z); U.push(lat / 13, z / 13) }
+    for (let r = 1; r < k; r++) for (const q of [0, 1]) { const i = r * 3 + q; I.push(i - 3, i, i - 2, i - 2, i, i + 1) }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); add(g, waterMat2) }
+  const shape = (n, hw, hl, spikes) => { const P = [], U = [], K = [], M = 17, ring = []      // a slab with a splintered outline, blue broken sides, and blades of ice shoved up along its rim
+    for (let i = 0; i < M; i++) { const a = (i + (rnd(n * 17 + i) - .5) * .75) / M * 2 * PI, box = 1 / max(abs(cos(a)) / hw, abs(sin(a)) / hl), w = min(box, 1.12 / Math.hypot(cos(a) / hw, sin(a) / hl)) * (i % 2 ? .9 + .2 * rnd(n * 31 + i) : .7 + .24 * rnd(n * 13 + i)); ring.push([cos(a) * w, sin(a) * w]) }
+    const v = (x, y, z, k) => { P.push(x, y, z); U.push(x / 13 + n * .37, z / 13 + n * .21); K.push(...k) }, S = [.22, .4, .66], S2 = [.4, .66, .9]
+    for (let i = 0; i < M; i++) { const [ax, az] = ring[i], [bx, bz] = ring[(i + 1) % M], t = .96 + .2 * rnd(n * 5 + i), T = [t, t, t]; v(0, .04, 0, [1.1, 1.1, 1.1]); v(bx, 0, bz, T); v(ax, 0, az, T); v(ax, 0, az, S2); v(bx, 0, bz, S2); v(ax * .86, -1.2, az * .9, S); v(bx, 0, bz, S2); v(bx * .86, -1.2, bz * .9, S); v(ax * .86, -1.2, az * .9, S) }
+    for (let q = 0; q < spikes; q++) { const [ex, ez] = ring[floor(rnd(n * 41 + q * 7) * M)], r = .5 + .8 * rnd(n * 3 + q), h = .6 + 1.9 * rnd(n * 11 + q * 5) ** 1.6, cx = ex * .93, cz = ez * .93, tx = cx + ex * .1 * h, tz = cz + ez * .05 * h, tw = rnd(q * 9 + n) * 3; let pr = null
+      for (let i = 0; i <= 4; i++) { const a = tw + i / 4 * 2 * PI, x = cx + cos(a) * r, z = cz + sin(a) * r * .6; if (pr) { const sh = [[.5, .74, .96], [.95, 1.04, 1.14], [.72, .9, 1.06], [.36, .6, .86]][i - 1]; v(pr[0], -.1, pr[1], sh); v(tx, h, tz, [1.16, 1.18, 1.2]); v(x, -.1, z, sh) } pr = [x, z] } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); return g }
+  // loose ice to the sides and brash in the gaps: hundreds of pieces in five batches, only the ones in view worked out each frame
+  const packMat = new THREE.MeshBasicMaterial({ color: 0x86a9cf, vertexColors: true, side: THREE.DoubleSide }); art('tex-crackice.jpg', t => { packMat.map = t; packMat.needsUpdate = true }, true)      // a shade darker than the floes that will hold the ball
+  c.pack = [[0, 5.2, 6.2, 3, 120], [1, 4.2, 5, 2, 120], [2, 6, 4.6, 4, 120], [3, 1.3, 1.6, 1, 170], [4, .8, .7, 0, 170]].map(([n, hw, hl, sp, cap]) => { const m = new THREE.InstancedMesh(shape(n + 60, hw, hl, sp), packMat, cap); m.frustumCulled = false; m.count = 0; G.add(m); return { m, cap, list: [] } })
+  const drop = (n, z, lat, sc, y) => { const y0 = lakeY(z, lat, y); c.pack[n].list.push({ z, x: e.x, y: y0, zz: e.z, sc, t: rnd(z * 3.7 + lat) * 6.28, ph: rnd(z + lat * 5) * 6.28, sp: .5 + rnd(lat * 3 + z) * .9, dr: (rnd(z * 9 + lat) - .5) * 2.4 }) }
+  for (const sd of [-1, 1]) for (let z = c.z0 - 6, r = 0; z < c.z1 + 8; z += 8.6, r++) for (let k = 0; k < 5; k++) { const q = rnd(r * 7.1 + k * 3.3 + sd * 11); if (k === 0 ? q < .08 : q < .16) continue; drop(floor(rnd(r * 2.3 + k * 9 + sd) * 3), z + (rnd(r + k * 17 + sd) - .5) * 5, sd * (15.6 + k * 8.4 + (rnd(r * 3 + k + sd * 5) - .5) * 4.4), .72 + .5 * rnd(r * 5 + k * 2 + sd), .42) }
+  for (let i = 0; i < 520; i++) { const z = c.z0 + rnd(i * 1.37) * (c.z1 - c.z0), lat = (rnd(i * 2.71 + 4) - .5) * 60; if (c.floes.some(f => abs(f.z - z) < 8.5 && abs(f.x - lat) < 2.9)) continue; drop(i % 3 ? 4 : 3, z, lat, .6 + rnd(i * 5.9) * .9, .3) }
+  for (const zz of [c.z0 - 1, c.z1 + 1]) for (let lat = -49, i = 0; lat <= 49; lat += 5.2, i++) drop(i % 3, zz + (rnd(i * 4.7 + zz) - .5) * 6, lat, .7 + .45 * rnd(i * 2.9 + zz), .34)      // the break itself, front and back, is as ragged as the rest
   art('tex-rapids-paint.jpg', t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; waterMat2.map = c.water = t; waterMat2.color.set(0x5b8fb8); waterMat2.needsUpdate = true }, true)
   art('tex-crackice.jpg', t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; iceMat.map = slabMat.map = t; iceMat.color.set(0xffffff); iceMat.needsUpdate = slabMat.needsUpdate = true }, true)
-  const slab = n => { const P = [], U = [], K = [], ring = [], hw = 3.35, hl = c.ROW / 2 - 1.2, M = 14      // a rough-edged slab, pale on top and deep blue down its sides
-    for (let i = 0; i < M; i++) { const a = i / M * 2 * PI, q = 1 / max(abs(cos(a)) / hw, abs(sin(a)) / hl), w = q * (.9 + .1 * rnd(n * 31 + i)); ring.push([cos(a) * w, sin(a) * w]) }
-    const v = (x, y, z, k) => { P.push(x, y, z); U.push(x / 13 + n * .37, z / 13 + n * .21); K.push(...k) }, T = [1.08, 1.08, 1.08], S = [.25, .42, .68]
-    for (let i = 0; i < M; i++) { const [ax, az] = ring[i], [bx, bz] = ring[(i + 1) % M]; v(0, 0, 0, T); v(bx, 0, bz, T); v(ax, 0, az, T); v(ax, 0, az, S); v(bx, 0, bz, S); v(ax * .92, -1.1, az * .95, S); v(bx, 0, bz, S); v(bx * .92, -1.1, bz * .95, S); v(ax * .92, -1.1, az * .95, S) }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); return g }
-  const slabs = [0, 1, 2, 3].map(slab)
-  for (const f of c.floes) { f.m = add(slabs[(f.r * 3 + f.l) % 4], slabMat); f.m.rotation.order = 'YXZ'; pos(f.z, f.x, f.m.position); f.y0 = f.m.position.y += bank(f.x, f.z) + .5; f.m.rotation.y = headingAt(f.z) }
+  const slabs = [0, 1, 2, 3, 4, 5].map(n => shape(n, 4.1, c.ROW / 2 + .9, 2 + n % 2))
+  for (const f of c.floes) { f.m = add(slabs[(f.r * 5 + f.l * 2) % 6], slabMat); f.yaw = (rnd(f.r * 3.3 + f.l * 7) - .5) * .3 + (rnd(f.r + f.l * 9) < .5 ? PI : 0); f.m.rotation.order = 'YXZ'; pos(f.z, f.x, f.m.position); f.y0 = f.m.position.y += bank(f.x, f.z) + .5; f.m.rotation.y = headingAt(f.z) + f.yaw; f.px = f.m.position.x; f.pz = f.m.position.z }
   const sm = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }); c.shadow = add(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2), sm); c.shadow.rotation.order = 'YXZ'; c.shadow.visible = false; c.shadow.renderOrder = 3
   c.ring = add(new THREE.RingGeometry(.8, 1, 28).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0xeafaff, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -10 })); c.ring.visible = false; c.ring.renderOrder = 4
   const spr = f => { const q = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false })); q.visible = false; G.add(q); art(f, t => { q.material.map = t; q.material.needsUpdate = true; q.userData.r = t.image.width / t.image.height }); return q }
@@ -3196,7 +3291,9 @@ function chaseDraw(dt) {
   for (const f of c.floes) { f.m.visible = f.z > dist - 45 && f.z < dist + 260; if (!f.m.visible) continue
     if (f.gone && clock - f.gone > .15) f.sink = 1
     if (f.sink && state === 'play') f.dn = min(6, (f.dn || 0) + dt * (1 + (f.dn || 0) * 3)); f.tv += (-f.tip * 26 - f.tv * 3.2) * dt; f.rv += (-f.rl * 26 - f.rv * 3.2) * dt; f.tip = clamp(f.tip + f.tv * dt, -.5, .5); f.rl = clamp(f.rl + f.rv * dt, -.5, .5)
-    f.m.position.y = f.y0 + sin(time * 1.6 + f.z + f.x) * .07 - (f.dn || 0); f.m.rotation.x = f.tip + sin(time * 1.3 + f.x + f.r) * .012; f.m.rotation.z = f.rl + sin(time * 1.1 + f.r * 2) * .014 }
+    f.m.position.y = f.y0 + sin(time * 1.6 + f.z + f.x) * .13 - (f.dn || 0); f.m.position.x = f.px + sin(time * .7 + f.r * 1.9 + f.l) * .42; f.m.position.z = f.pz + cos(time * .55 + f.r + f.l * 2) * .4; f.m.rotation.y = headingAt(f.z) + f.yaw + sin(time * .5 + f.r * 2.3) * .05; f.m.rotation.x = f.tip + sin(time * 1.3 + f.x + f.r) * .028; f.m.rotation.z = f.rl + sin(time * 1.1 + f.r * 2) * .034 }
+  for (const p of c.pack) { let n = 0; for (const q of p.list) { if (n >= p.cap || q.z < dist - 34 || q.z > dist + 215) continue; const T = time * q.sp, surge = max(0, 1 - abs(q.z - dist) / 26)      // the ball's passing sets the loose ice heaving
+      obj.position.set(q.x + sin(T * .6 + q.ph) * q.dr * .5, q.y + sin(T * 1.7 + q.ph) * (.12 + .3 * surge), q.zz + cos(T * .5 + q.ph) * q.dr * .5); obj.rotation.set(sin(T * 1.3 + q.ph) * (.05 + .1 * surge), q.t + sin(T * .35 + q.ph) * .22, cos(T * 1.1 + q.ph) * (.05 + .1 * surge)); obj.scale.setScalar(q.sc); obj.updateMatrix(); p.m.setMatrixAt(n++, obj.matrix) } p.m.count = n; p.m.instanceMatrix.needsUpdate = true }
   // the shadow weaves about under the ball, then slides ahead and darkens where it means to come up
   const h = c.sh, q = c.strikes.find(q => q.armed && !q.up), on = c.behind && dist < c.z1 && state === 'play'
   if (q) { const k = clamp((clock - q.armed) / .8, 0, 1), e = k * k * (3 - 2 * k); h.z = q.fz + (q.z + 4 - q.fz) * e; h.x = q.fx + (q.x - q.fx) * e; h.a += (.92 - h.a) * min(1, dt * 7); h.w = 9 + 2.5 * k + sin(clock * 22) * .35 * k }
@@ -3204,9 +3301,13 @@ function chaseDraw(dt) {
   c.shadow.visible = h.a > .02 && !!c.shadow.material.map; if (c.shadow.visible) { pos(h.z, h.x, c.shadow.position); c.shadow.position.y += bank(h.x, h.z) + .62; c.shadow.rotation.y = headingAt(h.z) + PI + sin(time * 4) * .12; c.shadow.scale.set(h.w, 1, h.w * 1.59); c.shadow.material.opacity = h.a }
   c.ring.visible = !!q; if (q) { const k = (clock * 2.4) % 1, r = 5.4 - 2.6 * k; pos(q.z + 4, q.x, c.ring.position).y += bank(q.x, q.z) + .66; c.ring.scale.set(r, 1, r * 1.5); c.ring.material.opacity = .35 + .6 * k; if (state === 'play' && random() < .35) { pos(q.z + 4 + (random() - .5) * 8, q.x + (random() - .5) * 6, vec).y += .8; cloud(vec, 1, 1, 3, .9) } }      // white rings closing in on the spot, and water spitting up through the cracks
   const L = c.leap; c.beast.visible = c.burst.visible = false
+  if (!c.real && dist > c.z0 - 300) { const m = modelFor({ k: 'beast' }); if (m) { const u = m.userData; u.mixer ||= new THREE.AnimationMixer(m); u.mixer.stopAllAction(); u.acts = {}; for (const q of u.model.clips) u.acts[q.name.toLowerCase()] = u.mixer.clipAction(q); m.traverse(q => { q.frustumCulled = false; if (q.isMesh && q.material.emissive) q.material.emissive.set(0xb8b8b8) }); m.visible = false; m.rotation.order = 'YXZ'; chaseGroup.add(m); c.real = m } }
+  if (c.real) c.real.visible = false
   if (L) { L.t = clock - L.t0; const T = L.big ? 1.9 : 1.35, W = L.big ? 22 : 15, bz = L.big ? dist + 24 : L.z      // the last leap keeps pace with the flying ball, just ahead of it, so the whole animal is seen
-    if (L.t < T && c.beast.material.map) { const k = L.t / T, b = c.beast, w = W; b.visible = true; pos(bz + k * 3, (L.big ? x - (x > 0 ? 8 : -8) : L.x) + L.dir * (k - .35) * 9, b.position); b.position.y += (L.big ? 0 : -5) + sin(PI * k) * (L.big ? 15 : 11.5); b.scale.set(w * -L.dir * (L.dir > 0 ? -1 : 1), w / (b.userData.r || 1.45), 1); b.center.set(.5, .5); b.material.rotation = (.55 - k * 1.25); b.material.opacity = clamp((1 - k) * 5, 0, 1) * (L.big ? 1 : clamp((L.z + k * 3 - dist - 1) / 7, 0, 1)) }      // it fades as the ball goes by, so it never hides the ball
-    if (L.t < .85 && c.burst.material.map) { const k = L.t / .85, b = c.burst, w = W * (.55 + .75 * Math.sqrt(k)); b.visible = true; pos(L.big ? dist + 12 : L.z + .5, L.x, b.position); b.position.y += .2; b.center.set(.5, .03); b.scale.set(w, w / (b.userData.r || 1.08) * (.4 + 1.1 * sin(PI * min(1, k * .8 + .12))), 1); b.material.opacity = clamp((1 - k) * (L.big ? 1.3 : 2.4), 0, 1) * (L.big ? 1 : clamp((L.z - dist - 1) / 7, 0, 1)) }
+    if (L.t < T && c.real) { const k = L.t / T, m = c.real, up = L.big ? 13 : 10.5, zz = (L.big ? dist + 21 : L.z) + k * 3; if (zz > dist + 1.5) { m.visible = true; pos(zz, (L.big ? x - (x > 0 ? 7.5 : -7.5) : L.x) + L.dir * (k * 12 - 1.5), m.position); m.position.y += (L.big ? -1 : -6) + sin(PI * min(1, k * 1.05)) * up; m.rotation.set(-.2 + k * .95, headingAt(zz) + PI - L.dir * .75, L.dir * (.25 - k * .5)); m.scale.setScalar(L.big ? 3.1 : 2.6)
+      const A = m.userData.acts, a = A.breach || A.leap || Object.values(A)[0]; if (a) { if (!a.isRunning()) a.reset().play(); a.time = min(L.t * (a.getClip().duration / T), a.getClip().duration - .02); m.userData.mixer.update(0) } } }
+    else if (L.t < T && c.beast.material.map) { const k = L.t / T, b = c.beast, w = W; b.visible = true; pos(bz + k * 3, (L.big ? x - (x > 0 ? 8 : -8) : L.x) + L.dir * (k - .35) * 9, b.position); b.position.y += (L.big ? 0 : -5) + sin(PI * k) * (L.big ? 15 : 11.5); b.scale.set(w * -L.dir * (L.dir > 0 ? -1 : 1), w / (b.userData.r || 1.45), 1); b.center.set(.5, .5); b.material.rotation = (.55 - k * 1.25); b.material.opacity = clamp((1 - k) * 5, 0, 1) * (L.big ? 1 : clamp((L.z + k * 3 - dist - 1) / 7, 0, 1)) }      // it fades as the ball goes by, so it never hides the ball
+    if (L.t < .85 && c.burst.material.map) { const k = L.t / .85, b = c.burst, w = W * (.55 + .75 * Math.sqrt(k)); b.visible = true; pos(L.big ? dist + 27 : L.z + .5, L.x, b.position); b.position.y += .2; b.center.set(.5, .03); b.scale.set(w, w / (b.userData.r || 1.08) * (.4 + 1.1 * sin(PI * min(1, k * .8 + .12))), 1); b.material.opacity = clamp((1 - k) * (L.big ? 1.3 : 2.4), 0, 1) * (L.big ? 1 : clamp((L.z - dist - 1) / 7, 0, 1)) }
     if (L.t > T) c.leap = null }
 }
 function startCart(o) {
@@ -3429,6 +3530,7 @@ function draw(dt) {
     shadow.position.copy(ball.position).setY(bowl.floor + .2) }
 
   if (chase) chaseDraw(dt)
+  if (herd) herdDraw(dt)
   if (lakeAt) for (const o of live) if (o.slide && o.mesh && !o.bonk && !o.hit) pos(o.z, o.x, o.mesh.position)
   if (lakeAt) for (const l of lava) if (l.fish) { const ph = (time * .7 + l.z * .13) % 4.2, on = ph < 1.4 && abs(l.z - dist) < 170; l.fish.visible = on; if (on) { l.fish.userData.mixer?.setTime(ph); l.fish.position.y = l.fish.userData.y0 + sin(ph / 1.4 * PI) * 1.5; l.fish.rotation.x = (ph / 1.4 - .5) * 1.6 } }      // every few seconds it leaps out of its hole and drops back
   if (world !== 'shop') for (const o of live) { if (o.bonk || !o.mesh || o.z <= 95) continue
@@ -3617,5 +3719,5 @@ function draw(dt) {
 choose(level); mode('home'); loadModels(); requestAnimationFrame(frame)
 window.gameRunning = true
 </script>
-<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 9:40 PM</div></body>
+<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 10:45 PM</div></body>
 </html>

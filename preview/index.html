@@ -378,6 +378,7 @@ function buildTrack(L) {
   herd = C.world === 'iceage' ? layHerd() : null
   works = C.gears ? layGears(C) : null
   tube = C.coil ? layTube(C) : null
+  soda = C.world === 'candy' ? { z: Math.round(C.len * .42), jets: [[0, -4.5], [34, 4.5], [68, 0]].map(([dz, sx]) => ({ z: Math.round(C.len * .42) + dz, x: sx })), used: 0, told: 0 } : null
   // centre line in world space (positive kap = right-hand bend)
   for (let i = 0; i < N; i++) {
     th[i + 1] = th[i] - kap[i]
@@ -493,6 +494,7 @@ function populate(L) {
   { const houses = items.filter(o => o.k === HOUSE && o.z > 160 && o.z < C.len - 60); for (const f of [.22, .52, .82]) { const h = houses[(houses.length * f) | 0]; if (h) h.gold = true } }
   coins = []
   // gold coins are rare: a handful per course, one at a time, each in a different spot every run
+  if (soda) { items = items.filter(o => !soda.jets.some(j => abs(o.z - j.z) < 13)); lava = lava.filter(l => l.z < soda.z - 26 || l.z > soda.z + 170) }      // room to line up a geyser, and somewhere soft to come down
   if (tube) { const inside = z => z > tube.z0 - 14 && z < tube.z1 + 16
     items = items.filter(o => !inside(o.z)); lava = lava.filter(l => !inside(l.z)); for (let i = tube.z0 - 6; i < tube.z1 + 6; i++) snW[i] = 0 }
   if (works) { const inside = z => z > works.z0 - 12 && z < works.z1 + 14
@@ -1108,6 +1110,7 @@ function buildWorld() {
   buildHerd()
   buildGears(LAT)
   buildTube()
+  buildSoda()
   if (eagleGroup) { scene.remove(eagleGroup); eagleGroup = null } eagles = []; floes = []; bankRocks = []; river = null
   for (const g of crevs) if (g.river) { eagleGroup ||= new THREE.Group(); scene.add(eagleGroup)
     eagleGeo ||= { body: merge([['box', .5, .45, 1.3, 0, 0, 0, '#5b3a20'], ['box', .42, .42, .45, 0, .12, .8, '#f4f1e8'], ['cone', .16, .34, .16, 0, .04, 1.12, '#f2b21c'], ['box', .7, .08, .5, 0, 0, -.85, '#f4f1e8']]), wing: merge([['box', 1.9, .09, .8, .95, 0, 0, '#4a2e18'], ['box', .7, .07, .6, 2.1, 0, -.05, '#3a2413']]) }
@@ -2902,6 +2905,8 @@ function update(dt) {
   if (herd) herdStep(dt, rb)
   if (works) gearStep(dt, rb)
   if (tube) tubeStep(dt, rb)
+  if (soda && !soda.used && !cartRun) { if (!soda.told && dist > soda.z - 75) { soda.told = 1; tell('SODA GEYSERS!  ROLL INTO ONE', 1.8) }
+    for (const j of soda.jets) if (abs(j.z - dist) < 2.5 + speed * dt && abs(j.x - x) < 3 + rb * .7) { soda.used = 1; startSky(j); return } }
   if (tunnel && !cartRun && air > .3) for (const o of items) if (o.ride && abs(o.z - dist) < 4 + speed * dt && abs(o.x - x) < 4.6 + rb) { startCart(o); return }      // landed a jump on a mine cart: off down the side line
   for (const e of eagles) { if (e.hit || air <= .3 || abs(e.z - dist) > 2.5 + rb * .6 || abs(e.x0 + sin(clock * .8 + e.ph) * 1.5 - x) > 1.8 + rb) continue      // flying through the eagles over the river
     e.hit = true; e.side = e.x0 + sin(clock * .8 + e.ph) * 1.5 > x ? 1 : -1; const gain = 1500 * (rush > 0 ? 3 : 1); score += gain; smashed++; feed('EAGLE', gain); shake = max(shake, .25); sfx.swish?.(); sfx.clip('squawk', 1.5); e.m.getWorldPosition(vec); cloud(vec, 6, 1, 4, 1.2); if (notice < .2) tell('EAGLE STRIKE!', .9) }
@@ -3447,16 +3452,96 @@ function chaseDraw(dt) {
     if (L.t < 1.1 && c.burst.material.map) { const k = L.t / 1.1, b = c.burst, w = W * (.55 + .75 * Math.sqrt(k)); b.visible = true; pos(L.big ? dist + 27 : L.z + .5, L.x, b.position); b.position.y += .2; b.center.set(.5, .03); b.scale.set(w, w / (b.userData.r || 1.08) * (.4 + 1.1 * sin(PI * min(1, k * .8 + .12))), 1); b.material.opacity = clamp((1 - k) * (L.big ? 1.3 : 2.4), 0, 1) * (L.big ? 1 : clamp((L.z - dist - 1) / 7, 0, 1)) }
     if (L.t > T) c.leap = null }
 }
+// ---------- Candy Cane Land: the soda geyser ----------
+// A geyser throws the ball above the clouds. It bounces by itself from sweet to sweet; the finger only says which way. The soda foams up from below the whole time.
+var soda, sodaGroup
+const skyArt = {}, skyKeys = { l: 0, r: 0 }
+function buildSoda() {
+  if (sodaGroup) { scene.remove(sodaGroup); sodaGroup = null }
+  if (!soda) return
+  const G = sodaGroup = new THREE.Group(); scene.add(G); const pool = new THREE.CircleGeometry(4.4, 24).rotateX(-PI / 2), pm = new THREE.MeshBasicMaterial({ color: 0x9ff0f5, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }), rm = new THREE.MeshBasicMaterial({ color: 0xffffff, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -9 }), rim = new THREE.RingGeometry(4.1, 5.1, 24).rotateX(-PI / 2)
+  for (const j of soda.jets) { for (const [g, m] of [[pool, pm], [rim, rm]]) { const q = new THREE.Mesh(g, m); pos(j.z, j.x, q.position); q.position.y += bank(j.x, j.z) + .3; q.frustumCulled = false; G.add(q) }
+    j.m = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false })); j.m.center.set(.5, .01); pos(j.z, j.x, j.m.position); j.m.position.y += bank(j.x, j.z); j.m.visible = false; G.add(j.m); art('sky-soda.png', t => { j.m.material.map = t; j.m.material.needsUpdate = true; j.ok = 1 }) }
+}
+function sodaDraw() { if (!sodaGroup) return; sodaGroup.visible = dist < soda.z + 90 && dist > soda.z - 330; if (!sodaGroup.visible) return
+  soda.jets.forEach((j, i) => { const up = .86 + .14 * sin(time * 3.1 + i * 2) + .04 * sin(time * 17 + i); j.m.visible = !!j.ok; j.m.scale.set(9.5 + .5 * sin(time * 9 + i), 33 * up, 1); if (state === 'play' && random() < .12 && j.z > dist && j.z < dist + 90) { pos(j.z, j.x, vec).y += 1; cloud(vec, 2, 3, 6, 1.6) } }) }
+function startSky(j) {
+  const dpr = min(2, devicePixelRatio || 1); cartCv.width = innerWidth * dpr; cartCv.height = innerHeight * dpr; cartCv.hidden = false
+  for (const k of ['bg.jpg', 'soda.png', 'mochi.png', 'rollcake.png', 'pancakes.png']) { const id = k.replace(/\..*/, ''); if (!skyArt[id]) { skyArt[id] = new Image(); skyArt[id].src = 'sky-' + k } }
+  const W = 1000 * innerWidth / innerHeight, GOAL = 18000, sweets = [], stars = [], jets = []; let y = 300, px = W / 2, i = 0, seed = (random() * 1e4) | 0
+  const R = k => rnd(seed + i * 7.31 + k * 13.7)
+  while (y < GOAL - 500) { const hard = y / GOAL, kind = i < 2 ? 1 : R(1) < .3 ? 0 : R(1) < .68 ? 1 : 2, w = [150, 185, 150][kind] * (1 - .14 * hard), reach = min(W * .62, 270); let nx = px + (R(2) - .5) * 2 * reach; const m = w / 2 + 8; if (nx < m) nx = 2 * m - nx; if (nx > W - m) nx = 2 * (W - m) - nx; nx = clamp(nx, m, W - m)
+    sweets.push({ x: nx, x0: nx, y, w, kind, mv: i > 6 && R(3) < .22 + .3 * hard ? (R(4) < .5 ? -1 : 1) * (40 + 60 * hard) : 0, sq: 0, sv: 0, gone: 0, ph: R(5) * 6 })
+    if (i > 4 && i % 9 === 5) { const jx = clamp(nx + (nx > W / 2 ? -1 : 1) * W * .34, 60, W - 60); jets.push({ x: jx, y0: y + 40, y1: y + 1150 }); for (let q = 0; q < 7; q++) stars.push({ x: jx, y: y + 190 + q * 135, c: q % 3 }) }
+    if (R(6) < .62) { const n = kind === 0 ? 4 : 2; for (let q = 0; q < n; q++) stars.push({ x: nx + (R(7) - .5) * 50, y: y + 130 + q * 88, c: (i + q) % 3 }) }
+    px = nx; y += [430, 262, 262][kind] * (.8 + .2 * R(8) + .1 * hard); i++ }
+  cartRun = { sky: true, W, GOAL, sweets, stars, jets, x: W / 2, y: -200, vx: 0, vy: 3300, r: 34, sq: 0, sv: 0, roll: 0, camY: 0, foam: -900, t: 0, got: 0, pts: 0, chain: 0, best: 0, lives: 2, end: null, finger: null, fx: [], shk: 6, ok: .6, streak: 0, pop: -9 }
+  state = 'cart'; side = 0; sfx.whoosh(); burst('highpass', 1500, .6, .7, .9); thump(60, .8, .4); tell('SODA BLAST!  SLIDE TO STEER', 2.2)
+}
+addEventListener('keydown', e => { if (e.code === 'ArrowLeft' || e.code === 'KeyA') skyKeys.l = 1; if (e.code === 'ArrowRight' || e.code === 'KeyD') skyKeys.r = 1 }); addEventListener('keyup', e => { if (e.code === 'ArrowLeft' || e.code === 'KeyA') skyKeys.l = 0; if (e.code === 'ArrowRight' || e.code === 'KeyD') skyKeys.r = 0 })
+function skyFizz(c, x, y, n, k) { for (let i = 0; i < n && c.fx.length < 90; i++) c.fx.push({ x: x + (random() - .5) * 50, y, vx: (random() - .5) * 520, vy: (random() - .2) * 620, r: 3 + random() * 8, t: 0, k }) }
+function skyStep(dt) {
+  const c = cartRun; c.t += dt; notice = max(0, notice - dt); if (notice <= 0 && $('info').firstChild) $('info').textContent = ''
+  if (c.end) { c.end.t += dt; if (c.end.t > (c.end.win ? 1.1 : 1)) return exitCart() }
+  const y0 = c.y; c.ok -= dt
+  // left and right: the ball chases the finger, or the arrow keys push it
+  const keys = skyKeys.r - skyKeys.l; if (c.finger != null) c.vx += (clamp((c.finger * c.W - c.x) * 9, -1050, 1050) - c.vx) * (1 - exp(-dt * 13)); else c.vx += (keys * 720 - c.vx) * (1 - exp(-dt * (keys ? 9 : 3)))
+  c.x += c.vx * dt; if (c.x < c.r) { c.x = c.r; c.vx = abs(c.vx) * .5 } else if (c.x > c.W - c.r) { c.x = c.W - c.r; c.vx = -abs(c.vx) * .5 }
+  c.vy -= 4200 * dt; c.y += c.vy * dt; c.roll += c.vx * dt / 34
+  for (const q of c.sweets) { if (q.y < c.camY - 700 || q.y > c.camY + 900) continue; if (q.mv) q.x = clamp(q.x0 + sin(c.t * 1.5 + q.ph) * q.mv, q.w / 2, c.W - q.w / 2); q.sv += (-q.sq * 420 - q.sv * 13) * dt; q.sq = clamp(q.sq + q.sv * dt, -.45, .55); if (q.gone) { q.gone += dt; q.y -= 900 * q.gone * dt }
+    if (!q.gone && !c.end && c.vy < 0 && y0 - c.r >= q.y - 26 && c.y - c.r <= q.y && abs(c.x - q.x) < q.w / 2 + c.r * .55) { const hit = -c.vy; c.y = q.y + c.r; c.vy = [2560, 1870, 1870][q.kind]; q.sv = 5 + hit * .002; c.sv = -7 - hit * .002; c.shk = max(c.shk, q.kind ? 4 : 8)      // on to a sweet: it squashes, and throws the ball back up. Mochi throws it nearly twice as high
+      if (!q.used) { q.used = 1; c.chain++; c.pts += 100 * min(c.chain, 12); c.pop = c.t } skyFizz(c, c.x, q.y, q.kind ? 5 : 10, q.kind); burst('bandpass', [340, 700, 520][q.kind], 3, .4, .12); thump([95, 150, 120][q.kind], .4, .14); if (!q.kind) sfx.whoosh()
+      if (q.kind === 2) q.gone = .01 } }      // a pancake stack drops away once it has been used
+  for (const j of c.jets) if (!c.end && abs(c.x - j.x) < 62 && c.y > j.y0 && c.y < j.y1) { if (!j.on) { j.on = 1; sfx.whoosh(); burst('highpass', 1700, .6, .5, .7); c.shk = 9 } c.vy += (2500 - c.vy) * min(1, dt * 11); c.x += (j.x - c.x) * dt * 2.5; if (random() < dt * 40) skyFizz(c, c.x, c.y - 30, 2, 3) }
+  for (const q of c.stars) if (!q.got && abs(q.y - c.y) < 62 && abs(q.x - c.x) < 62) { q.got = 1; c.got++; sfx.coin?.(); skyFizz(c, q.x, q.y, 3, 3) }
+  // the view climbs with the ball and never comes back down; the foam comes up after it
+  c.camY = max(c.camY, c.camY + (c.y - 40 - c.camY) * (1 - exp(-dt * 6)) * (c.y - 40 > c.camY ? 1 : 0)); c.shk *= exp(-dt * 8); c.sv += (-c.sq * 380 - c.sv * 15) * dt; c.sq = clamp(c.sq + c.sv * dt, -.38, .38)
+  c.foam = max(c.foam + (250 + 190 * clamp(c.y / c.GOAL, 0, 1)) * dt * (c.t > 1.2 ? 1 : 0), c.camY - 660)
+  if (!c.end && c.ok < 0 && c.y - c.r < c.foam) { skyFizz(c, c.x, c.foam, 30, 3); c.shk = 16; c.chain = 0; sfx.melt(); if (c.lives > 0) { c.lives--; c.vy = 3050; c.ok = 1; c.y = c.foam + c.r + 6; c.foam -= 170; tell(c.lives ? 'SODA SAVE!  ' + c.lives + ' LEFT' : 'LAST SAVE!', 1.1); sfx.whoosh() } else { c.end = { win: false, t: 0 }; tell('FIZZED OUT!', 1.2) } }
+  if (!c.end && c.y > c.GOAL) { c.end = { win: true, t: 0 }; c.vy = 2600; c.shk = 14; tell('ABOVE THE CLOUDS!', 1.4); sfx.roar(); skyFizz(c, c.x, c.y, 40, 3) }
+  for (const f of c.fx) { f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vy -= 1500 * dt } while (c.fx.length && c.fx[0].t > .7) c.fx.shift()
+  skyDraw()
+}
+function exitSky() {
+  const c = cartRun, win = c.end.win, bonus = c.got * 500 + c.pts + (win ? 20000 : 0); cartRun = null; cartCv.hidden = true
+  if (bonus) { score += bonus; feed(win ? 'SODA BLAST' : 'SODA RIDE', bonus) }
+  dist = soda.z + 84; x = 0; v = 0; air = 22; vz = 0; airTime = airMax = 0; cliffJump = false; speed = win ? 38 : 28; side = 0; camY = null; state = 'play'; shake = .5; flashScreen('#ffffff', .6); sfx.whoosh()
+  tell(win ? 'BACK TO EARTH!  +' + bonus.toLocaleString() : 'SPLASHED DOWN!  +' + bonus.toLocaleString(), 1.8)
+}
+function skyDraw() {
+  const c = cartRun, g = cartCx, W = cartCv.width, H = cartCv.height, U = H / 1000, jx = (random() - .5) * c.shk, jy = (random() - .5) * c.shk, sx = wx => (wx + jx) * U, sy = wy => (600 - (wy - c.camY) + jy) * U, far = clamp(c.camY / c.GOAL, 0, 1)
+  const art = id => { const im = skyArt[id]; return im && im.complete && im.naturalWidth ? im : null }, bg = art('bg')
+  if (bg) { const h = H * 1.34, w = h * 3, o = -((c.t * 4 * U + w * .506 - W * .56) % w); for (let q = o; q < W; q += w - 1) g.drawImage(bg, q, -(h - H) * (1 - far), w, h) } else { const q = g.createLinearGradient(0, 0, 0, H); q.addColorStop(0, '#eba6c0'); q.addColorStop(1, '#ffd29a'); g.fillStyle = q; g.fillRect(0, 0, W, H) }
+  const puff2 = (x, y, r, a) => { const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, 'rgba(255,240,244,' + a + ')'); q.addColorStop(.55, 'rgba(255,222,232,' + a * .6 + ')'); q.addColorStop(1, 'rgba(255,214,226,0)'); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2) }
+  for (let k = 0; k < 7; k++) { const span = 1500, y = ((rnd(k * 3.1) * span + c.camY * (.35 + .25 * rnd(k))) % span) - 250, x = rnd(k * 7.7 + floor((c.camY * (.35 + .25 * rnd(k)) + rnd(k * 3.1) * span) / span)) * c.W; for (let q = 0; q < 3; q++) puff2((x + (q - 1) * 70) * U, (y + (q % 2) * 22) * U, (90 + 30 * q) * U, .5) }      // clouds streaming down past
+  const soda = art('soda'), names = ['mochi', 'rollcake', 'pancakes'], tall = [.417, .257, .682], topAt = [.06, .12, .16]
+  for (const j of c.jets) { if (j.y1 < c.camY - 500 || j.y0 > c.camY + 750) continue; const h = (j.y1 - j.y0) * (1 + .02 * sin(c.t * 9)), w = 270 * (1 + .05 * sin(c.t * 13)); if (soda) g.drawImage(soda, sx(j.x - w / 2), sy(j.y0 + h), w * U, h * U); else { g.fillStyle = 'rgba(120,225,235,.8)'; g.fillRect(sx(j.x - 50), sy(j.y1), 100 * U, h * U) } }
+  for (const q of c.sweets) { if (q.y < c.camY - 620 || q.y > c.camY + 800) continue; const im = art(names[q.kind]), w = q.w * (1 + q.sq * .5), h = q.w * tall[q.kind] * (1 - q.sq * .8); if (im) g.drawImage(im, sx(q.x - w / 2), sy(q.y + h * topAt[q.kind]) + q.sq * 20 * U, w * U, h * U); else { g.fillStyle = ['#f7a6b8', '#ef6f7d', '#f3c878'][q.kind]; g.fillRect(sx(q.x - w / 2), sy(q.y), w * U, h * U) } }
+  for (const q of c.stars) { if (q.got) continue; const x = sx(q.x), y = sy(q.y) + sin(c.t * 5 + q.x) * 4 * U; if (y < -40 * U || y > H + 40 * U) continue; g.fillStyle = ['#ffe27a', '#8ff0d8', '#ffffff'][q.c]; g.strokeStyle = 'rgba(190,90,130,.55)'; g.lineWidth = 2.5 * U; g.beginPath(); for (let i = 0; i <= 40; i++) { const a = i / 40 * 2 * PI + c.t, r = (15 + 3.6 * cos(a * 0 + i / 40 * 2 * PI * 10)) * U; i ? g.lineTo(x + cos(a) * r, y + sin(a) * r) : g.moveTo(x + cos(a) * r, y + sin(a) * r) } g.fill(); g.stroke() }      // little knobbly sugar stars
+  { const k = clamp((abs(c.vy) - 1500) / 1500, 0, 1); if (k > 0) { g.strokeStyle = '#ffffff'; g.lineCap = 'round'; for (let i = 0; i < 14; i++) { const x = rnd(i * 5.3) * W, L = (80 + 190 * k * rnd(i)) * U, y = ((c.t * (2 + rnd(i * 2.2)) * sign(c.vy) + rnd(i * 3.3)) % 1 + 1) % 1 * (H + 400 * U) - 200 * U; g.globalAlpha = .12 + .3 * k * rnd(i * 4.4); g.lineWidth = (2 + 2 * rnd(i * 6.1)) * U; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + L); g.stroke() } g.globalAlpha = 1 } }
+  { const ball = (cartArt.ball ||= Object.assign(new Image(), { src: 'cart-ball.png' })), st = clamp(abs(c.vy) / 9000, 0, .2) + c.sq, w = c.r * 2.1 * (1 - st * .7), h = c.r * 2.1 * (1 + st); if (c.ok > 0 && c.t > 1 && floor(c.t * 12) % 2) g.globalAlpha = .5; g.save(); g.translate(sx(c.x), sy(c.y)); g.scale(w / c.r / 2.1, h / c.r / 2.1); g.rotate(c.roll); const d = c.r * 2.1 * U; if (ball.complete && ball.naturalWidth) g.drawImage(ball, -d / 2, -d / 2, d, d); else { g.fillStyle = '#eef6ff'; g.beginPath(); g.arc(0, 0, d / 2, 0, 7); g.fill() } g.restore(); g.globalAlpha = 1 }
+  for (const f of c.fx) { g.globalAlpha = 1 - f.t / .7; g.fillStyle = ['#ffd6e2', '#ff9aaa', '#ffd98a', '#c8f6fa'][f.k]; g.beginPath(); g.arc(sx(f.x), sy(f.y), f.r * U, 0, 7); g.fill() } g.globalAlpha = 1
+  { const y = sy(c.foam); if (y < H + 60 * U) { const q = g.createLinearGradient(0, y, 0, H); q.addColorStop(0, 'rgba(170,240,246,.95)'); q.addColorStop(1, 'rgba(70,196,214,.98)'); g.fillStyle = q; g.beginPath(); g.moveTo(0, H + 9); for (let i = 0; i <= 24; i++) g.lineTo(i / 24 * W, y + (sin(i * .9 + c.t * 4) * 9 + sin(i * 2.1 - c.t * 6) * 6) * U); g.lineTo(W, H + 9); g.fill(); g.fillStyle = '#f4feff'; for (let i = 0; i < 22; i++) { g.beginPath(); g.arc((i / 21) * W, y + (sin(i * 1.7 + c.t * 5) * 9 - 2) * U, (15 + 9 * rnd(i * 3)) * U, 0, 7); g.fill() } } }      // the foam
+  if (c.t - c.pop < .6 && c.chain > 2) { const k = (c.t - c.pop) / .6; g.font = '900 italic ' + Math.round((46 + 14 * (1 - k)) * U) + "px Kanit, 'Arial Black', Impact, sans-serif"; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = 8 * U; g.strokeStyle = '#0d1730'; g.fillStyle = c.chain >= 12 ? '#ff5a3c' : c.chain >= 6 ? '#ffb23c' : '#fff'; g.globalAlpha = 1 - k * k; g.strokeText('×' + c.chain, W * .5, H * .34); g.fillText('×' + c.chain, W * .5, H * .34); g.globalAlpha = 1 }
+  // sugar stars collected, how high, and the saves left
+  g.font = '900 italic ' + Math.round(34 * U) + "px Kanit, 'Arial Black', Impact, sans-serif"; g.textAlign = 'left'; g.lineJoin = 'round'; g.lineWidth = 7 * U; g.strokeStyle = '#0d1730'; g.fillStyle = '#fff'; g.strokeText('★ ' + c.got, 26 * U, 196 * U); g.fillText('★ ' + c.got, 26 * U, 196 * U)
+  g.fillStyle = 'rgba(13,23,48,.7)'; g.fillRect(26 * U, 214 * U, 176 * U, 8 * U); g.fillStyle = '#f7c948'; g.fillRect(26 * U, 214 * U, 176 * U * clamp(c.y / c.GOAL, 0, 1), 8 * U)
+  g.font = '900 italic ' + Math.round(20 * U) + "px Kanit, 'Arial Black', Impact, sans-serif"; g.lineWidth = 5 * U; const sv = c.lives > 1 ? c.lives + ' SODA SAVES' : c.lives ? '1 SODA SAVE' : 'NO SAVES LEFT'; g.strokeText(sv, 26 * U, 250 * U); g.fillStyle = c.lives ? '#fff' : '#ffb23c'; g.fillText(sv, 26 * U, 250 * U)
+  const fade = max(1 - c.t / .35, c.end ? (c.end.t - .7) / .3 : 0); if (fade > 0) { g.fillStyle = 'rgba(255,255,255,' + min(1, fade) + ')'; g.fillRect(0, 0, W, H) }
+}
 function startCart(o) {
   const C = cartCourse(), dpr = min(2, devicePixelRatio || 1); cartCv.width = innerWidth * dpr; cartCv.height = innerHeight * dpr; cartCv.hidden = false; loadCartArt()
   cartRun = { rails: C.rails, gems: C.gems, endX: C.endX, len: C.endX, last: C.last, rail: C.rails[0], cp: C.rails[0], s: 240, X: 0, h: 0, vx: 0, vy: 0, v: 640, zm: 1000, shk: 0, combo: 0, pts: 0, pop: -9, airT: 0, clk: 0, rum: 0, fx: [], falls: [], rocks: [], wood: [], caveT: .6, crk: 0, spd: 560, buf: 0, coy: 0, t: 0, got: 0, end: null, camY: 0, spin: 0, lives: 2, hold: 0,
     base: 0, wob: 0, wobV: 0, bx: 0, bxv: 0, by: 0, byv: 0, roll: 0 }
   state = 'cart'; side = 0; sfx.whoosh?.(); tell('MINE CART!  TAP TO JUMP', 2.4)
 }
-function cartJump() { if (cartRun && !cartRun.end) cartRun.buf = .15 }
-cartCv.onpointerdown = e => { e.preventDefault(); unlock?.(); cartJump() }
+function cartJump() { if (cartRun && !cartRun.sky && !cartRun.end) cartRun.buf = .15 }
+cartCv.onpointerdown = e => { e.preventDefault(); unlock?.(); if (cartRun && cartRun.sky) { cartRun.finger = e.clientX / innerWidth; cartCv.setPointerCapture?.(e.pointerId) } else cartJump() }
+cartCv.onpointermove = e => { if (cartRun && cartRun.sky && cartRun.finger != null) cartRun.finger = e.clientX / innerWidth }
+cartCv.onpointerup = cartCv.onpointercancel = () => { if (cartRun && cartRun.sky) cartRun.finger = null }
 addEventListener('keydown', e => { if (cartRun && state === 'cart' && (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Enter')) { e.preventDefault(); cartJump() } })
 function cartStep(dt) {
+  if (cartRun.sky) return skyStep(dt)
   const c = cartRun; c.t += dt; notice = max(0, notice - dt); if (notice <= 0 && $('info').firstChild) $('info').textContent = ''
   if (c.end) { c.end.t += dt; if (c.end.t > (c.end.win ? 1.5 : 1.15)) { if (!c.end.win && c.lives > 0) cartRetry(); else return exitCart() } }
   const lose = c.end && !c.end.win; let gn = -1800, gt = 0
@@ -3540,6 +3625,7 @@ function cartRetry() {      // one more try: back on the rails at the start of t
   c.wob = c.wobV = c.bx = c.bxv = c.byv = 0; c.by = 30; c.camY = c.h; c.hold = .9; c.buf = 0; for (const q of c.rails) if (q.x1 >= r.x0) q.gone = 0; c.fx = []; c.falls = []; c.rocks = []; c.wood = []; c.again = c.t; flashScreen('#ffffff', .35); tell(c.lives ? 'TRY AGAIN!  ' + c.lives + ' LEFT' : 'LAST TRY!', 1.3)
 }
 function exitCart() {
+  if (cartRun.sky) return exitSky()
   const c = cartRun, win = c.end.win, bonus = c.got * 500 + c.pts + (win ? 20000 : 0); cartRun = null; cartCv.hidden = true
   if (bonus) { score += bonus; feed(win ? 'MINE CART RIDE' : 'MINE CART', bonus) }
   dist = tunnel.z1 + 2; x = -4; v = 0; air = .3; vz = 12; speed = 32; side = 0; state = 'play'; shake = .5; flashScreen('#ffffff', .5); sfx.whoosh?.()
@@ -3671,6 +3757,7 @@ function draw(dt) {
   if (herd) herdDraw(dt)
   if (works) gearDraw(dt)
   if (tube) tubeDraw(dt)
+  if (soda) sodaDraw()
   if (lakeAt) for (const o of live) if (o.slide && o.mesh && !o.bonk && !o.hit) pos(o.z, o.x, o.mesh.position)
   if (lakeAt) for (const l of lava) if (l.fish) { const ph = (time * .7 + l.z * .13) % 4.2, on = ph < 1.4 && abs(l.z - dist) < 170; l.fish.visible = on; if (on) { l.fish.userData.mixer?.setTime(ph); l.fish.position.y = l.fish.userData.y0 + sin(ph / 1.4 * PI) * 1.5; l.fish.rotation.x = (ph / 1.4 - .5) * 1.6 } }      // every few seconds it leaps out of its hole and drops back
   if (world !== 'shop') for (const o of live) { if (o.bonk || !o.mesh || o.z <= 95) continue
@@ -3860,5 +3947,5 @@ function draw(dt) {
 choose(level); mode('home'); loadModels(); requestAnimationFrame(frame)
 window.gameRunning = true
 </script>
-<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 3:55 AM</div></body>
+<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 4:40 AM</div></body>
 </html>

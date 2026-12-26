@@ -2807,7 +2807,7 @@ function update(dt) {
     // conveyor belts
     // rolling off the belt drops the ball onto the factory floor. It cannot climb back: the next floor ramp throws it up onto the belt again.
     const arena = bosses.some(b => b.on && !b.done)
-    if (backUp) { if (abs(x) > 4.5) x -= lowSide * 13 * dt
+    if (backUp) { if (abs(x) > 4.5) x -= sign(x) * 13 * dt      // carried in toward the belt from whichever side the ball is on now (not the side it fell off: steering across mid-air used to pin it to the far rail)
       if (air <= 0) { if (abs(x) < 8.4) { backUp = false; lowSide = 0 } else { air = .01; vz = 9 } } }
     else if (air <= 0) {
       if (lowSide) { if (abs(x) < 9.8) x = lowSide * 9.8

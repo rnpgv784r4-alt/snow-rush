@@ -3025,7 +3025,7 @@ function update(dt) {
 // ---------- Crystal Cavern: the mine tunnel, and the 2D mine-cart ride that starts when the ball jumps a ramp onto a cart ----------
 let tunnel = null, tunnelGroup = null, torches = [], tunnelProps = [], cartRun = null, torchGlow = null
 const cartCv = $('cartcv'), cartCx = cartCv.getContext('2d'), cartArt = {}
-function loadCartArt() { for (const k of ['bg.jpg', 'hang0.png', 'hang1.png', 'pillar0.png', 'pillar1.png', 'rail.png', 'lip.png', 'lattice.png', 'post.png', 'bracket.png', 'shaft.png', 'cap.png', 'rock-s.png', 'rock-m.png', 'rock-l.png', 'back.png', 'body2.png', 'ball.png', 'wheel.png', 'gem0.png', 'gem1.png', 'gem2.png', 'torch.png', 'buffer.png']) { const id = k.split('.')[0]; if (cartArt[id]) continue; const im = cartArt[id] = new Image(); im.decoding = 'async'; im.src = 'cart-' + k } }
+function loadCartArt() { for (const k of ['bg.jpg', 'hang0.png', 'hang1.png', 'pillar0.png', 'pillar1.png', 'rail.png', 'lip.png', 'lattice.png', 'post.png', 'bracket.png', 'shaft.png', 'cap.png', 'rock-s.png', 'rock-m.png', 'rock-l.png', 'back.png', 'body2.png', 'ball.png', 'wheel.png', 'gem0.png', 'gem1.png', 'gem2.png', 'torch.png', 'buffer.png', 'rock.png']) { const id = k.split('.')[0]; if (cartArt[id]) continue; const im = cartArt[id] = new Image(); im.decoding = 'async'; im.src = 'cart-' + k } }
 let gemGeo = null, gemMat = null
 function gemHeap(seed) {      // a heap of cut crystals for a mine cart to carry: four carts in five on the open course have one
   if (!gemGeo) { const P = [], C = [], col = new THREE.Color(), base = new THREE.OctahedronGeometry(1).toNonIndexed().attributes.position, v = new THREE.Vector3(), q = new THREE.Quaternion(), eu = new THREE.Euler()
@@ -3082,34 +3082,34 @@ function cartCourse() {
     const r = Object.assign({ p: Float32Array.from(pts), L, A, n, len: L[n], x0, x1, ya: pts[1], yb: Y, strip: true, head: true }, o); rails.push(r); return r }
   const hop = (a, b) => { for (let i = 1; i <= 3; i++) gems.push({ x: a.x1 + (b.x0 - a.x1) * i / 4, y: a.yb + (b.ya - a.yb) * i / 4 + 60 + 80 * sin(PI * i / 4), c: i % 3 }) }      // three crystals along the jump from one rail to the next
   const row = (x, y, n, d = 44) => { for (let i = 0; i < n; i++) gems.push({ x: x + i * d, y, c: i % 3 }) }
-  const GAP = 185
+  const GAP = 250
   const loopLip = r => { const cx = X, cy = Y + r; circle(r); pts = pts.slice(-130); const lp = done({ sup: 'loop', loop: true, head: false }); a.next = lp      // the loop, which the cart rides by itself, and the lip that throws it out
     for (let i = 0; i < 6; i++) { const an = PI / 2 + 2 * PI * i / 6 + .5; gems.push({ x: cx + (r - 43) * cos(an), y: cy + (r - 43) * sin(an), c: i % 3 }) }
-    begin(X, Y); line(130); const l2 = lip(); b = done({ sup: 'posts', boost: 200, lip: l2, head: false }); lp.next = b; a = b }
+    begin(X, Y); line(130); const l2 = lip(); b = done({ sup: 'posts', boost: 300, lip: l2, head: false }); lp.next = b; a = b }
   const piece = (gap, dy, len, o) => { begin(X + gap, Y + dy); line(len); b = done(o || { sup: 'posts' }); hop(a, b); a = b }      // a length of track standing by itself
-  const fall = (gap, dy, len, o) => { const x0 = X, y0 = Y; begin(X + gap, Y + dy); line(len); b = done(o || { sup: 'posts' }); for (let i = 1; i <= 5; i++) { const t = i * .2; gems.push({ x: x0 + 500 * t, y: y0 + 44 + 720 * t - 1150 * t * t, c: i % 3 }) } a = b }      // a long drop on to whatever is below
-  const thrown = (dy, len, o) => { const x0 = X, y0 = Y; begin(X + 230, Y + dy); line(len); b = done(o || { sup: 'posts' }); for (let i = 1; i <= 3; i++) gems.push({ x: x0 + 70 * i, y: y0 + 150 - 30 * (i - 1.6) * (i - 1.6), c: i % 3 }); a = b }      // where a launch lip sets the cart down
-  begin(-240, 0); line(1200); let a = done({ sup: 'cap', strip: false }), b                                   // the start: a run of stone pillar tops
+  const fall = (gap, dy, len, o) => { const x0 = X, y0 = Y; begin(X + gap, Y + dy); line(len); b = done(o || { sup: 'posts' }); for (let i = 1; i <= 5; i++) { const t = i * .2; gems.push({ x: x0 + 640 * t, y: y0 + 44 + 720 * t - 1150 * t * t, c: i % 3 }) } a = b }      // a long drop on to whatever is below
+  const thrown = (dy, len, o) => { const x0 = X, y0 = Y; begin(X + 230, Y + dy); line(len); b = done(o || { sup: 'posts' }); for (let i = 1; i <= 3; i++) gems.push({ x: x0 + 92 * i, y: y0 + 150 - 30 * (i - 1.6) * (i - 1.6), c: i % 3 }); a = b }      // where a launch lip sets the cart down
+  begin(-240, 0); line(1440); let a = done({ sup: 'cap', strip: false }), b                                   // the start: a run of stone pillar tops
   begin(X + GAP, -20); line(260); b = done({ sup: 'rock', img: 'rock-s', solid: true }); hop(a, b); row(b.x0 + 86, -20 + 50, 3); a = b
-  begin(X + GAP, 10); line(190); ease(460, -680); const l1 = lip(); b = done({ sup: 'lattice', boost: 200, lip: l1 }); hop(a, b); row(b.x0 + 350, -190, 1); row(b.x0 + 420, -330, 1); row(b.x0 + 490, -470, 1); row(b.x0 + 700, -670 + 54, 3, 50); a = b      // the tall trestle
-  begin(X + 190, Y - 95); line(560); b = done({ sup: 'rock', img: 'rock-m', solid: true }); for (let i = 1; i <= 3; i++) gems.push({ x: a.x1 + 70 * i, y: a.yb + 150 - 30 * (i - 1.6) * (i - 1.6), c: i % 3 }); a = b
+  begin(X + GAP, 10); line(190); ease(460, -680); const l1 = lip(); b = done({ sup: 'lattice', boost: 300, lip: l1 }); hop(a, b); row(b.x0 + 350, -190, 1); row(b.x0 + 420, -330, 1); row(b.x0 + 490, -470, 1); row(b.x0 + 700, -670 + 54, 3, 50); a = b      // the tall trestle
+  begin(X + 200, Y - 95); line(860); b = done({ sup: 'rock', img: 'rock-m', solid: true }); for (let i = 1; i <= 3; i++) gems.push({ x: a.x1 + 92 * i, y: a.yb + 150 - 30 * (i - 1.6) * (i - 1.6), c: i % 3 }); a = b
   begin(X + GAP, Y + 10); line(80); const hx = X; humps(660, 50, 3); line(200); b = done({ sup: 'posts' }); hop(a, b); for (let i = 0; i < 3; i++) gems.push({ x: hx + 110 + 220 * i, y: Y + 50 + 62, c: i }); a = b      // the humped track
   begin(X + GAP, Y - 10); line(460); b = done({ sup: 'rock', img: 'rock-l', solid: true }); hop(a, b); row(b.x0 + 160, Y + 50, 4); a = b
   begin(X + GAP, Y + 10); line(140); ease(400, -430); line(70); b = done({ sup: 'posts' }); hop(a, b); row(b.x0 + 270, Y + 430 - 110, 1); row(b.x0 + 340, Y + 430 - 215, 1); row(b.x0 + 410, Y + 430 - 320, 1); a = b      // downhill …
   loopLip(105)
-  begin(X + 190, Y - 80); line(560); b = done({ sup: 'rock', img: 'rock-m', solid: true }); for (let i = 1; i <= 3; i++) gems.push({ x: a.x1 + 70 * i, y: a.yb + 150 - 30 * (i - 1.6) * (i - 1.6), c: i % 3 }); a = b
-  for (const dy of [14, 34, 6, 30, 12]) { const y0 = Y; begin(X + 165, a.sup === 'cap' ? y0 - a.dy + dy : y0 + dy); line(240); b = done({ sup: 'cap', strip: false, solid: true, dy }); hop(a, b); a = b }      // five pillar tops in a row
+  begin(X + 200, Y - 80); line(860); b = done({ sup: 'rock', img: 'rock-m', solid: true }); for (let i = 1; i <= 3; i++) gems.push({ x: a.x1 + 92 * i, y: a.yb + 150 - 30 * (i - 1.6) * (i - 1.6), c: i % 3 }); a = b
+  for (const dy of [14, 34, 6, 30, 12]) { const y0 = Y; begin(X + 215, a.sup === 'cap' ? y0 - a.dy + dy : y0 + dy); line(240); b = done({ sup: 'cap', strip: false, solid: true, dy }); hop(a, b); a = b }      // five pillar tops in a row
   begin(X + GAP, Y - 10); line(110); ease(360, -520); ease(360, 520); line(240); b = done({ sup: 'posts' }); hop(a, b); row(b.x0 + 426, Y - 520 + 50, 3); a = b      // the deep dip
   // the second half: short lengths of track with barely time to tap again, long falls, a taller trestle and a bigger loop
-  for (let i = 0; i < 4; i++) piece(i ? GAP : 110, -50, 380)
-  fall(300, -520, 680, { sup: 'rock', img: 'rock-l', solid: true })
-  { begin(X + GAP, Y + 10); line(160); ease(520, -840); const l3 = lip(); b = done({ sup: 'lattice', boost: 200, lip: l3 }); hop(a, b); for (let i = 0; i < 5; i++) row(b.x0 + 330 + 62 * i, b.ya - 130 - 150 * i, 1); a = b; thrown(-110, 520) }
-  piece(GAP, 20, 380); piece(GAP, 20, 380)
-  for (const dy of [10, 30, 0]) piece(165, dy - (a.sup === 'cap' ? a.dy : 0), 240, { sup: 'cap', strip: false, solid: true, dy })
+  for (let i = 0; i < 4; i++) piece(i ? GAP : 160, -50, 470)
+  fall(390, -560, 860, { sup: 'rock', img: 'rock-l', solid: true })
+  { begin(X + GAP, Y + 10); line(160); ease(520, -840); const l3 = lip(); b = done({ sup: 'lattice', boost: 300, lip: l3 }); hop(a, b); for (let i = 0; i < 5; i++) row(b.x0 + 330 + 62 * i, b.ya - 130 - 150 * i, 1); a = b; thrown(-110, 800) }
+  piece(GAP, 20, 470); piece(GAP, 20, 470)
+  for (const dy of [10, 30, 0]) piece(215, dy - (a.sup === 'cap' ? a.dy : 0), 480, { sup: 'cap', strip: false, solid: true, dy })
   { begin(X + GAP, Y - a.dy); line(80); const hx = X; humps(880, 60, 4); line(200); b = done({ sup: 'posts' }); hop(a, b); for (let i = 0; i < 4; i++) gems.push({ x: hx + 110 + 220 * i, y: Y + 60 + 62, c: i % 3 }); a = b }
-  fall(300, -600, 520); piece(GAP, 30, 380); piece(GAP, 30, 380)
-  { begin(X + GAP, Y + 10); line(140); ease(420, -480); line(70); b = done({ sup: 'posts' }); hop(a, b); for (let i = 0; i < 4; i++) row(b.x0 + 240 + 70 * i, b.ya - 90 - 110 * i, 1); a = b; loopLip(140); thrown(-110, 520) }
-  piece(GAP, 0, 380)
+  fall(390, -640, 680); piece(GAP, 30, 470); piece(GAP, 30, 470)
+  { begin(X + GAP, Y + 10); line(140); ease(420, -480); line(70); b = done({ sup: 'posts' }); hop(a, b); for (let i = 0; i < 4; i++) row(b.x0 + 240 + 70 * i, b.ya - 90 - 110 * i, 1); a = b; loopLip(140); thrown(-110, 800) }
+  piece(GAP, 0, 470)
   begin(X + GAP, Y - 10); line(110); ease(360, -520); ease(360, 520); line(620); b = done({ sup: 'posts' }); hop(a, b); row(b.x0 + 426, Y - 520 + 50, 3); row(b.x0 + 920, Y + 50, 5)      // one more deep dip, and the run to the buffer
   return { rails, gems, endX: X - 150, last: b }
 }
@@ -3123,7 +3123,7 @@ function railY(r, X) { X = clamp(X, r.x0, r.x1); const i = railSeg(r, X), p = r.
 function railS(r, X) { X = clamp(X, r.x0, r.x1); const i = railSeg(r, X), p = r.p, f = (X - p[i * 2]) / (p[i * 2 + 2] - p[i * 2] || 1); return r.L[i] + (r.L[i + 1] - r.L[i]) * f }
 function startCart(o) {
   const C = cartCourse(), dpr = min(2, devicePixelRatio || 1); cartCv.width = innerWidth * dpr; cartCv.height = innerHeight * dpr; cartCv.hidden = false; loadCartArt()
-  cartRun = { rails: C.rails, gems: C.gems, endX: C.endX, len: C.endX, last: C.last, rail: C.rails[0], cp: C.rails[0], s: 240, X: 0, h: 0, vx: 0, vy: 0, v: 430, buf: 0, coy: 0, t: 0, got: 0, end: null, camY: 0, spin: 0, lives: 1, hold: 0,
+  cartRun = { rails: C.rails, gems: C.gems, endX: C.endX, len: C.endX, last: C.last, rail: C.rails[0], cp: C.rails[0], s: 240, X: 0, h: 0, vx: 0, vy: 0, v: 640, zm: 1000, shk: 0, combo: 0, pts: 0, pop: -9, airT: 0, clk: 0, rum: 0, fx: [], spd: 560, buf: 0, coy: 0, t: 0, got: 0, end: null, camY: 0, spin: 0, lives: 2, hold: 0,
     base: 0, wob: 0, wobV: 0, bx: 0, bxv: 0, by: 0, byv: 0, roll: 0 }
   state = 'cart'; side = 0; sfx.whoosh?.(); tell('MINE CART!  TAP TO JUMP', 2.4)
 }
@@ -3136,15 +3136,15 @@ function cartStep(dt) {
   const lose = c.end && !c.end.win; let gn = -1800, gt = 0
   if (c.hold > 0) { c.hold -= dt; c.buf = 0 }      // a moment standing still on the rails before the second try
   else if (c.end && c.end.win) c.wob *= exp(-dt * 6)
-  else { const base = 430 + 110 * clamp(c.X / c.len, 0, 1); c.buf -= dt; c.coy -= dt
-    if (c.rail) { let r = c.rail, P = railAt(r, c.s); const v0 = c.v
-      c.v = max(280, c.v + (-620 * sin(P.a) + (base - c.v) * .5) * dt); c.s += c.v * dt; gn = -2300 * cos(P.a) - c.v * c.v * P.k; gt = -2300 * sin(P.a) - (c.v - v0) / dt
+  else { const base = 640 + 240 * clamp(c.X / c.len, 0, 1); c.buf -= dt; c.coy -= dt
+    if (c.rail) { let r = c.rail, P = railAt(r, c.s); const v0 = c.v; c.airT = 0
+      c.v = max(380, c.v + (-620 * sin(P.a) + (base - c.v) * 1.3) * dt); c.s += c.v * dt; gn = -2300 * cos(P.a) - c.v * c.v * P.k; gt = -2300 * sin(P.a) - (c.v - v0) / dt
       if (c.s >= r.len && r.next) { c.s -= r.len; if (r.loop) c.base -= 2 * PI; r = c.rail = r.next }
       P = railAt(r, c.s); c.X = P.x; c.h = P.y; c.base = P.a; c.spin += c.v * dt / 14.4; if (r.head) c.cp = r
       if (c.s >= r.len) { c.vx = c.v * cos(P.a); c.vy = c.v * sin(P.a) + (r.boost || 0); c.rail = null; c.coy = r.boost ? 0 : .07; if (r.boost) { sfx.whoosh?.(); c.byv = 70; c.wobV += 1.5 } }      // off the end: thrown by a lip, or just rolling off
       else if (!r.loop) { c.coy = .07; if (gn > 250 && !c.end) { c.vx = c.v * cos(P.a); c.vy = c.v * sin(P.a); c.rail = null; c.byv = 50 } }
       if (c.buf > 0 && c.coy > 0 && c.rail && !c.end) { c.vx = c.v * cos(P.a); c.vy = max(c.v * sin(P.a), -150) + 720; c.rail = null; c.buf = c.coy = 0; c.wobV += 2.4; c.byv = 60; sfx.swish?.() } }
-    else { const X0 = c.X, h0 = c.h; gn = -260
+    else { const X0 = c.X, h0 = c.h; gn = -260; c.airT += dt
       if (c.buf > 0 && c.coy > 0 && !c.end) { c.vy = 720; c.buf = c.coy = 0; c.wobV += 2.4; sfx.swish?.() }
       c.vy -= 2300 * dt; c.X += c.vx * dt; c.h += c.vy * dt; c.spin += c.vx * dt / 30
       c.base += (clamp(Math.atan2(c.vy, c.vx) * .5, -.45, .5) - c.base) * (1 - exp(-dt * 9))
@@ -3152,7 +3152,7 @@ function cartStep(dt) {
       for (const r of c.rails) { if (r.x1 < c.X - 500 || r.x0 > c.X + 500) continue; low = min(low, r.ya, r.yb); if (lose || r.loop || c.X < r.x0 - 6 || c.X > r.x1) continue
         const y1 = railY(r, c.X), y0 = railY(r, X0)
         if (h0 >= y0 - 20 && c.h <= y1 && c.vy <= 0) { const P = railAt(r, railS(r, c.X)), hit = -c.vy       // down onto the rails
-          c.rail = r; c.s = railS(r, c.X); c.h = y1; c.v = max(280, c.vx); c.wob += c.base - P.a; c.base = P.a; c.wobV -= min(4, hit * .006); c.byv = clamp(hit * .28, 60, 230); c.bxv += 40; if (r.head) c.cp = r; break }
+          c.rail = r; c.s = railS(r, c.X); c.h = y1; c.v = max(.85 * (640 + 240 * clamp(c.X / c.len, 0, 1)), c.vx); c.wob += c.base - P.a; c.base = P.a; c.wobV -= min(4, hit * .006); c.byv = clamp(hit * .28, 60, 230); c.bxv += 40; if (r.head) c.cp = r; c.shk = min(18, 4 + hit * .018); cartSparks(c, 9); burst('lowpass', 300, 1, min(.5, hit * .0007), .16); thump(52, min(.6, .2 + hit * .0006), .22); if (c.airT > .25) { c.combo++; c.pts += 50 * min(c.combo, 10); c.pop = c.t } break }
         if (r.solid && c.X > r.x0 && c.X < r.x1 && c.h < y1 - 20 && c.h > y1 - 120) { cartCrash(); break } }      // into the face of the rock
       if (!c.end && c.h < low - 560) cartCrash() }
     if (!c.end) { const gx = c.X - sin(c.base) * 44, gy = c.h + cos(c.base) * 44
@@ -3162,22 +3162,30 @@ function cartStep(dt) {
   c.wobV += (-c.wob * 150 - c.wobV * 10) * dt; c.wob = clamp(c.wob + c.wobV * dt, -.7, .7)
   c.byv += clamp(gn, -2600, 1500) * .7 * dt; c.by += c.byv * dt; if (c.by < 0) { c.by = 0; c.byv = c.byv < -70 ? -c.byv * .42 : 0 } else if (c.by > 36) { c.by = 36; c.byv = min(c.byv, 0) }
   c.bxv += (clamp(gt, -2200, 2200) * .5 - 110 * c.bx - 8 * c.bxv) * dt; c.bx += c.bxv * dt; if (abs(c.bx) > 14) { c.bx = 14 * sign(c.bx); c.bxv *= -.45 } c.roll += c.bxv * dt / 28
-  if (!lose) c.camY += (c.h - c.camY) * (1 - exp(-dt * 5))
+  if (!lose) c.camY += (c.h + (c.rail ? 0 : clamp(c.vy * .2, -240, 40)) - c.camY) * (1 - exp(-dt * 5))      // in a fall the view runs ahead, to show what is coming up from below
+  const spd = c.spd = c.hold > 0 || c.end ? 0 : c.rail ? c.v : Math.hypot(c.vx, c.vy)
+  c.zm += (1000 + 420 * clamp((spd - 560) / 440, 0, 1) - c.zm) * (1 - exp(-dt * 2.5)); c.shk *= exp(-dt * 9)      // the faster it goes, the further the view pulls back
+  if (!lose) for (const r of c.rails) if (!r.gone && r !== c.rail && r.x1 < c.X - 60 && !(r.next && (r.next === c.rail || r.next.next === c.rail))) r.gone = c.t      // the track behind shakes loose and drops away
+  if (c.rail && spd) { c.clk -= spd * dt; if (c.clk < 0) { c.clk = 120; burst('highpass', 2600, 1, .045, .03) } if (spd > 620 && c.fx.length < 48) c.fx.push({ x: c.X - 28, y: c.h + 3, vx: -spd * .35 - rnd(c.t * 91) * 220, vy: 60 + rnd(c.t * 57) * 280, t: 0 }) }
+  c.rum -= dt; if (c.rum < 0 && spd) { c.rum = 1.15; thump(36, .28, .55) }
+  for (const f of c.fx) { f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vy -= 1700 * dt } while (c.fx.length && c.fx[0].t > .45) c.fx.shift()
   cartDraw()
 }
-function cartCrash() { const c = cartRun; if (c.end) return; c.end = { win: false, t: 0 }; if (c.rail) { c.vx = c.v; c.vy = 0 } c.rail = null; c.vy = max(c.vy, 260); sfx.bonk?.(); tell(c.lives > 0 ? 'OFF THE RAILS!' : 'OFF THE RAILS!', 1.2) }
+function cartSparks(c, n) { for (let i = 0; i < n && c.fx.length < 60; i++) c.fx.push({ x: c.X + (rnd(c.t * 31 + i) - .5) * 70, y: c.h + 4, vx: (rnd(c.t * 17 + i * 3) - .6) * 520, vy: 120 + rnd(c.t * 7 + i) * 420, t: 0 }) }
+function cartCrash() { const c = cartRun; if (c.end) return; c.combo = 0; c.shk = 20; c.end = { win: false, t: 0 }; if (c.rail) { c.vx = c.v; c.vy = 0 } c.rail = null; c.vy = max(c.vy, 260); sfx.bonk?.(); tell(c.lives > 0 ? 'OFF THE RAILS!' : 'OFF THE RAILS!', 1.2) }
 function cartRetry() {      // one more try: back on the rails at the start of the stretch the cart last rode, keeping the crystals already collected
-  const c = cartRun, r = c.cp, P = railAt(r, 40); c.lives--; c.end = null; c.rail = r; c.s = 40; c.X = P.x; c.h = P.y; c.base = P.a; c.v = 430 + 110 * clamp(c.X / c.len, 0, 1); c.vx = c.vy = 0
-  c.wob = c.wobV = c.bx = c.bxv = c.byv = 0; c.by = 30; c.camY = c.h; c.hold = .9; c.buf = 0; c.again = c.t; flashScreen('#ffffff', .35); tell('ONE MORE TRY!', 1.3)
+  const c = cartRun, r = c.cp, P = railAt(r, 40); c.lives--; c.end = null; c.rail = r; c.s = 40; c.X = P.x; c.h = P.y; c.base = P.a; c.v = 640 + 240 * clamp(c.X / c.len, 0, 1); c.vx = c.vy = 0
+  c.wob = c.wobV = c.bx = c.bxv = c.byv = 0; c.by = 30; c.camY = c.h; c.hold = .9; c.buf = 0; for (const q of c.rails) if (q.x1 >= r.x0) q.gone = 0; c.fx = []; c.again = c.t; flashScreen('#ffffff', .35); tell(c.lives ? 'TRY AGAIN!  ' + c.lives + ' LEFT' : 'LAST TRY!', 1.3)
 }
 function exitCart() {
-  const c = cartRun, win = c.end.win, bonus = c.got * 500 + (win ? 20000 : 0); cartRun = null; cartCv.hidden = true
+  const c = cartRun, win = c.end.win, bonus = c.got * 500 + c.pts + (win ? 20000 : 0); cartRun = null; cartCv.hidden = true
   if (bonus) { score += bonus; feed(win ? 'MINE CART RIDE' : 'MINE CART', bonus) }
   dist = tunnel.z1 + 2; x = -4; v = 0; air = .3; vz = 12; speed = 32; side = 0; state = 'play'; shake = .5; flashScreen('#ffffff', .5); sfx.whoosh?.()
   tell(win ? 'TOSSED OUT!  +' + bonus.toLocaleString() : bonus ? 'THROWN CLEAR!  +' + bonus.toLocaleString() : 'THROWN CLEAR!', 1.8)
 }
 function cartDraw() {
-  const c = cartRun, g = cartCx, W = cartCv.width, H = cartCv.height, U = H / 1000, Wu = W / U, camX = c.X - Wu * .28, sx = wx => (wx - camX) * U, sy = wy => (600 - (wy - c.camY)) * U
+  const c = cartRun, g = cartCx, W = cartCv.width, H = cartCv.height, U = H / c.zm, Wu = W / U, camX = c.X - Wu * .24, rmb = c.shk + (c.spd > 780 ? 1.6 : 0), kx = (rnd(c.t * 61) - .5) * 2 * rmb, ky = (rnd(c.t * 43) - .5) * 2 * rmb, sx = wx => (wx - camX + kx) * U, sy = wy => (c.zm * .6 - (wy - c.camY) + ky) * U
+  const drop = r => r.gone ? 1500 * max(0, c.t - r.gone - .14) ** 2 : 0
   const art = id => { const im = cartArt[id]; return im && im.complete && im.naturalWidth ? im : null }, seen = (x0, x1) => x1 > camX - 60 && x0 < camX + Wu + 60
   const bg = art('bg')
   if (bg) { const bw = bg.naturalWidth * H / bg.naturalHeight; let o = -((camX * .12 * U) % bw); if (o > 0) o -= bw; for (; o < W; o += bw) g.drawImage(bg, o, 0, bw + 1, H) }
@@ -3194,7 +3202,7 @@ function cartDraw() {
     gr.addColorStop(0, 'rgba(255,236,170,' + .75 * fl + ')'); gr.addColorStop(.25, 'rgba(255,160,60,' + .45 * fl + ')'); gr.addColorStop(1, 'rgba(255,110,20,0)'); g.fillStyle = gr; g.fillRect(tx - R, ty - R, R * 2, R * 2)
     const ti = art('torch'); if (ti) g.drawImage(ti, tx - 18 * U, ty - 12 * U, 36 * U, 61 * U) }
   // what holds each rail up
-  for (const r of c.rails) { if (!seen(r.x0 - 40, r.x1 + 40)) continue
+  for (const r of c.rails) { if (!seen(r.x0 - 40, r.x1 + 40)) continue; const off = drop(r); if (off > 1700) continue; g.save(); g.translate(r.gone && !off ? (rnd(c.t * 77) - .5) * 7 * U : 0, off * U)
     if (r.sup === 'rock') { const im = art(r.img), [l, w, top] = r.img === 'rock-s' ? [7, 386, 7] : r.img === 'rock-m' ? [12, 615, 12] : [16, 867, 16]; if (im) { const k = (r.x1 - r.x0 + 36) / w; g.drawImage(im, sx(r.x0 - 18 - l * k), sy(r.ya - 16 + top * k), im.naturalWidth * k * U, im.naturalHeight * k * U) } else { g.fillStyle = '#56628a'; g.fillRect(sx(r.x0), sy(r.ya - 16), (r.x1 - r.x0) * U, 90 * U) } }
     else if (r.sup === 'cap') { const cap = art('cap'), sh = art('shaft'), n = Math.round((r.x1 - r.x0) / 240)
       for (let i = 0; i < n; i++) { const wx = r.x0 + i * 240; if (!seen(wx, wx + 240)) continue
@@ -3208,16 +3216,17 @@ function cartDraw() {
       for (let wx = Math.ceil((r.x0 + 30) / 176) * 176; wx < r.x1 - 24; wx += 176) { if (!seen(wx - 60, wx + 60)) continue; const y = railY(r, wx), sl = (railY(r, wx + 8) - railY(r, wx - 8)) / 16, n = Math.round(wx / 176)
         post(wx, y - 34); if (br && abs(sl) < .45) { g.save(); g.translate(sx(wx), sy(y - 24)); g.rotate(-Math.atan(sl)); g.drawImage(br, -46 * U, 0, 92 * U, 58 * U); g.restore() }
         if (n % 3 === 0) torch(wx + 26, y - 118) } }
-    else if (r.sup === 'loop') { post((r.x0 + r.x1) / 2, r.ya - 30); post(r.x0 + 30, r.ya + 20); post(r.x1 - 30, r.ya + 20) } }
+    else if (r.sup === 'loop') { post((r.x0 + r.x1) / 2, r.ya - 30); post(r.x0 + 30, r.ya + 20); post(r.x1 - 30, r.ya + 20) }
+    g.restore() }
   // the rails themselves: the painted strip, bent to follow every curve
   const rail = art('rail'), lipIm = art('lip')
-  for (const r of c.rails) { if (!r.strip || !seen(r.x0, r.x1)) continue; const p = r.p, sEnd = r.lip && lipIm ? railS(r, r.lip.x) : 1e9
+  for (const r of c.rails) { if (!r.strip || !seen(r.x0, r.x1)) continue; const off = drop(r) * U; if (off > 1700 * U) continue; const p = r.p, sEnd = r.lip && lipIm ? railS(r, r.lip.x) : 1e9
     for (let i = 0; i < r.n; i++) { if (r.L[i] >= sEnd - .5) break; const xa = p[i * 2], xb = p[i * 2 + 2]; if (max(xa, xb) < camX - 40 || min(xa, xb) > camX + Wu + 40) continue
-      const a = r.A[i], d = r.L[i + 1] - r.L[i], cs = cos(a) * U, sn = sin(a) * U; g.setTransform(cs, -sn, sn, cs, sx(xa), sy(p[i * 2 + 1]))
+      const a = r.A[i], d = r.L[i + 1] - r.L[i], cs = cos(a) * U, sn = sin(a) * U; g.setTransform(cs, -sn, sn, cs, sx(xa), sy(p[i * 2 + 1]) + off)
       if (rail) { let s0 = r.L[i], left = d + (i < r.n - 1 ? 1.5 : 0), at = 0; while (left > .01) { const u = (s0 * 2) % 1024, take = min(left, (1024 - u) / 2); g.drawImage(rail, u, 0, take * 2, 96, at, -10, take, 48); s0 += take; at += take; left -= take } }
       else { g.fillStyle = '#7a5230'; g.fillRect(0, 6, d + 1, 14); g.fillStyle = '#cfd9ee'; g.fillRect(0, 0, d + 1, 5) } }
     g.setTransform(1, 0, 0, 1, 0, 0)
-    if (r.lip && lipIm && seen(r.lip.x, r.lip.x + 400)) g.drawImage(lipIm, sx(r.lip.x - 11.2), sy(r.lip.y) - 247 * U, 420 * U, 308 * U) }
+    if (r.lip && lipIm && seen(r.lip.x, r.lip.x + 400)) g.drawImage(lipIm, sx(r.lip.x - 11.2), sy(r.lip.y) - 247 * U + off, 420 * U, 308 * U) }
   for (const q of c.gems) { if (q.got) continue; const x = sx(q.x); if (x < -30 * U || x > W + 30 * U) continue; const y = sy(q.y) + sin(c.t * 5 + q.x) * 3 * U, col = ['#5df2ff', '#ffb23c', '#6dffa8'][q.c], rr = 13 * U
     g.fillStyle = col; g.globalAlpha = .28; g.beginPath(); g.arc(x, y, rr * 1.9, 0, 7); g.fill(); g.globalAlpha = 1
     const im = art('gem' + q.c); if (im) g.drawImage(im, x - 11 * U, y - 22 * U, 22 * U, 44 * U); else { g.beginPath(); g.moveTo(x, y - rr * 1.25); g.lineTo(x + rr * .8, y); g.lineTo(x, y + rr * 1.25); g.lineTo(x - rr * .8, y); g.closePath(); g.fill() } }
@@ -3235,11 +3244,18 @@ function cartDraw() {
     for (const wx of [-26.4, 26.4]) { g.save(); g.translate(wx * U, -14.4 * U); g.rotate(c.spin); if (wheel) g.drawImage(wheel, -16.8 * U, -16.8 * U, 33.6 * U, 33.6 * U); else { g.fillStyle = '#3a4152'; g.beginPath(); g.arc(0, 0, 14 * U, 0, 7); g.fill() } g.restore() }
     g.restore(); g.globalAlpha = 1
     if (tossed) { const t = c.end.t; snow(cx + (lose ? -40 : 300) * t * U, cy - 80 * U - (lose ? 520 : 760) * t * U + 900 * t * t * U, t * 6) } }
+  for (const f of c.fx) { g.fillStyle = f.t < .15 ? '#fff6c8' : '#ffa53c'; g.globalAlpha = 1 - f.t / .45; g.fillRect(sx(f.x), sy(f.y), 5 * U, 5 * U) } g.globalAlpha = 1      // sparks off the wheels
+  { const k = clamp((c.spd - 480) / 500, 0, 1); if (k > 0) { g.strokeStyle = '#dff1ff'; g.lineCap = 'round'; for (let i = 0; i < 16; i++) { const y = rnd(i * 7.3 + floor(c.t * 3 + i * .37)) * H, x = W - ((c.t * (1500 + 500 * rnd(i)) + i * 977) % 1) * 0 - ((c.t * (2.2 + rnd(i)) + rnd(i * 3.3)) % 1) * (W + 300), len = (60 + 240 * k * rnd(i * 1.7)) * (H / 1000); g.globalAlpha = .1 + .32 * k * rnd(i * 5.1); g.lineWidth = (1.5 + 2 * rnd(i * 2.9)) * (H / 1000); g.beginPath(); g.moveTo(x, y); g.lineTo(x + len, y); g.stroke() } g.globalAlpha = 1 } }      // the air streaking past
+  { const ww = W * .2, gr = g.createLinearGradient(0, 0, ww, 0), rk = art('rock'); gr.addColorStop(0, 'rgba(14,10,22,.92)'); gr.addColorStop(.55, 'rgba(40,34,52,.5)'); gr.addColorStop(1, 'rgba(60,52,70,0)'); g.fillStyle = gr; g.fillRect(0, 0, ww, H)      // the cave coming down behind: dust, and rock tumbling through it
+    if (rk) for (let i = 0; i < 9; i++) { const sz = (34 + 60 * rnd(i * 4.1)) * (H / 1000), y = ((c.t * (.55 + .5 * rnd(i * 2.3)) + rnd(i * 9.7)) % 1) * (H + 200) - 100, x = ww * (.02 + .5 * rnd(i * 6.1)) + sin(c.t * 3 + i) * 6; g.save(); g.translate(x, y); g.rotate(c.t * (2 + 3 * rnd(i)) + i); g.globalAlpha = .9 - .5 * x / ww; g.drawImage(rk, -sz / 2, -sz * .29, sz, sz * .57); g.restore() } g.globalAlpha = 1 }
+  if (c.t - c.pop < .7 && c.combo > 1) { const k = (c.t - c.pop) / .7, U = H / 1000; g.font = '900 italic ' + Math.round((44 + 14 * (1 - k)) * U) + "px Kanit, 'Arial Black', Impact, sans-serif"; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = 8 * U; g.strokeStyle = '#0d1730'; g.fillStyle = c.combo >= 10 ? '#ff5a3c' : c.combo >= 5 ? '#ffb23c' : '#fff'; g.globalAlpha = 1 - k * k; const s = '×' + c.combo; g.strokeText(s, W * .5, H * (.4 - .04 * k)); g.fillText(s, W * .5, H * (.4 - .04 * k)); g.globalAlpha = 1 }
   // crystals collected, the spare try, and how far along the line
+  { const U = H / 1000
   g.font = '900 italic ' + Math.round(34 * U) + "px Kanit, 'Arial Black', Impact, sans-serif"; g.textAlign = 'left'; g.lineJoin = 'round'; g.lineWidth = 7 * U; g.strokeStyle = '#0d1730'; g.fillStyle = '#5df2ff'
   { const tx = 26 * U, ty = 196 * U, rr = 13 * U; g.beginPath(); g.moveTo(tx + rr, ty - rr * 2.3); g.lineTo(tx + rr * 1.9, ty - rr); g.lineTo(tx + rr, ty + rr * .3); g.lineTo(tx + rr * .1, ty - rr); g.closePath(); g.stroke(); g.fill(); g.strokeText('' + c.got, tx + 34 * U, ty); g.fillStyle = '#fff'; g.fillText('' + c.got, tx + 34 * U, ty) }
   g.fillStyle = 'rgba(13,23,48,.7)'; g.fillRect(26 * U, 214 * U, 176 * U, 8 * U); g.fillStyle = '#f7c948'; g.fillRect(26 * U, 214 * U, 176 * U * clamp(c.X / c.len, 0, 1), 8 * U)
-  { const wh = art('wheel'), x = 26 * U, y = 236 * U; g.globalAlpha = c.lives > 0 ? 1 : .28; if (wh) g.drawImage(wh, x, y, 30 * U, 30 * U); g.font = '900 italic ' + Math.round(20 * U) + "px Kanit, 'Arial Black', Impact, sans-serif"; g.lineWidth = 5 * U; const s = c.lives > 0 ? '1 SPARE TRY' : 'LAST TRY'; g.globalAlpha = 1; g.strokeText(s, x + 38 * U, y + 22 * U); g.fillStyle = c.lives > 0 ? '#fff' : '#ffb23c'; g.fillText(s, x + 38 * U, y + 22 * U) }
+  { const wh = art('wheel'), x = 26 * U, y = 236 * U; g.globalAlpha = c.lives > 0 ? 1 : .28; if (wh) g.drawImage(wh, x, y, 30 * U, 30 * U); g.font = '900 italic ' + Math.round(20 * U) + "px Kanit, 'Arial Black', Impact, sans-serif"; g.lineWidth = 5 * U; const s = c.lives > 1 ? c.lives + ' SPARE TRIES' : c.lives > 0 ? '1 SPARE TRY' : 'LAST TRY'; g.globalAlpha = 1; g.strokeText(s, x + 38 * U, y + 22 * U); g.fillStyle = c.lives > 0 ? '#fff' : '#ffb23c'; g.fillText(s, x + 38 * U, y + 22 * U) }
+  }
   const fade = max(1 - c.t / .3, c.end ? (c.end.t - (c.end.win || c.lives < 1 ? (c.end.win ? 1.2 : .85) : 9)) / .3 : 0); if (fade > 0) { g.fillStyle = 'rgba(255,255,255,' + min(1, fade) + ')'; g.fillRect(0, 0, W, H) }
 }
 function frame(now) {
@@ -3475,5 +3491,5 @@ function draw(dt) {
 choose(level); mode('home'); loadModels(); requestAnimationFrame(frame)
 window.gameRunning = true
 </script>
-<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 10:50</div></body>
+<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 11:20</div></body>
 </html>

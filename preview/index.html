@@ -2186,7 +2186,7 @@ function choose(L) {
 }
 const tipText = m => m === 'win' ? '' : world === 'shop' ? 'BOOST OR JUMP THROUGH THE JAWS · STEER ROUND THE FLAMES · RAM THE BOSSES AT BOOST SPEED' : world === 'fair' ? 'SMASH FIREWORK CRATES FOR A ROCKET BOOST · FLATTEN THE FAIR' : world === 'iceage' ? 'SABRE-TOOTH CATS STALK YOU · TAR PITS STOP YOU DEAD · MAMMOTHS NEED A HUGE BALL' : world === 'cavern' ? 'LOW CEILING · A BOOSTED RAMP JUMP HITS THE ICICLES · SMASH CRYSTALS TO GROW' : world === 'harbor' ? 'OPEN WATER SHRINKS THE BALL · STEER ROUND IT OR JUMP IT' : world === 'ridge' ? 'TIME THE SKI LIFTS · RAMP OR BOOST OVER THE GAPS' : world === 'space' ? 'LOW GRAVITY · RAMPS SEND YOU FLYING · FINISH ON THE LAKE' : world === 'city' ? 'GROW ON THE MOUNTAIN · THEN FLATTEN DOWNTOWN' : world === 'candy' ? 'MOLTEN CARAMEL MELTS ANY BALL · STEER ROUND IT OR JUMP IT' : world === 'pole' ? 'REINDEER AND SANTA CANNOT BE SMASHED · DODGE THEM' : COURSES[level].aval ? 'YOU ARE THE AVALANCHE · SMASH EVERYTHING · DODGE BARE ROCK · JUMP THE CLIFFS' : COURSES[level].chase ? 'OUTRUN THE AVALANCHE · EVERY HIT LETS IT CATCH UP' : mtn ? 'LAND CLIFF JUMPS ON THE POWDER · CROSS CREVASSES AT SPEED' : pipe ? 'RACE FIVE SNOWMOBILES TO THE BOTTOM · STEER INTO THE TURNS TO STAY IN THE PIPE' : m === 'over' ? 'STAY ON THE WHITE POWDER TO GROW' : 'HOLD LEFT OR RIGHT TO STEER · POWDER GROWS FAST, DEEP SNOW GROWS SLOW'
 // RULE: whenever a major redesign ships, say so here. This line shows on the opening screen, above the course picker.
-const NEWS = 'NEW · AVALANCHE! REBUILT · ICE CHUTES, RIVER JUMP, CITY'
+const NEWS = 'NEW · CRYSTAL CAVERN MINE-CART RIDE · HOP ON IN THE TUNNEL'
 const newsOn = () => { const on = !!NEWS && state === 'home' && level === 0 && !!save.played; $('news').hidden = state !== 'home' || !NEWS; $('news').textContent = NEWS; $('news').classList.toggle('off', !on); $('tip').hidden = on }      // it takes the place of the steering tip at the foot of the first course, for anyone who has played before; a new player still gets the tip
 function mode(m) {
   state = m; side = 0; finger = null; touches.clear(); keys = {}
@@ -3528,5 +3528,5 @@ function draw(dt) {
 choose(level); mode('home'); loadModels(); requestAnimationFrame(frame)
 window.gameRunning = true
 </script>
-<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 12:20</div></body>
+<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 12:35</div></body>
 </html>

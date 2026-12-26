@@ -34,7 +34,7 @@
 *{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 :root{--gold:#ffc83d;--ink:#0d1730;--panel:#0f1b3cd9}
 body{margin:0;background:#0d1730;color:#fff;font:400 16px 'Bebas Neue','Arial Narrow',Impact,sans-serif;letter-spacing:.08em;overflow:hidden}
-canvas,main{position:fixed;inset:0;width:100%;height:100%}
+canvas,main{position:fixed;inset:0;width:100%;height:100%}#cartcv{touch-action:none}#cartcv[hidden]{display:none}
 main{pointer-events:none;text-shadow:0 2px 0 #0d173099}
 button{pointer-events:auto;color:inherit;font:inherit;letter-spacing:inherit;cursor:pointer;background:var(--panel);border:2px solid #ffffffb0;border-radius:6px;min-width:46px;height:46px;display:inline-grid;place-items:center}
 button:active{transform:translateY(2px)}
@@ -123,6 +123,7 @@ button:disabled{opacity:.4}
 </head>
 <body>
 <canvas id="view"></canvas>
+<canvas id="cartcv" hidden></canvas>
 <main>
   <div id="flash"></div>
   <div id="white"></div>
@@ -381,6 +382,8 @@ function buildTrack(L) {
       }
     })
   }
+  tunnel = C.world === 'cavern' ? { z0: Math.round(C.len / 3) - 20, z1: Math.round(C.len / 3) + 130 } : null      // Crystal Cavern: a mine tunnel a third of the way down
+  if (tunnel) for (let q = tunnel.z0 - 20; q < tunnel.z1 + 30; q++) kap[q] *= .25
   // centre line in world space (positive kap = right-hand bend)
   for (let i = 0; i < N; i++) {
     th[i + 1] = th[i] - kap[i]
@@ -533,6 +536,8 @@ function populate(L) {
       for (const o of items) if (abs(o.x) < 9 && o.x * sd > -.5 && o.z > z - 3 && o.z < z + 9 && [TOY, PRESENT, NUTCRACKER].includes(o.k)) o.burn = true }
   }
   mounds = []
+  if (tunnel) { const T = tunnel; items = items.filter(o => o.z < T.z0 - 8 || o.z > T.z1 + 45)      // the tunnel holds only its rails: two ramps, each with a cart to land on
+    for (const [dz, sx] of [[34, -4], [86, 4]]) { for (const off of [-2, 2]) items.push({ z: T.z0 + dz, x: sx + off, k: RAMP, i: ++n, n: 0, dir: 1 }); items.push({ z: T.z0 + dz + 20, x: sx, k: MINECART, i: ++n, n: 0, dir: 1, ride: true }) } }
   for (let i = 0; i < (C.mounds || 0); i++) mounds.push({ z: 58 + i * 46, x: i ? 2 : -1.5, hw: 2.7, hl: 5, mult: i ? 1.5 : 2, used: false })
   if (mounds.length) items = items.filter(o => abs(o.x) > 11 || !mounds.some(m => abs(o.z - m.z) < m.hl + 3 && abs(o.x - m.x) < m.hw + 2))      // nothing stands in a mound
   if (C.chase && !C.aval) for (const z of [C.len - 270, C.len - 140]) items.push({ z, x: 0, k: YETI, i: ++n, n: 0, dir: 1 })
@@ -556,7 +561,7 @@ function populate(L) {
   for (const o of items) if (PTS[o.k] && o.k !== BOOST && !o.scene) total++
   if (C.world !== 'shop') items.push({ z: C.len, x: 0, k: FINISH })      // the workshop ends when Santa is beaten, not at a line
   items.sort((p, q) => p.z - q.z)
-  if (loaderReady) { const want = new Set(items.map(o => modelId(o))); if (C.plunges) for (const id of ['floe0', 'floe1', 'floe2', 'bankrock', 'eagle', 'eagledazed']) want.add(id); if (C.world === 'pole' || C.world === 'shop') want.add('reindeer'); if (C.world === 'cavern') want.add('icicles'); if (C.world === 'pole' || C.world === 'shop') { want.add('sleigh'); want.add('santaseat') } if (C.world === 'shop') want.add('claw'); if (C.world === 'shop') { want.add('santa'); want.add('robot') }      // fetch this course's characters now, so none of them starts out as a flat picture
+  if (loaderReady) { const want = new Set(items.map(o => modelId(o))); if (C.world === 'cavern') for (const id of ['torch', 'arch', 'buffer', 'ridecart']) want.add(id); if (C.plunges) for (const id of ['floe0', 'floe1', 'floe2', 'bankrock', 'eagle', 'eagledazed']) want.add(id); if (C.world === 'pole' || C.world === 'shop') want.add('reindeer'); if (C.world === 'cavern') want.add('icicles'); if (C.world === 'pole' || C.world === 'shop') { want.add('sleigh'); want.add('santaseat') } if (C.world === 'shop') want.add('claw'); if (C.world === 'shop') { want.add('santa'); want.add('robot') }      // fetch this course's characters now, so none of them starts out as a flat picture
     for (const id of want) if (id && MODELS[id] && !MODELS[id].asked) fetchModel(id)
     if (C.world !== 'shop' && lifts.length && !MODELS.gondola.asked) fetchModel('gondola') }
   first = spawned = 0
@@ -1084,6 +1089,7 @@ function buildWorld() {
       icicles.setMatrixAt(q, mtx.compose(vec, quat.identity(), vec2.set(.7 + rnd(q + 2) * .6, len, .7 + rnd(q + 3) * .6))) } })
     icicles.frustumCulled = false; scene.add(icicles)
   }
+  buildTunnel()
   if (eagleGroup) { scene.remove(eagleGroup); eagleGroup = null } eagles = []; floes = []; bankRocks = []; river = null
   for (const g of crevs) if (g.river) { eagleGroup ||= new THREE.Group(); scene.add(eagleGroup)
     eagleGeo ||= { body: merge([['box', .5, .45, 1.3, 0, 0, 0, '#5b3a20'], ['box', .42, .42, .45, 0, .12, .8, '#f4f1e8'], ['cone', .16, .34, .16, 0, .04, 1.12, '#f2b21c'], ['box', .7, .08, .5, 0, 0, -.85, '#f4f1e8']]), wing: merge([['box', 1.9, .09, .8, .95, 0, 0, '#4a2e18'], ['box', .7, .07, .6, 2.1, 0, -.05, '#3a2413']]) }
@@ -1475,12 +1481,12 @@ function toyFor(o) {
 const MODELS = { bear: { scale: 2 }, deer: { scale: 2.1 }, goat: { scale: 2 }, yeti: { scale: 2.5 }, reindeer: { scale: 2.6, join: true },
   snowman: { scale: 2.5 }, toypenguin: { scale: 3.1, join: true }, hpenguin: { scale: 3.1 }, seal: { scale: 2.5 }, mammoth: { scale: 1.9 }, sabre: { scale: 2.5 }, ski0: { scale: 1.9 }, ski1: { scale: 1.9 }, ski2: { scale: 1.9 }, elf: { scale: 1.55, clip: 'walk' },
   duck: { scale: 4, join: true }, ragdoll: { scale: 1.8, join: true }, teddy: { scale: 1.7, join: true }, jack: { scale: 1.9, join: true }, horse: { scale: 2.4, join: true }, rover: { scale: 1.7 }, bat: { scale: 2.6 }, santa: { scale: 11 }, robot: { scale: 8.7 },
-  bus: { scale: 2.02 }, tent: { scale: 1.12 }, tent1: { scale: 1.12 }, sled0: { scale: 1.18 }, sled1: { scale: 1.85 }, car0: { scale: 1.85 }, car1: { scale: 1.59 }, car2: { scale: 1.46 }, car3: { scale: 2.38 }, car4: { scale: 1.72 }, tank: { scale: 2.81 }, sleigh: { scale: 2.4, clip: 'fly' }, icicles: { scale: 1, still: true }, benchdrum: { scale: 2.2, clip: 'work', lift: .66, join: true }, benchhorse: { scale: 2, clip: 'work', lift: .66, join: true }, benchtrain: { scale: 1.9, clip: 'work', lift: .66, join: true }, benchrobot: { scale: 2, clip: 'work', lift: .66, join: true }, benchgift: { scale: 2, clip: 'work', lift: .66, join: true }, claw: { scale: 1 }, log0: { scale: 3.2, still: true, join: true }, log1: { scale: 3.2, still: true, join: true }, log2: { scale: 3.2, still: true, join: true }, spire: { scale: 3, still: true, join: true }, floe0: { scale: 2.3, still: true, join: true }, floe1: { scale: 2.3, still: true, join: true }, floe2: { scale: 2.3, still: true, join: true }, bankrock: { scale: 3.4, still: true, join: true }, eagle: { scale: 2.4, clip: 'fly' }, eagledazed: { scale: 3, clip: 'stunned' }, boulder0: { scale: 3, still: true, join: true }, boulder1: { scale: 3.3, still: true, join: true }, boulder2: { scale: 3.4, still: true, join: true }, ledge: { scale: 3.4, still: true, join: true, lift: .47 }, crag: { scale: 4.6, still: true, join: true, lift: 1 }, icewall: { scale: 3.2, still: true, join: true, file: 'icewall2' }, pine: { scale: 2.6, clip: 'tumble', join: true }, village: { scale: 3, still: true, join: true }, jetty: { scale: 3, still: true, join: true }, fish: { scale: 2.6, clip: 'jump', join: true }, goal: { scale: 2.2, still: true, join: true }, stone: { scale: 2.6, still: true, join: true }, skater: { scale: 1.9, clip: 'skate', join: true }, walker: { scale: 1.9, clip: 'walk', join: true }, fisher: { scale: 1.9, clip: 'fish', join: true }, icebreaker: { scale: 2.6, clip: 'bob', join: true }, hut0: { scale: 2.1, still: true, lift: 1.1, join: true }, hut1: { scale: 2.1, still: true, lift: 1.1, join: true }, sling: { scale: 1, still: true }, slingpad: { scale: 3, still: true, file: 'sling' }, santaseat: { scale: .8, clip: 'drive' }, popcorn: { scale: 1.47 }, boat: { scale: 2.61 }, minecart: { scale: 3.24 }, sat: { scale: 2.06 }, gondola: { scale: 1.7 }, lift: { scale: 2.5, clip: 'sway' }, train: { scale: 0.97, join: true } }
+  bus: { scale: 2.02 }, tent: { scale: 1.12 }, tent1: { scale: 1.12 }, sled0: { scale: 1.18 }, sled1: { scale: 1.85 }, car0: { scale: 1.85 }, car1: { scale: 1.59 }, car2: { scale: 1.46 }, car3: { scale: 2.38 }, car4: { scale: 1.72 }, tank: { scale: 2.81 }, sleigh: { scale: 2.4, clip: 'fly' }, icicles: { scale: 1, still: true }, benchdrum: { scale: 2.2, clip: 'work', lift: .66, join: true }, benchhorse: { scale: 2, clip: 'work', lift: .66, join: true }, benchtrain: { scale: 1.9, clip: 'work', lift: .66, join: true }, benchrobot: { scale: 2, clip: 'work', lift: .66, join: true }, benchgift: { scale: 2, clip: 'work', lift: .66, join: true }, claw: { scale: 1 }, log0: { scale: 3.2, still: true, join: true }, log1: { scale: 3.2, still: true, join: true }, log2: { scale: 3.2, still: true, join: true }, spire: { scale: 3, still: true, join: true }, floe0: { scale: 2.3, still: true, join: true }, floe1: { scale: 2.3, still: true, join: true }, floe2: { scale: 2.3, still: true, join: true }, bankrock: { scale: 3.4, still: true, join: true }, torch: { scale: 3.4, still: true, join: true }, arch: { scale: 3.3, still: true, join: true }, buffer: { scale: 3, still: true, join: true }, ridecart: { scale: 2.7, still: true, join: true }, eagle: { scale: 2.4, clip: 'fly' }, eagledazed: { scale: 3, clip: 'stunned' }, boulder0: { scale: 3, still: true, join: true }, boulder1: { scale: 3.3, still: true, join: true }, boulder2: { scale: 3.4, still: true, join: true }, ledge: { scale: 3.4, still: true, join: true, lift: .47 }, crag: { scale: 4.6, still: true, join: true, lift: 1 }, icewall: { scale: 3.2, still: true, join: true, file: 'icewall2' }, pine: { scale: 2.6, clip: 'tumble', join: true }, village: { scale: 3, still: true, join: true }, jetty: { scale: 3, still: true, join: true }, fish: { scale: 2.6, clip: 'jump', join: true }, goal: { scale: 2.2, still: true, join: true }, stone: { scale: 2.6, still: true, join: true }, skater: { scale: 1.9, clip: 'skate', join: true }, walker: { scale: 1.9, clip: 'walk', join: true }, fisher: { scale: 1.9, clip: 'fish', join: true }, icebreaker: { scale: 2.6, clip: 'bob', join: true }, hut0: { scale: 2.1, still: true, lift: 1.1, join: true }, hut1: { scale: 2.1, still: true, lift: 1.1, join: true }, sling: { scale: 1, still: true }, slingpad: { scale: 3, still: true, file: 'sling' }, santaseat: { scale: .8, clip: 'drive' }, popcorn: { scale: 1.47 }, boat: { scale: 2.61 }, minecart: { scale: 3.24 }, sat: { scale: 2.06 }, gondola: { scale: 1.7 }, lift: { scale: 2.5, clip: 'sway' }, train: { scale: 0.97, join: true } }
 const TOY_MODEL = { 'n-train': 'train', 'n-duck': 'duck', 'n-bear': 'teddy', 'n-jack': 'jack', 'n-horse': 'horse', doll: 'ragdoll', penguin: 'toypenguin' }
 const KIND_MODEL = { [BEAR]: 'bear', [DEER]: 'deer', [GOAT]: 'goat', [YETI]: 'yeti', [SNOWMAN]: 'snowman', [PENGUIN]: 'hpenguin', [SEAL]: 'seal', [MAMMOTH]: 'mammoth', [SABRE]: 'sabre', [ELF]: 'elf', [ROVER]: 'rover', [BAT]: 'bat', [TANK]: 'tank', [BUS]: 'bus', [TENT]: 'tent', [POPCORN]: 'popcorn', [BOAT]: 'boat', [MINECART]: 'minecart', [SAT]: 'sat', [GONDOLA]: 'gondola', [LIFT]: 'lift' }
 const BOWL_TOYS = ['train', 'duck', 'teddy', 'jack', 'horse', 'ragdoll', 'toypenguin'], inBowl = o => !!bowl && o.z >= bowl.z0 && (o.k === TOY || o.k === PRESENT)      // in the Snow Bowl every toy is one of the modelled ones, and big
 const BENCH_MODEL = ['benchdrum', 'benchhorse', 'benchtrain', 'benchrobot', 'benchgift', 'benchdrum']      // which workbench pictures have a modelled elf to take their place; the rest follow as the models arrive
-const modelId = o => typeof o.k === 'string' ? (o.k === 'fly' ? 'reindeer' : o.k) : isBench(o) ? (o.gold ? undefined : BENCH_MODEL[(o.i + o.n) % 6]) : o.village ? 'village' : o.pine ? 'pine' : o.park && o.k === SKIER ? 'skater' : COURSES[level].aval && o.k === ROCK ? (o.crag ? 'crag' : o.wall ? (o.i % 8 ? 'ledge' : 'icewall') : ['boulder0', 'boulder1', 'boulder2', 'spire', 'boulder1', 'boulder2'][o.n % 6]) : o.jetty ? 'jetty' : o.goal ? 'goal' : o.slide ? 'stone' : lakeAt && o.z >= lakeAt && (o.k === SHOP || o.k === HOUSE) ? 'hut' + o.i % 2 : lakeAt && o.z >= lakeAt && o.k === SKIER ? (o.fisher ? 'fisher' : o.i % 2 ? 'skater' : 'walker') : lakeAt && o.z >= lakeAt && o.k === LODGE ? 'icebreaker' : o.k === RAMP && o.aim && bowl ? 'slingpad' : inBowl(o) ? BOWL_TOYS[o.i % BOWL_TOYS.length] : o.k === SKIER ? 'ski' + o.i % 3 : o.k === CAR ? 'car' + o.i % 5 : o.k === SLED ? 'sled' + o.i % 2 : o.k === TENT && o.i % 2 ? 'tent1' : o.k === TOY ? TOY_MODEL[TOY_NAMES[o.i % TOY_NAMES.length]] : KIND_MODEL[o.k]
+const modelId = o => typeof o.k === 'string' ? (o.k === 'fly' ? 'reindeer' : o.k) : o.k === MINECART && tunnel ? 'ridecart' : isBench(o) ? (o.gold ? undefined : BENCH_MODEL[(o.i + o.n) % 6]) : o.village ? 'village' : o.pine ? 'pine' : o.park && o.k === SKIER ? 'skater' : COURSES[level].aval && o.k === ROCK ? (o.crag ? 'crag' : o.wall ? (o.i % 8 ? 'ledge' : 'icewall') : ['boulder0', 'boulder1', 'boulder2', 'spire', 'boulder1', 'boulder2'][o.n % 6]) : o.jetty ? 'jetty' : o.goal ? 'goal' : o.slide ? 'stone' : lakeAt && o.z >= lakeAt && (o.k === SHOP || o.k === HOUSE) ? 'hut' + o.i % 2 : lakeAt && o.z >= lakeAt && o.k === SKIER ? (o.fisher ? 'fisher' : o.i % 2 ? 'skater' : 'walker') : lakeAt && o.z >= lakeAt && o.k === LODGE ? 'icebreaker' : o.k === RAMP && o.aim && bowl ? 'slingpad' : inBowl(o) ? BOWL_TOYS[o.i % BOWL_TOYS.length] : o.k === SKIER ? 'ski' + o.i % 3 : o.k === CAR ? 'car' + o.i % 5 : o.k === SLED ? 'sled' + o.i % 2 : o.k === TENT && o.i % 2 ? 'tent1' : o.k === TOY ? TOY_MODEL[TOY_NAMES[o.i % TOY_NAMES.length]] : KIND_MODEL[o.k]
 const FACES_YOU = new Set([SKIER, ELF, SNOWMAN, SEAL])      // these stand still and look up the hill at the ball
 const MODEL_CAP = 16
 let loaderReady = null
@@ -1553,6 +1559,8 @@ function toModels() {
   if (lakeAt && poolGroup) for (const l of lava) if (l.pic && !l.thin && !l.fish && l.z > dist - 20 && l.z < dist + 220) { const m = modelFor({ k: 'fish' }); if (!m) break; pos(l.z, l.x, m.position); m.userData.y0 = m.position.y; m.rotation.y = l.z; m.visible = false; poolGroup.add(m); l.fish = m }      // a fish for every hole in the ice
   if (world === 'cavern' && icicles && !icicles.userData.real && MODELS.icicles.ready) realIcicles()
 
+  for (const t of torches) if (!t.m) { const m = modelFor({ k: 'torch' }); if (!m) break; m.position.copy(t.base); m.rotation.y = headingAt(t.z) + t.sd * PI / 2; tunnelGroup.add(m); t.m = m }      // the iron torches, once the model is in
+  for (const q of tunnelProps) if (!q.m) { const m = modelFor({ k: q.k }); if (!m) continue; pos(q.z, q.x, m.position).y += q.k === 'arch' ? -1.2 : bank(q.x, q.z); m.rotation.y = headingAt(q.z) + q.turn; if (q.k === 'arch') m.scale.y *= 1.36; m.traverse(w => { w.frustumCulled = false }); tunnelGroup.add(m); q.m = m }
   if (eagleGroup) { for (const e of eagles) if (!e.m.userData.model) { const m = modelFor({ k: 'eagle' }); if (!m) continue; const mx = m.userData.mixer ||= new THREE.AnimationMixer(m); mx.stopAllAction(); m.userData.acts = {}; for (const c of m.userData.model.clips) m.userData.acts[c.name] = mx.clipAction(c); m.userData.acts.fly?.play(); mx.update(e.ph * .13); m.traverse(q => { q.frustumCulled = false }); eagleGroup.remove(e.m); eagleGroup.add(m); e.m = m; e.wl = e.wr = null }      // the real eagles, each beating its wings out of step with the rest
     for (const e of eagles) if (!e.dz) { const m = modelFor({ k: 'eagledazed' }); if (!m) continue; m.visible = false; m.traverse(q => { q.frustumCulled = false }); eagleGroup.add(m); e.dz = m }      // each has its dazed self waiting, so nothing has to load at the moment of impact
     for (const f of floes) if (!f.m.userData.model) { const m = modelFor({ k: 'floe' + f.n }); if (!m) continue; m.scale.multiplyScalar(f.sc); eagleGroup.remove(f.m); eagleGroup.add(m); f.m = m }
@@ -1561,7 +1569,7 @@ function toModels() {
       // nearest first: anything still shown as a picture or a block becomes its 3D model as soon as one is free
   for (const q of rivals) if (q.mesh && !q.out && !q.mesh.userData.model) { const m = modelFor({ k: 'sled' + q.n % 2 }); if (m) { m.position.copy(q.mesh.position); scene.remove(q.mesh); q.mesh = m; scene.add(m) } }      // the racers ride real snowmobiles
   for (const o of live) { if (!o.mesh || o.mesh.userData.model || o.bonk || !MODELS[modelId(o)]) continue; const m = modelFor(o); if (!m) continue
-    m.position.copy(o.mesh.position); m.rotation.y = o.k === RAMP && o.aim && bowl ? Math.atan2(bowl.c.x - m.position.x, bowl.c.z - m.position.z) : headingAt(o.z) + (isBench(o) ? PI + (o.x > 0 ? -.45 : .45) : FACES_YOU.has(o.k) || (o.k === CAR && o.i % 3 === 0) ? PI : 0); if (o.spin != null) m.rotation.y = headingAt(o.z) + o.spin; scene.remove(o.mesh); o.mesh = m; scene.add(m) }
+    m.position.copy(o.mesh.position); m.rotation.y = o.k === RAMP && o.aim && bowl ? Math.atan2(bowl.c.x - m.position.x, bowl.c.z - m.position.z) : headingAt(o.z) + (isBench(o) ? PI + (o.x > 0 ? -.45 : .45) : FACES_YOU.has(o.k) || (o.k === CAR && o.i % 3 === 0) ? PI : 0); if (o.spin != null) m.rotation.y = headingAt(o.z) + o.spin; if (o.k === MINECART) { const old = m.getObjectByName('gems'); if (old) m.remove(old); if (!o.ride && o.i % 5) m.add(gemHeap(o.i)) } scene.remove(o.mesh); o.mesh = m; scene.add(m) }
 }
 let modelTick = 0
 function repaint() {
@@ -2194,7 +2202,7 @@ function choose(L) {
 }
 const tipText = m => m === 'win' ? '' : world === 'shop' ? 'BOOST OR JUMP THROUGH THE JAWS · STEER ROUND THE FLAMES · RAM THE BOSSES AT BOOST SPEED' : world === 'fair' ? 'SMASH FIREWORK CRATES FOR A ROCKET BOOST · FLATTEN THE FAIR' : world === 'iceage' ? 'SABRE-TOOTH CATS STALK YOU · TAR PITS STOP YOU DEAD · MAMMOTHS NEED A HUGE BALL' : world === 'cavern' ? 'LOW CEILING · A BOOSTED RAMP JUMP HITS THE ICICLES · SMASH CRYSTALS TO GROW' : world === 'harbor' ? 'OPEN WATER SHRINKS THE BALL · STEER ROUND IT OR JUMP IT' : world === 'ridge' ? 'TIME THE SKI LIFTS · RAMP OR BOOST OVER THE GAPS' : world === 'space' ? 'LOW GRAVITY · RAMPS SEND YOU FLYING · FINISH ON THE LAKE' : world === 'city' ? 'GROW ON THE MOUNTAIN · THEN FLATTEN DOWNTOWN' : world === 'candy' ? 'MOLTEN CARAMEL MELTS ANY BALL · STEER ROUND IT OR JUMP IT' : world === 'pole' ? 'REINDEER AND SANTA CANNOT BE SMASHED · DODGE THEM' : COURSES[level].aval ? 'YOU ARE THE AVALANCHE · SMASH EVERYTHING · DODGE BARE ROCK · JUMP THE CLIFFS' : COURSES[level].chase ? 'OUTRUN THE AVALANCHE · EVERY HIT LETS IT CATCH UP' : mtn ? 'LAND CLIFF JUMPS ON THE POWDER · CROSS CREVASSES AT SPEED' : pipe ? 'RACE FIVE SNOWMOBILES TO THE BOTTOM · STEER INTO THE TURNS TO STAY IN THE PIPE' : m === 'over' ? 'STAY ON THE WHITE POWDER TO GROW' : 'HOLD LEFT OR RIGHT TO STEER · POWDER GROWS FAST, DEEP SNOW GROWS SLOW'
 // RULE: whenever a major redesign ships, say so here. This line shows on the opening screen, above the course picker.
-const NEWS = 'NEW · AVALANCHE! REBUILT · ICE CHUTES, RIVER JUMP, CITY'
+const NEWS = 'NEW · CRYSTAL CAVERN MINE-CART RIDE · HOP ON IN THE TUNNEL'
 const newsOn = () => { const on = !!NEWS && state === 'home' && level === 0 && !!save.played; $('news').hidden = state !== 'home' || !NEWS; $('news').textContent = NEWS; $('news').classList.toggle('off', !on); $('tip').hidden = on }      // it takes the place of the steering tip at the foot of the first course, for anyone who has played before; a new player still gets the tip
 function mode(m) {
   state = m; side = 0; finger = null; touches.clear(); keys = {}
@@ -2249,7 +2257,7 @@ function finish() {
 // a heading only uses its picture once that picture has arrived, and otherwise shows as ordinary text, so nothing ever waits on an image.
 const HEADING = { 'PAUSED': 'paused', 'MELTED!': 'melted', 'COURSE CLEAR!': 'clear', 'WIPED OUT!': 'wipedout', 'BURIED!': 'buried',
   '1ST PLACE!': 'place1', '2ND PLACE!': 'place2', '3RD PLACE!': 'place3', '4TH PLACE!': 'place4', '5TH PLACE!': 'place5', '6TH PLACE!': 'place6',
-  'WHITE GROWS · GRAY MELTS': 'whitegrows', 'CLIFFS AHEAD · LAND ON POWDER': 'cliffs', 'STAY ON THE RIDGE!': 'ridge', 'OUTRUN THE AVALANCHE!': 'avalanche', 'RIDE THE AVALANCHE!': 'avalanche2', 'CLIFF!  LAND ON THE POWDER': 'cliff', 'THE PLUNGE!  HOLD ON': 'plunge', 'RIVER JUMP!  HIT THE EAGLES': 'riverjump', 'RACE!  CATCH THE SNOWMOBILES': 'race',
+  'WHITE GROWS · GRAY MELTS': 'whitegrows', 'CLIFFS AHEAD · LAND ON POWDER': 'cliffs', 'STAY ON THE RIDGE!': 'ridge', 'OUTRUN THE AVALANCHE!': 'avalanche', 'RIDE THE AVALANCHE!': 'avalanche2', 'CLIFF!  LAND ON THE POWDER': 'cliff', 'MINE CART!  TAP TO JUMP': 'minecart', 'END OF THE LINE!': 'endline', 'THE PLUNGE!  HOLD ON': 'plunge', 'RIVER JUMP!  HIT THE EAGLES': 'riverjump', 'RACE!  CATCH THE SNOWMOBILES': 'race',
   'DODGE THE REINDEER AND SANTA!': 'reindeer', 'WATCH FOR LAVA!': 'lava', 'WATCH THE SKI LIFTS!': 'skilifts', 'MIND THE OPEN WATER!': 'openwater', 'INTO THE CAVERN!': 'cavern',
   'WELCOME TO THE ICE AGE!': 'iceage', 'GOLD RUSH!  3X POINTS': 'goldrush', 'SMASH THE TOYS!': 'smashtoys', 'FACTORY FLOOR!': 'factoryfloor', 'BACK ON THE BELT!': 'backbelt', 'FIRE!': 'fire', 'SCOOPED!': 'scooped', 'THE SNOW BOWL': 'snowbowl', 'RAM SANTA!': 'ramsanta', 'SANTA ROARS!': 'santaroars', 'WATCH THE JAWS!': 'jaws', 'SNOW AND TOYS MAKE YOU GROW': 'snowtoys', 'BOSS: TIN ROBOT!': 'bossrobot', 'FINAL BOSS: SANTA!': 'bosssanta', 'WORKSHOP WRECKED!': 'wrecked', 'GROW BIG · FLATTEN DOWNTOWN!': 'downtown', 'ALL THE FUN OF THE FAIR!': 'fair', 'LOW GRAVITY!  HOLD ON': 'lowgravity' }
 const headingArt = {}
@@ -2708,6 +2716,7 @@ function update(dt) {
   deep = pipe || world === 'shop' ? 0 : C.aval ? (chAt(dist) > 0 || dist > cityAt - 40 ? 0 : clamp((abs(x) - 14) / 3, 0, 1)) : clamp((abs(x) - roadW) / 3, 0, 1)     // 0 on the road, 1 out in the deep snow
   const prog = C.aval ? clamp(dist / C.len, 0, 1) : 0, ch = C.aval ? chAt(dist) : 0
   if (ch > .3 && !update.chute) { update.chute = 1; if (plunge) { loadClip('eagle', 'sfx-eaglecry.mp3'); loadClip('eagle2', 'sfx-eaglecry2-t.mp3'); loadClip('squawk', 'sfx-squawk-t.mp3') } tell(plunge && dist > plunge.z - 5 && dist < plunge.end ? 'THE PLUNGE!  HOLD ON' : 'ICE CHUTE!  HOLD ON', 1.6); sfx.whoosh() } else if (ch === 0 && update.chute) update.chute = 0
+  if (tunnel) edge = 21 - 12.5 * clamp((dist - tunnel.z0 + 60) / 50, 0, 1) * (1 - clamp((dist - tunnel.z1) / 25, 0, 1))      // the walls close in for the tunnel
   if (C.aval) edge = 19 + 11 * clamp((dist - cityAt + 90) / 70, 0, 1)      // forest hems the slope in; it opens out where the city begins
   const target = (min(pipe ? 46 : C.aval ? 54 + 32 * prog + 12 * ch : C.coaster ? 60 : 36, (pipe ? 19 : 11) + grade * 95 + s + level * .4 + (C.aval ? 30 + 30 * prog + 12 * ch : 0) + (lakeAt && dist > lakeAt ? 9 : 0)) + (boost > 0 ? 9 : 0)) * (1 - (1 - DEEP_DRAG) * deep)
   const bowlV = bowlOn() ? clamp(Math.sqrt(max(0, 26 * 26 - 40 * bowlBank(x * bowl.inS))), 10, 44) + (boost > 0 ? 9 : 0) : 0      // in the bowl, height is speed: down the dish it races, up the wall it labours
@@ -2755,7 +2764,7 @@ function update(dt) {
   const fell = was - groundAt(dist)      // how far the ground dropped away under the ball this frame
   if (air > 0) {
     air += vz * dt + fell; vz -= (world === 'space' ? 9 : 22) * dt;
-    if (world === 'cavern' && air > CEILING && vz > 0) { vz = -5; s *= .9; combo = 0; shake = .5; flashScreen('#7fd0ff', .3); tell('OUCH!  LOW CEILING', 1.2); sfx.bonk(); puff(16, 2, 1.5); { const r = icRamps.findIndex((o, i) => !icFall[i] && dist > o.z - 2 && dist < o.z + 26); if (r >= 0) icFall[r] = clock } }      // jump too high underground and you meet the icicles airTime += dt; airMax = max(airMax, air)
+    if (world === 'cavern' && air > CEILING && vz > 0 && !(tunnel && dist > tunnel.z0 - 5 && dist < tunnel.z1 + 70)) { vz = -5; s *= .9; combo = 0; shake = .5; flashScreen('#7fd0ff', .3); tell('OUCH!  LOW CEILING', 1.2); sfx.bonk(); puff(16, 2, 1.5); { const r = icRamps.findIndex((o, i) => !icFall[i] && dist > o.z - 2 && dist < o.z + 26); if (r >= 0) icFall[r] = clock } }      // jump too high underground and you meet the icicles airTime += dt; airMax = max(airMax, air)
     if (air <= 0) {
       const miss = -air, wall = fell < -3      // wall: the far side of a crevasse came up to meet the ball
       air = vz = 0
@@ -2868,6 +2877,7 @@ function update(dt) {
     if (!l.hot) { l.hot = true; flashScreen(l.water ? '#3fb4e0' : '#ff7a1f', .3); tell(l.pic ? 'SPLASH!  FISHING HOLE' : l.water ? 'SPLASH!  OPEN WATER' : 'LAVA!  STEER ROUND IT', 1.2); sfx.melt() }
     if (random() < .6) { pos(dist, x, vec).y += rb * .4; cloud(vec, 2, rb, 4, 1.2 + rb) }      // steam
   }
+  if (tunnel && !cartRun && air > .3) for (const o of items) if (o.ride && abs(o.z - dist) < 4 + speed * dt && abs(o.x - x) < 4.6 + rb) { startCart(o); return }      // landed a jump on a mine cart: off down the side line
   for (const e of eagles) { if (e.hit || air <= .3 || abs(e.z - dist) > 2.5 + rb * .6 || abs(e.x0 + sin(clock * .8 + e.ph) * 1.5 - x) > 1.8 + rb) continue      // flying through the eagles over the river
     e.hit = true; e.side = e.x0 + sin(clock * .8 + e.ph) * 1.5 > x ? 1 : -1; const gain = 1500 * (rush > 0 ? 3 : 1); score += gain; smashed++; feed('EAGLE', gain); shake = max(shake, .25); sfx.swish?.(); sfx.clip('squawk', 1.5); e.m.getWorldPosition(vec); cloud(vec, 6, 1, 4, 1.2); if (notice < .2) tell('EAGLE STRIKE!', .9) }
   for (const l of lifts) { if (abs(l.z - dist) > 2 + rb || air > 2.5) continue      // lift carriers: knock a small ball aside, or get flattened by a big one
@@ -3028,9 +3038,283 @@ function update(dt) {
 }
 
 // ───────────────────────── main loop ─────────────────────────
+// ---------- Crystal Cavern: the mine tunnel, and the 2D mine-cart ride that starts when the ball jumps a ramp onto a cart ----------
+let tunnel = null, tunnelGroup = null, torches = [], tunnelProps = [], cartRun = null, torchGlow = null
+const cartCv = $('cartcv'), cartCx = cartCv.getContext('2d'), cartArt = {}
+function loadCartArt() { for (const k of ['bg.jpg', 'hang0.png', 'hang1.png', 'pillar0.png', 'pillar1.png', 'rail.png', 'lip.png', 'lattice.png', 'post.png', 'bracket.png', 'shaft.png', 'cap.png', 'rock-s.png', 'rock-m.png', 'rock-l.png', 'back.png', 'body2.png', 'ball.png', 'wheel.png', 'gem0.png', 'gem1.png', 'gem2.png', 'torch.png', 'buffer.png', 'rock.png']) { const id = k.split('.')[0]; if (cartArt[id]) continue; const im = cartArt[id] = new Image(); im.decoding = 'async'; im.src = 'cart-' + k } }
+let gemGeo = null, gemMat = null
+function gemHeap(seed) {      // a heap of cut crystals for a mine cart to carry: four carts in five on the open course have one
+  if (!gemGeo) { const P = [], C = [], col = new THREE.Color(), base = new THREE.OctahedronGeometry(1).toNonIndexed().attributes.position, v = new THREE.Vector3(), q = new THREE.Quaternion(), eu = new THREE.Euler()
+    const GEMS = [[-.2, .86, -.3, .17, '#4fe8ff'], [.16, .9, -.05, .19, '#57f0a0'], [-.08, .94, .28, .18, '#ffb23c'], [.22, .84, .42, .15, '#4fe8ff'], [-.24, .84, .1, .14, '#c58bff'], [.02, 1.02, -.32, .15, '#ffb23c'], [.06, 1.06, .12, .17, '#4fe8ff'], [-.2, .82, .5, .13, '#57f0a0'], [.24, .82, -.46, .13, '#c58bff']]
+    GEMS.forEach(([gx, gy, gz, r, hex], k) => { eu.set(rnd(k * 3.1) * .9 - .45, rnd(k * 5.3) * 6.28, rnd(k * 7.7) * .9 - .45); q.setFromEuler(eu)
+      for (let i = 0; i < base.count; i++) { v.fromBufferAttribute(base, i); v.x *= r; v.y *= r * 1.7; v.z *= r; v.applyQuaternion(q); P.push(v.x + gx, v.y + gy, v.z + gz); if (i % 3 === 0) col.set(hex).multiplyScalar(.62 + rnd(k * 11 + i) * .7); C.push(col.r, col.g, col.b) } })
+    gemGeo = new THREE.BufferGeometry(); gemGeo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); gemGeo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); gemMat = new THREE.MeshBasicMaterial({ vertexColors: true }) }
+  const m = new THREE.Mesh(gemGeo, gemMat); m.name = 'gems'; m.rotation.y = (seed % 4) * PI / 2; return m
+}
+function buildTunnel() {
+  if (tunnelGroup) { scene.remove(tunnelGroup); tunnelGroup = null } torches = []; tunnelProps = []
+  if (!tunnel) return
+  loadCartArt()
+  const T = tunnel, G = tunnelGroup = new THREE.Group(), e = new THREE.Vector3(), col = new THREE.Color(), NA = 12, P = [], CO = [], I = []; scene.add(G)
+  const UV = [], ring = (z, rw, rh, shade, uv) => { const b = P.length / 3; pos(z, 0, e); const cy = e.y - 1.2
+    for (let a = 0; a <= NA; a++) { const an = PI * a / NA, lat = cos(an) * rw, up = sin(an) * (typeof rh === 'function' ? rh(an) : rh); pos(z, lat, e); P.push(e.x, cy + up, e.z); CO.push(...shade(a, up)); UV.push(...uv(a, lat, up)) } return b }
+  const join = (b0, b1) => { for (let a = 0; a < NA; a++) I.push(b0 + a, b1 + a, b0 + a + 1, b1 + a, b1 + a + 1, b0 + a + 1) }
+  // every surface wears the same painted rock; the colour beside each point only tints it (above 1 it bleaches the rock to snow)
+  const W = 12, H = 13, hump = an => 40 + 7 * sin(an * 3), rock = (a, up) => up > 33 ? [2.6, 2.5, 2.3] : up > 30 ? [1.7, 1.7, 1.7] : a % 2 ? [1.12, 1.12, 1.12] : [.96, .98, 1.04], flatUV = (a, lat, up) => [lat / 14, up / 14]
+  let last = null, n = 0      // the bore itself: the rock gone dark and warm in the torchlight, with a timber frame every few rings
+  for (let z = T.z0; z <= T.z1 + .1; z += 6, n++) { const rib = n % 3 === 0, b = ring(z, W, H, a => rib ? [1.5, .95, .55] : a % 2 ? [.62, .52, .56] : [.78, .66, .68], a => [a / NA * 3, z / 14]); if (last !== null) join(last, b); last = b }
+  for (const z of [T.z0, T.z1]) join(ring(z, W, H, () => [.3, .3, .4], (a, lat, up) => [lat / 14 * (12 / 12), up / 14]), ring(z, 66, hump, rock, flatUV))      // the mountain face round each mouth
+  last = null; for (let z = T.z0; z <= T.z1 + .1; z += 30) { const b = ring(z, 66, hump, rock, a => [a / NA * 10, z / 14]); if (last !== null) join(last, b); last = b }      // and the mountain's back, so it is solid from outside
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(CO, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.setIndex(I)
+  const wallMat = new THREE.MeshBasicMaterial({ color: 0x46587a, vertexColors: true, side: THREE.DoubleSide }), shell = new THREE.Mesh(g, wallMat); shell.frustumCulled = false; G.add(shell)
+  art('tex-cavewall.jpg', tex => { tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.needsUpdate = true; wallMat.map = tex; wallMat.color.set(0xffffff); wallMat.needsUpdate = true })
+  // two rail tracks down the tunnel floor
+  { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d'); c.fillStyle = '#23263a'; c.fillRect(0, 0, 64, 64); c.fillStyle = '#4b3422'; for (const y of [6, 38]) c.fillRect(2, y, 60, 13); c.fillStyle = '#8e99b3'; for (const x of [13, 46]) c.fillRect(x, 0, 5, 64)
+    const tex = new THREE.CanvasTexture(cv); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; const RP = [], RU = [], RI = []
+    for (const cx of [-4, 4]) { const b = RP.length / 3; let k = 0; for (let z = T.z0 + 4; z <= T.z1 - 2; z += 4, k++) { for (const [lat, u] of [[cx - 1.1, 0], [cx + 1.1, 1]]) { pos(z, lat, e); RP.push(e.x, e.y + bank(lat, z) + .09, e.z); RU.push(u, z / 2.4) } if (k) { const q = b + k * 2; RI.push(q - 2, q - 1, q, q - 1, q + 1, q) } } }
+    const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(RP, 3)); rg.setAttribute('uv', new THREE.Float32BufferAttribute(RU, 2)); rg.setIndex(RI)
+    const rm = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide })); rm.frustumCulled = false; G.add(rm) }
+  // torches down both walls: a glow that flickers, and the iron torch itself once its model has arrived
+  if (!torchGlow) { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d'), gr = c.createRadialGradient(32, 32, 2, 32, 32, 32); gr.addColorStop(0, 'rgba(255,236,170,1)'); gr.addColorStop(.3, 'rgba(255,160,60,.75)'); gr.addColorStop(1, 'rgba(255,110,20,0)'); c.fillStyle = gr; c.fillRect(0, 0, 64, 64); torchGlow = new THREE.CanvasTexture(cv) }
+  for (let z = T.z0 + 15, k = 0; z < T.z1 - 6; z += 30, k++) for (const sd of [-1, 1]) { pos(z, 0, e); const cy = e.y - 1.2, mk = (lat, up, op) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: torchGlow, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending })); pos(z, lat, sp.position); sp.position.y = cy + up; G.add(sp); return sp }
+    const base = new THREE.Vector3(); pos(z, sd * 10.6, base); base.y = cy + 3.1
+    torches.push({ sp: mk(sd * 8.7, 7.3, .6), halo: mk(sd * 9.4, 7.0, .25), base, z, sd, ph: k * 2.1 + sd, m: null }) }      // at each torch: a bright glow on the flame itself, and a wide soft one that washes the wall and floor round it
+  tunnelProps = [{ k: 'arch', z: T.z0 - .6, x: 0, turn: 0 }, { k: 'arch', z: T.z1 + .6, x: 0, turn: PI }, { k: 'buffer', z: T.z1 + 6, x: -4, turn: 0 }]      // a timbered archway at each mouth, and the buffer stop where the ride ends
+}
+// The ride's course is fixed, and follows the hand sketch: pillar start, floating rock, tall trestle with a steep drop into a launch lip, floating ice rock,
+// humped track, larger ice rock, downhill into a loop, climb to a second lip, floating rock, five pillar tops, a deep U-dip, and the buffer stop.
+// A rail is a run of points the cart follows by distance travelled; a rail with `next` hands the cart straight on to another (that is how the loop joins up).
+function cartCourse() {
+  const rails = [], gems = []; let pts = [], X = 0, Y = 0
+  const put = (x, y) => { pts.push(x, y); X = x; Y = y }, begin = (x, y) => { pts = []; put(x, y) }
+  const line = (dx, dy = 0) => { const n = max(1, Math.ceil(Math.hypot(dx, dy) / 240)), x0 = X, y0 = Y; for (let i = 1; i <= n; i++) put(x0 + dx * i / n, y0 + dy * i / n) }
+  const ease = (dx, dy) => { const n = Math.ceil(dx / 14), x0 = X, y0 = Y; for (let i = 1; i <= n; i++) { const t = i / n; put(x0 + dx * t, y0 + dy * (.5 - .5 * cos(PI * t))) } }
+  const humps = (dx, amp, k) => { const n = Math.ceil(dx / 11), x0 = X, y0 = Y; for (let i = 1; i <= n; i++) { const t = i / n; put(x0 + dx * t, y0 + amp * (.5 - .5 * cos(2 * PI * k * t))) } }
+  const lip = () => { const x0 = X, y0 = Y; line(154); for (let i = 1; i <= 18; i++) { const t = i / 18; put(x0 + 154 + 216 * t, y0 + 91 * t * t) } return { x: x0, y: y0 } }      // the painted launch lip: level, then curling up to about forty degrees
+  const circle = r => { const x0 = X, y0 = Y, n = r > 150 ? 104 : 64; for (let i = 1; i <= n; i++) { const a = 2 * PI * i / n; put(x0 + r * sin(a), y0 + r * (1 - cos(a))) } }
+  const done = o => { const n = pts.length / 2 - 1, L = new Float32Array(n + 1), A = new Float32Array(n); let x0 = 1e9, x1 = -1e9
+    for (let i = 0; i < n; i++) { const dx = pts[i * 2 + 2] - pts[i * 2], dy = pts[i * 2 + 3] - pts[i * 2 + 1]; L[i + 1] = L[i] + Math.hypot(dx, dy); let a = Math.atan2(dy, dx); if (i) while (a - A[i - 1] < -PI) a += 2 * PI; A[i] = a }
+    for (let i = 0; i <= n; i++) { x0 = min(x0, pts[i * 2]); x1 = max(x1, pts[i * 2]) }
+    const r = Object.assign({ p: Float32Array.from(pts), L, A, n, len: L[n], x0, x1, ya: pts[1], yb: Y, strip: true, head: true }, o); rails.push(r); return r }
+  const hop = (a, b) => { for (let i = 1; i <= 3; i++) gems.push({ x: a.x1 + (b.x0 - a.x1) * i / 4, y: a.yb + (b.ya - a.yb) * i / 4 + 60 + 80 * sin(PI * i / 4), c: i % 3 }) }      // three crystals along the jump from one rail to the next
+  const row = (x, y, n, d = 44) => { for (let i = 0; i < n; i++) gems.push({ x: x + i * d, y, c: i % 3 }) }
+  const GAP = 250
+  const loopLip = r => { const cx = X, cy = Y + r; circle(r); pts = pts.slice(-((r > 150 ? 104 : 64) + 1) * 2); const lp = done({ sup: 'loop', loop: true, head: false, cx, cy, R: r }); a.next = lp      // the loop, which the cart rides by itself, and the lip that throws it out
+    for (let i = 0; i < 12; i++) { const an = PI / 2 + 2 * PI * i / 12 + .26; gems.push({ x: cx + (r - 43) * cos(an), y: cy + (r - 43) * sin(an), c: i % 3 }) }
+    begin(X, Y); line(130); const l2 = lip(); b = done({ sup: 'posts', boost: 300, lip: l2, head: false }); lp.next = b; a = b }
+  const piece = (gap, dy, len, o) => { begin(X + gap, Y + dy); line(len); b = done(o || { sup: 'posts' }); hop(a, b); a = b }      // a length of track standing by itself
+  const fall = (gap, dy, len, o) => { const x0 = X, y0 = Y; begin(X + gap, Y + dy); line(len); b = done(o || { sup: 'posts' }); for (let i = 1; i <= 5; i++) { const t = i * .2; gems.push({ x: x0 + 640 * t, y: y0 + 44 + 720 * t - 1150 * t * t, c: i % 3 }) } a = b }      // a long drop on to whatever is below
+  const thrown = (dy, len, o) => { const x0 = X, y0 = Y; begin(X + 230, Y + dy); line(len); b = done(o || { sup: 'posts' }); for (let i = 1; i <= 3; i++) gems.push({ x: x0 + 92 * i, y: y0 + 150 - 30 * (i - 1.6) * (i - 1.6), c: i % 3 }); a = b }      // where a launch lip sets the cart down
+  begin(-240, 0); line(1440); let a = done({ sup: 'cap', strip: false }), b                                   // the start: a run of stone pillar tops
+  begin(X + GAP, -20); line(260); b = done({ sup: 'rock', img: 'rock-s', solid: true }); hop(a, b); row(b.x0 + 86, -20 + 50, 3); a = b
+  begin(X + GAP, 10); line(190); ease(460, -680); const l1 = lip(); b = done({ sup: 'lattice', boost: 300, lip: l1 }); hop(a, b); row(b.x0 + 350, -190, 1); row(b.x0 + 420, -330, 1); row(b.x0 + 490, -470, 1); row(b.x0 + 700, -670 + 54, 3, 50); a = b      // the tall trestle
+  begin(X + 200, Y - 95); line(860); b = done({ sup: 'rock', img: 'rock-m', solid: true }); for (let i = 1; i <= 3; i++) gems.push({ x: a.x1 + 92 * i, y: a.yb + 150 - 30 * (i - 1.6) * (i - 1.6), c: i % 3 }); a = b
+  begin(X + GAP, Y + 10); line(80); const hx = X; humps(660, 50, 3); line(200); b = done({ sup: 'posts' }); hop(a, b); for (let i = 0; i < 3; i++) gems.push({ x: hx + 110 + 220 * i, y: Y + 50 + 62, c: i }); a = b      // the humped track
+  begin(X + GAP, Y - 10); line(460); b = done({ sup: 'rock', img: 'rock-l', solid: true }); hop(a, b); row(b.x0 + 160, Y + 50, 4); a = b
+  begin(X + GAP, Y + 10); line(140); ease(400, -430); line(70); b = done({ sup: 'posts' }); hop(a, b); row(b.x0 + 270, Y + 430 - 110, 1); row(b.x0 + 340, Y + 430 - 215, 1); row(b.x0 + 410, Y + 430 - 320, 1); a = b      // downhill …
+  loopLip(210)
+  begin(X + 200, Y - 80); line(860); b = done({ sup: 'rock', img: 'rock-m', solid: true }); for (let i = 1; i <= 3; i++) gems.push({ x: a.x1 + 92 * i, y: a.yb + 150 - 30 * (i - 1.6) * (i - 1.6), c: i % 3 }); a = b
+  for (const dy of [14, 34, 6, 30, 12]) { const y0 = Y; begin(X + 215, a.sup === 'cap' ? y0 - a.dy + dy : y0 + dy); line(240); b = done({ sup: 'cap', strip: false, solid: true, dy }); hop(a, b); a = b }      // five pillar tops in a row
+  begin(X + GAP, Y - 10); line(110); ease(360, -520); ease(360, 520); line(240); b = done({ sup: 'posts' }); hop(a, b); row(b.x0 + 426, Y - 520 + 50, 3); a = b      // the deep dip
+  // the second half: short lengths of track with barely time to tap again, long falls, a taller trestle and a bigger loop
+  for (let i = 0; i < 4; i++) piece(i ? GAP : 160, -50, 470)
+  fall(390, -560, 860, { sup: 'rock', img: 'rock-l', solid: true })
+  { begin(X + GAP, Y + 10); line(160); ease(520, -840); const l3 = lip(); b = done({ sup: 'lattice', boost: 300, lip: l3 }); hop(a, b); for (let i = 0; i < 5; i++) row(b.x0 + 330 + 62 * i, b.ya - 130 - 150 * i, 1); a = b; thrown(-110, 800) }
+  piece(GAP, 20, 470); piece(GAP, 20, 470)
+  for (const dy of [10, 30, 0]) piece(215, dy - (a.sup === 'cap' ? a.dy : 0), 480, { sup: 'cap', strip: false, solid: true, dy })
+  { begin(X + GAP, Y - a.dy); line(80); const hx = X; humps(880, 60, 4); line(200); b = done({ sup: 'posts' }); hop(a, b); for (let i = 0; i < 4; i++) gems.push({ x: hx + 110 + 220 * i, y: Y + 60 + 62, c: i % 3 }); a = b }
+  fall(390, -640, 680); piece(GAP, 30, 470); piece(GAP, 30, 470)
+  { begin(X + GAP, Y + 10); line(140); ease(420, -480); line(70); b = done({ sup: 'posts' }); hop(a, b); for (let i = 0; i < 4; i++) row(b.x0 + 240 + 70 * i, b.ya - 90 - 110 * i, 1); a = b; loopLip(280); thrown(-110, 800) }
+  piece(GAP, 0, 470)
+  begin(X + GAP, Y - 10); line(110); ease(360, -520); ease(360, 520); line(620); b = done({ sup: 'posts' }); hop(a, b); row(b.x0 + 426, Y - 520 + 50, 3); row(b.x0 + 920, Y + 50, 5)      // one more deep dip, and the run to the buffer
+  return { rails, gems, endX: X - 150, last: b }
+}
+const cartP = { x: 0, y: 0, a: 0, k: 0 }
+function railAt(r, s) { s = clamp(s, 0, r.len); let lo = 0, hi = r.n - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (r.L[m] <= s) lo = m; else hi = m - 1 }
+  const i = lo, d = r.L[i + 1] - r.L[i] || 1, f = (s - r.L[i]) / d, p = r.p, a0 = r.A[max(i - 1, 0)], a1 = r.A[i], a2 = r.A[min(i + 1, r.n - 1)]
+  cartP.x = p[i * 2] + (p[i * 2 + 2] - p[i * 2]) * f; cartP.y = p[i * 2 + 1] + (p[i * 2 + 3] - p[i * 2 + 1]) * f
+  cartP.a = f < .5 ? a0 + (a1 - a0) * (f + .5) : a1 + (a2 - a1) * (f - .5); cartP.k = (a2 - a0) / (2 * d); return cartP }
+function railSeg(r, X) { X = clamp(X, r.x0, r.x1); let lo = 0, hi = r.n - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (r.p[m * 2] <= X) lo = m; else hi = m - 1 } return lo }      // only for rails that never double back
+function railY(r, X) { X = clamp(X, r.x0, r.x1); const i = railSeg(r, X), p = r.p, f = (X - p[i * 2]) / (p[i * 2 + 2] - p[i * 2] || 1); return p[i * 2 + 1] + (p[i * 2 + 3] - p[i * 2 + 1]) * f }
+function railS(r, X) { X = clamp(X, r.x0, r.x1); const i = railSeg(r, X), p = r.p, f = (X - p[i * 2]) / (p[i * 2 + 2] - p[i * 2] || 1); return r.L[i] + (r.L[i + 1] - r.L[i]) * f }
+function startCart(o) {
+  const C = cartCourse(), dpr = min(2, devicePixelRatio || 1); cartCv.width = innerWidth * dpr; cartCv.height = innerHeight * dpr; cartCv.hidden = false; loadCartArt()
+  cartRun = { rails: C.rails, gems: C.gems, endX: C.endX, len: C.endX, last: C.last, rail: C.rails[0], cp: C.rails[0], s: 240, X: 0, h: 0, vx: 0, vy: 0, v: 640, zm: 1000, shk: 0, combo: 0, pts: 0, pop: -9, airT: 0, clk: 0, rum: 0, fx: [], falls: [], rocks: [], wood: [], caveT: .6, crk: 0, spd: 560, buf: 0, coy: 0, t: 0, got: 0, end: null, camY: 0, spin: 0, lives: 2, hold: 0,
+    base: 0, wob: 0, wobV: 0, bx: 0, bxv: 0, by: 0, byv: 0, roll: 0 }
+  state = 'cart'; side = 0; sfx.whoosh?.(); tell('MINE CART!  TAP TO JUMP', 2.4)
+}
+function cartJump() { if (cartRun && !cartRun.end) cartRun.buf = .15 }
+cartCv.onpointerdown = e => { e.preventDefault(); unlock?.(); cartJump() }
+addEventListener('keydown', e => { if (cartRun && state === 'cart' && (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Enter')) { e.preventDefault(); cartJump() } })
+function cartStep(dt) {
+  const c = cartRun; c.t += dt; notice = max(0, notice - dt); if (notice <= 0 && $('info').firstChild) $('info').textContent = ''
+  if (c.end) { c.end.t += dt; if (c.end.t > (c.end.win ? 1.5 : 1.15)) { if (!c.end.win && c.lives > 0) cartRetry(); else return exitCart() } }
+  const lose = c.end && !c.end.win; let gn = -1800, gt = 0
+  if (c.hold > 0) { c.hold -= dt; c.buf = 0 }      // a moment standing still on the rails before the second try
+  else if (c.end && c.end.win) c.wob *= exp(-dt * 6)
+  else { const base = 640 + 240 * clamp(c.X / c.len, 0, 1); c.buf -= dt; c.coy -= dt
+    if (c.rail) { let r = c.rail, P = railAt(r, c.s); const v0 = c.v; c.airT = 0
+      c.v = max(380, c.v + (-620 * sin(P.a) + (base - c.v) * 1.3) * dt); c.s += c.v * dt; gn = -2300 * cos(P.a) - c.v * c.v * P.k; gt = -2300 * sin(P.a) - (c.v - v0) / dt; if (r.loop) { gn = -1500; gt = 0 }
+      if (c.s >= r.len && r.next) { c.s -= r.len; if (r.loop) c.base -= 2 * PI; r = c.rail = r.next }
+      P = railAt(r, c.s); c.X = P.x; c.h = P.y; c.base = P.a; c.spin += c.v * dt / 14.4; if (r.head) c.cp = r
+      if (c.s >= r.len) { c.vx = c.v * cos(P.a); c.vy = c.v * sin(P.a) + (r.boost || 0); c.rail = null; c.coy = r.boost ? 0 : .07; if (r.boost) { sfx.whoosh?.(); c.byv = 70; c.wobV += 1.5 } }      // off the end: thrown by a lip, or just rolling off
+      else if (!r.loop) { c.coy = .07; if (gn > 250 && !c.end) { c.vx = c.v * cos(P.a); c.vy = c.v * sin(P.a); c.rail = null; c.byv = 50 } }
+      if (c.buf > 0 && c.coy > 0 && c.rail && !c.end) { c.vx = c.v * cos(P.a); c.vy = max(c.v * sin(P.a), -150) + 720; c.rail = null; c.buf = c.coy = 0; c.wobV += 2.4; c.byv = 60; sfx.swish?.() } }
+    else { const X0 = c.X, h0 = c.h; gn = -260; c.airT += dt
+      if (c.buf > 0 && c.coy > 0 && !c.end) { c.vy = 720; c.buf = c.coy = 0; c.wobV += 2.4; sfx.swish?.() }
+      c.vy -= 2300 * dt; c.X += c.vx * dt; c.h += c.vy * dt; c.spin += c.vx * dt / 30
+      c.base += (clamp(Math.atan2(c.vy, c.vx) * .5, -.45, .5) - c.base) * (1 - exp(-dt * 9))
+      let low = 1e9
+      for (const r of c.rails) { if (r.x1 < c.X - 500 || r.x0 > c.X + 500) continue; low = min(low, r.ya, r.yb); if (lose || r.loop || c.X < r.x0 - 6 || c.X > r.x1) continue
+        const y1 = railY(r, c.X), y0 = railY(r, X0)
+        if (h0 >= y0 - 20 && c.h <= y1 && c.vy <= 0) { const P = railAt(r, railS(r, c.X)), hit = -c.vy       // down onto the rails
+          c.rail = r; c.s = railS(r, c.X); c.h = y1; c.v = max(.85 * (640 + 240 * clamp(c.X / c.len, 0, 1)), c.vx); c.wob += c.base - P.a; c.base = P.a; c.wobV -= min(4, hit * .006); c.byv = clamp(hit * .28, 60, 230); c.bxv += 40; if (r.head) c.cp = r; c.shk = min(18, 4 + hit * .018); cartSparks(c, 9); burst('lowpass', 300, 1, min(.5, hit * .0007), .16); thump(52, min(.6, .2 + hit * .0006), .22); if (c.airT > .25) { c.combo++; c.pts += 50 * min(c.combo, 10); c.pop = c.t } break }
+        if (r.solid && c.X > r.x0 && c.X < r.x1 && c.h < y1 - 20 && c.h > y1 - 120) { cartCrash(); break } }      // into the face of the rock
+      if (!c.end && c.h < low - 560) cartCrash() }
+    if (!c.end) { const gx = c.X - sin(c.base) * 44, gy = c.h + cos(c.base) * 44
+      for (const q of c.gems) if (!q.got && abs(q.x - gx) < 46 && abs(q.y - gy) < 58) { q.got = true; c.got++; sfx.coin?.() }
+      if (c.rail === c.last && c.X >= c.endX) { c.end = { win: true, t: 0 }; shake = .5; c.wobV = 5; sfx.boom?.(); tell('END OF THE LINE!', 1.5) } } }
+  // the cart rocks on its springs, and the snowball slides and hops about inside it
+  c.wobV += (-c.wob * 150 - c.wobV * 10) * dt; c.wob = clamp(c.wob + c.wobV * dt, -.7, .7)
+  c.byv += clamp(gn, -2600, 1500) * .7 * dt; c.by += c.byv * dt; if (c.by < 0) { c.by = 0; c.byv = c.byv < -70 ? -c.byv * .42 : 0 } else if (c.by > 36) { c.by = 36; c.byv = min(c.byv, 0) }
+  c.bxv += (clamp(gt, -2200, 2200) * .5 - 110 * c.bx - 8 * c.bxv) * dt; c.bx += c.bxv * dt; if (abs(c.bx) > 14) { c.bx = 14 * sign(c.bx); c.bxv *= -.45 } c.roll += c.bxv * dt / 28
+  if (!lose) c.camY += (c.h + (c.rail ? 0 : clamp(c.vy * .2, -240, 40)) - c.camY) * (1 - exp(-dt * 5))      // in a fall the view runs ahead, to show what is coming up from below
+  const spd = c.spd = c.hold > 0 || c.end ? 0 : c.rail ? c.v : Math.hypot(c.vx, c.vy)
+  c.zm += (1000 + 420 * clamp((spd - 560) / 440, 0, 1) - c.zm) * (1 - exp(-dt * 2.5)); c.shk *= exp(-dt * 9)      // the faster it goes, the further the view pulls back
+  if (!lose) for (const r of c.rails) if (!r.gone && r !== c.rail && r.x1 < c.X - 60 && !(r.next && (r.next === c.rail || r.next.next === c.rail))) r.gone = c.t      // the track behind shakes loose and drops away
+  if (c.rail && spd) { c.clk -= spd * dt; if (c.clk < 0) { c.clk = 120; burst('highpass', 2600, 1, .045, .03) } if (spd > 620 && c.fx.length < 48) c.fx.push({ x: c.X - 28, y: c.h + 3, vx: -spd * .35 - rnd(c.t * 91) * 220, vy: 60 + rnd(c.t * 57) * 280, t: 0 }) }
+  c.rum -= dt; if (c.rum < 0 && spd) { c.rum = 1.15; thump(36, .28, .55) }
+  for (const f of c.fx) { f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vy -= 1700 * dt } while (c.fx.length && c.fx[0].t > .45) c.fx.shift()
+  cartCave(c, dt)
+  cartDraw()
+}
+function cartSparks(c, n) { for (let i = 0; i < n && c.fx.length < 60; i++) c.fx.push({ x: c.X + (rnd(c.t * 31 + i) - .5) * 70, y: c.h + 4, vx: (rnd(c.t * 17 + i * 3) - .6) * 520, vy: 120 + rnd(c.t * 7 + i) * 420, t: 0 }) }
+// the cave-in on the cart's heels: rock comes down in trickles that can build, in heavy falls, and now and then all at once; where it meets the timbers it smashes them to splinters
+// inside the loop the ring takes the rockfall for you: every rock that meets it is thrown back off harder than it came, and the whole ride jumps
+function cartLoopHit(c, q, camX) { const L = q.w, dx = q.u - L.cx, dy = q.y - L.cy, d = Math.hypot(dx, dy) || 1, nx = dx / d, ny = dy / d, vn = q.vu * nx + q.vy * ny
+  if (d > L.R + q.sz * .3 || d < L.R - 60 || vn >= 0) return
+  const kick = (random() - .5) * 520
+  q.vu += -1.95 * vn * nx + 220 * nx - kick * ny; q.vy += -1.95 * vn * ny + 220 * ny + kick * nx; q.u = L.cx + nx * (L.R + q.sz * .3); q.y = L.cy + ny * (L.R + q.sz * .3); q.vr = (random() - .5) * 40
+  L.jolt = min(1.4, (L.jolt || 0) + q.sz * .012); L.jx = -nx * 14; L.jy = -ny * 14; c.shk = max(c.shk, min(12, q.sz * .14)); c.wobV += (random() - .5) * 5; if (c.by < 6) c.byv = max(c.byv, 70 + random() * 80); c.bxv += (random() - .5) * 160
+  for (let k = 0; k < 3 && c.wood.length < 90; k++) c.wood.push({ u: q.u - camX, y: q.y, vu: nx * (200 + random() * 500) + (random() - .5) * 300, vy: ny * (200 + random() * 500) + 300, rot: random() * 6, vr: (random() - .5) * 30, len: 10 + random() * 26, w: 3 + random() * 4, c: random() * 3 | 0, t: 0 })
+  for (let k = 0; k < 4 && c.fx.length < 60; k++) c.fx.push({ x: q.u, y: q.y, vx: nx * 300 + (random() - .5) * 500, vy: ny * 300 + random() * 300, t: 0 })
+  if (c.t - c.crk > .05) { c.crk = c.t; burst('bandpass', 1400 + random() * 1600, 3, min(.35, q.sz * .006), .09); thump(60 + random() * 30, min(.5, q.sz * .007), .12) }
+}
+function cartCave(c, dt) {
+  const Wu = cartCv.width / (cartCv.height / c.zm), camX = c.X - Wu * .24, top = c.camY + c.zm * .6 + 60; c.caveT -= dt
+  const inLoop = c.rail && c.rail.loop
+  if (!c.end && c.hold <= 0 && c.caveT < 0 && !inLoop) { const k = random(); c.caveT = .1 + random() * random() * 1.2
+    c.falls.push(k < .45 ? { u: random() * .2, t: 0, dur: .7 + random() * 1.3, rate: 5 + random() * 6, big: 0, grow: random() < .45 } : k < .8 ? { u: random() * .19, t: 0, dur: .4 + random() * .7, rate: 16 + random() * 14, big: 1 } : { u: .02 + random() * .14, t: 0, dur: .06, rate: 420, big: 2 })
+    if (k >= .8) { c.shk = max(c.shk, 9); thump(30, .5, .6) } }
+  const lp = c.rail && !c.end && (c.rail.loop ? c.rail : c.rail.next && c.rail.next.loop && c.rail.len - c.s < 320 ? c.rail.next : null)
+  if (lp) { let n = 30 * dt; n = floor(n) + (random() < n % 1 ? 1 : 0); while (n-- > 0 && c.rocks.length < 76) c.rocks.push({ w: lp, u: lp.cx + (random() - .5) * 2.5 * lp.R, y: top + random() * 200, vu: (random() - .5) * 160, vy: -(300 + random() * 600), sz: 22 + random() * 60, rot: random() * 6, vr: (random() - .5) * 10, hit: 0 }) }      // while the cart is in the loop the roof comes down right on top of it
+  for (const r of c.rails) if (r.jolt) r.jolt *= exp(-dt * 7)
+  for (let i = c.falls.length - 1; i >= 0; i--) { const f = c.falls[i]; f.t += dt; let n = f.rate * dt; n = floor(n) + (random() < n % 1 ? 1 : 0)
+    while (n-- > 0 && c.rocks.length < 54) { const sz = f.big === 2 ? 30 + random() * 70 : f.big ? 22 + random() * 46 : 9 + random() * 15
+      c.rocks.push({ u: f.u * Wu + (random() - .5) * (f.big === 2 ? 150 : f.big ? 60 : 22), y: top + random() * 120, vu: (random() - .5) * 90, vy: -(250 + random() * 700), sz, rot: random() * 6, vr: (random() - .5) * 9, hit: 0 }) }
+    if (f.t > f.dur) { if (f.grow) { f.grow = 0; f.t = 0; f.dur = .5 + random() * .6; f.rate = 20 + random() * 12; f.big = 1 } else c.falls.splice(i, 1) } }      // some trickles turn into a proper fall
+  for (let i = c.rocks.length - 1; i >= 0; i--) { const q = c.rocks[i]; q.vy -= 2600 * dt; q.y += q.vy * dt; q.u += q.vu * dt; q.rot += q.vr * dt
+    if (q.w) cartLoopHit(c, q, camX); else if (!q.hit) { const wx = camX + q.u; for (const r of c.rails) { if (r.loop || wx < r.x0 || wx > r.x1 || (r.gone && c.t - r.gone > .2)) continue; const ry = railY(r, wx)
+        if (q.y < ry + 6 && q.y > ry - 90) { q.hit = 1; q.y = ry + 6; q.vy = (160 + random() * 260) * (q.sz > 30 ? .6 : 1); q.vu -= 60 + random() * 160; q.vr *= 2
+          const n = min(12, 2 + (q.sz / 9 | 0)); for (let k = 0; k < n && c.wood.length < 80; k++) { const fwd = random() < .3      // about a third of the splinters are thrown forwards, out past the cart
+            c.wood.push({ u: q.u, y: ry + 8, vu: fwd ? 180 + random() * 620 : -(40 + random() * 380), vy: 320 + random() * (fwd ? 900 : 640), rot: random() * 6, vr: (random() - .5) * 26, len: 12 + random() * (q.sz > 30 ? 40 : 20), w: 3 + random() * 5, c: random() * 3 | 0, t: 0 }) }
+          if (q.sz > 20 && c.t - c.crk > .07) { c.crk = c.t; burst('bandpass', 700 + random() * 900, 1.4, min(.3, q.sz * .004), .07); if (q.sz > 55) thump(44, .3, .18) }
+          if (q.sz > 50) c.shk = max(c.shk, 5) }
+        break } }
+    if (q.y < c.camY - c.zm * .5) c.rocks.splice(i, 1) }
+  for (let i = c.wood.length - 1; i >= 0; i--) { const w = c.wood[i]; w.t += dt; w.vy -= 1900 * dt; w.y += w.vy * dt; w.u += w.vu * dt; w.rot += w.vr * dt; if (w.t > 1.6 || w.y < c.camY - c.zm * .5) c.wood.splice(i, 1) }
+}
+function cartCrash() { const c = cartRun; if (c.end) return; c.combo = 0; c.shk = 20; c.end = { win: false, t: 0 }; if (c.rail) { c.vx = c.v; c.vy = 0 } c.rail = null; c.vy = max(c.vy, 260); sfx.bonk?.(); tell(c.lives > 0 ? 'OFF THE RAILS!' : 'OFF THE RAILS!', 1.2) }
+function cartRetry() {      // one more try: back on the rails at the start of the stretch the cart last rode, keeping the crystals already collected
+  const c = cartRun, r = c.cp, P = railAt(r, 40); c.lives--; c.end = null; c.rail = r; c.s = 40; c.X = P.x; c.h = P.y; c.base = P.a; c.v = 640 + 240 * clamp(c.X / c.len, 0, 1); c.vx = c.vy = 0
+  c.wob = c.wobV = c.bx = c.bxv = c.byv = 0; c.by = 30; c.camY = c.h; c.hold = .9; c.buf = 0; for (const q of c.rails) if (q.x1 >= r.x0) q.gone = 0; c.fx = []; c.falls = []; c.rocks = []; c.wood = []; c.again = c.t; flashScreen('#ffffff', .35); tell(c.lives ? 'TRY AGAIN!  ' + c.lives + ' LEFT' : 'LAST TRY!', 1.3)
+}
+function exitCart() {
+  const c = cartRun, win = c.end.win, bonus = c.got * 500 + c.pts + (win ? 20000 : 0); cartRun = null; cartCv.hidden = true
+  if (bonus) { score += bonus; feed(win ? 'MINE CART RIDE' : 'MINE CART', bonus) }
+  dist = tunnel.z1 + 2; x = -4; v = 0; air = .3; vz = 12; speed = 32; side = 0; state = 'play'; shake = .5; flashScreen('#ffffff', .5); sfx.whoosh?.()
+  tell(win ? 'TOSSED OUT!  +' + bonus.toLocaleString() : bonus ? 'THROWN CLEAR!  +' + bonus.toLocaleString() : 'THROWN CLEAR!', 1.8)
+}
+function cartDraw() {
+  const c = cartRun, g = cartCx, W = cartCv.width, H = cartCv.height, U = H / c.zm, Wu = W / U, camX = c.X - Wu * .24, rmb = c.shk + (c.spd > 780 ? 1.6 : 0), kx = (rnd(c.t * 61) - .5) * 2 * rmb, ky = (rnd(c.t * 43) - .5) * 2 * rmb, sx = wx => (wx - camX + kx) * U, sy = wy => (c.zm * .6 - (wy - c.camY) + ky) * U
+  const drop = r => r.gone ? 1500 * max(0, c.t - r.gone - .14) ** 2 : 0
+  const art = id => { const im = cartArt[id]; return im && im.complete && im.naturalWidth ? im : null }, seen = (x0, x1) => x1 > camX - 60 && x0 < camX + Wu + 60
+  const bg = art('bg')
+  if (bg) { const bw = bg.naturalWidth * H / bg.naturalHeight; let o = -((camX * .12 * U) % bw); if (o > 0) o -= bw; for (; o < W; o += bw) g.drawImage(bg, o, 0, bw + 1, H) }
+  else { const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#0a1838'); gr.addColorStop(1, '#16386e'); g.fillStyle = gr; g.fillRect(0, 0, W, H) }
+  // a nearer layer of rock: pillars from the floor and ice from the roof, sliding by faster than the back wall
+  { const STEP = 620, px = camX * .42, k0 = floor(px / STEP) - 1; g.globalAlpha = .8
+    for (let k = k0; k < k0 + Wu / STEP + 3; k++) { const kind = ((k % 4) + 4) % 4, im = art(['hang0', 'pillar0', 'hang1', 'pillar1'][kind]); if (!im) continue
+      const x = (k * STEP - px + (rnd(k * 3.1) - .5) * 160) * U, hh = (kind % 2 ? 420 + rnd(k) * 160 : 260 + rnd(k) * 120) * U, ww = hh * im.naturalWidth / im.naturalHeight
+      g.drawImage(im, x - ww / 2, kind % 2 ? H - hh + 30 * U : -24 * U, ww, hh) }
+    g.globalAlpha = 1 }
+  { const gr = g.createLinearGradient(0, H * .5, 0, H); gr.addColorStop(0, 'rgba(6,12,34,0)'); gr.addColorStop(1, 'rgba(6,12,34,.8)'); g.fillStyle = gr; g.fillRect(0, H * .5, W, H * .5) }
+  const post = (wx, top) => { const im = art('post'), x = sx(wx); if (im) for (let y = sy(top); y < H; y += 127 * U) g.drawImage(im, x - 16 * U, y, 32 * U, 128 * U); else { g.fillStyle = '#6b4424'; g.fillRect(x - 10 * U, sy(top), 20 * U, H) } }
+  const torch = (wx, wy) => { const fl = clamp(.8 + .3 * sin(c.t * 13 + wx) * sin(c.t * 7.3 + wx * 1.7) + .13 * sin(c.t * 41 + wx), .4, 1.15), tx = sx(wx), ty = sy(wy), R = 70 * U * (.8 + .3 * fl), gr = g.createRadialGradient(tx, ty, 2, tx, ty, R)
+    gr.addColorStop(0, 'rgba(255,236,170,' + .75 * fl + ')'); gr.addColorStop(.25, 'rgba(255,160,60,' + .45 * fl + ')'); gr.addColorStop(1, 'rgba(255,110,20,0)'); g.fillStyle = gr; g.fillRect(tx - R, ty - R, R * 2, R * 2)
+    const ti = art('torch'); if (ti) g.drawImage(ti, tx - 18 * U, ty - 12 * U, 36 * U, 61 * U) }
+  // what holds each rail up
+  for (const r of c.rails) { if (!seen(r.x0 - 40, r.x1 + 40)) continue; const off = drop(r); if (off > 1700) continue; g.save(); g.translate(r.gone && !off ? (rnd(c.t * 77) - .5) * 7 * U : 0, off * U)
+    if (r.sup === 'rock') { const im = art(r.img), [l, w, top] = r.img === 'rock-s' ? [7, 386, 7] : r.img === 'rock-m' ? [12, 615, 12] : [16, 867, 16]; if (im) { const k = (r.x1 - r.x0 + 36) / w; g.drawImage(im, sx(r.x0 - 18 - l * k), sy(r.ya - 16 + top * k), im.naturalWidth * k * U, im.naturalHeight * k * U) } else { g.fillStyle = '#56628a'; g.fillRect(sx(r.x0), sy(r.ya - 16), (r.x1 - r.x0) * U, 90 * U) } }
+    else if (r.sup === 'cap') { const cap = art('cap'), sh = art('shaft'), n = Math.round((r.x1 - r.x0) / 240)
+      for (let i = 0; i < n; i++) { const wx = r.x0 + i * 240; if (!seen(wx, wx + 240)) continue
+        if (sh) for (let y = sy(r.ya - 50); y < H; y += 255 * U) g.drawImage(sh, sx(wx + 56), y, 128 * U, 256 * U); else { g.fillStyle = '#4b5a80'; g.fillRect(sx(wx + 56), sy(r.ya - 50), 128 * U, H) }
+        if (cap) g.drawImage(cap, sx(wx), sy(r.ya), 241 * U, 86 * U); else { g.fillStyle = '#7a5230'; g.fillRect(sx(wx), sy(r.ya), 240 * U, 30 * U) } } }
+    else if (r.sup === 'lattice') { const im = art('lattice'); post(r.x0 + 14, r.ya - 20); post(r.x1 - 30, railY(r, r.x1 - 30) - 20)
+      if (im) { if (!cartArt.pat) cartArt.pat = g.createPattern(im, 'repeat'); const k = U * .5, ox = sx(0), oy = sy(0)
+        g.save(); g.beginPath(); g.moveTo(sx(r.x0 + 14), H + 9); for (let i = 0; i <= r.n; i++) g.lineTo(sx(clamp(r.p[i * 2], r.x0 + 14, r.x1 - 30)), sy(r.p[i * 2 + 1] - 22)); g.lineTo(sx(r.x1 - 30), H + 9); g.closePath(); g.clip()
+        g.translate(ox, oy); g.scale(k, k); g.fillStyle = cartArt.pat; g.fillRect(-ox / k, -oy / k, W / k, H / k); g.restore() } }
+    else if (r.sup === 'posts') { const br = art('bracket')
+      for (let wx = Math.ceil((r.x0 + 30) / 176) * 176; wx < r.x1 - 24; wx += 176) { if (!seen(wx - 60, wx + 60)) continue; const y = railY(r, wx), sl = (railY(r, wx + 8) - railY(r, wx - 8)) / 16, n = Math.round(wx / 176)
+        post(wx, y - 34); if (br && abs(sl) < .45) { g.save(); g.translate(sx(wx), sy(y - 24)); g.rotate(-Math.atan(sl)); g.drawImage(br, -46 * U, 0, 92 * U, 58 * U); g.restore() }
+        if (n % 3 === 0) torch(wx + 26, y - 118) } }
+    else if (r.sup === 'loop') { post((r.x0 + r.x1) / 2, r.ya - 30); post(r.x0 + 30, r.ya + 20); post(r.x1 - 30, r.ya + 20) }
+    g.restore() }
+  // the rails themselves: the painted strip, bent to follow every curve
+  const rail = art('rail'), lipIm = art('lip')
+  for (const r of c.rails) { if (!r.strip || !seen(r.x0, r.x1)) continue; const off = drop(r) * U; if (off > 1700 * U) continue; const jl = r.jolt > .02 ? r.jolt * sin(c.t * 85) * U : 0, p = r.p, sEnd = r.lip && lipIm ? railS(r, r.lip.x) : 1e9
+    for (let i = 0; i < r.n; i++) { if (r.L[i] >= sEnd - .5) break; const xa = p[i * 2], xb = p[i * 2 + 2]; if (max(xa, xb) < camX - 40 || min(xa, xb) > camX + Wu + 40) continue
+      const a = r.A[i], d = r.L[i + 1] - r.L[i], cs = cos(a) * U, sn = sin(a) * U; g.setTransform(cs, -sn, sn, cs, sx(xa) + (jl && jl * r.jx), sy(p[i * 2 + 1]) + off - (jl && jl * r.jy))
+      if (rail) { let s0 = r.L[i], left = d + (i < r.n - 1 ? 1.5 : 0), at = 0; while (left > .01) { const u = (s0 * 2) % 1024, take = min(left, (1024 - u) / 2); g.drawImage(rail, u, 0, take * 2, 96, at, -10, take, 48); s0 += take; at += take; left -= take } }
+      else { g.fillStyle = '#7a5230'; g.fillRect(0, 6, d + 1, 14); g.fillStyle = '#cfd9ee'; g.fillRect(0, 0, d + 1, 5) } }
+    g.setTransform(1, 0, 0, 1, 0, 0)
+    if (r.lip && lipIm && seen(r.lip.x, r.lip.x + 400)) g.drawImage(lipIm, sx(r.lip.x - 11.2), sy(r.lip.y) - 247 * U + off, 420 * U, 308 * U) }
+  for (const q of c.gems) { if (q.got) continue; const x = sx(q.x); if (x < -30 * U || x > W + 30 * U) continue; const y = sy(q.y) + sin(c.t * 5 + q.x) * 3 * U, col = ['#5df2ff', '#ffb23c', '#6dffa8'][q.c], rr = 13 * U
+    g.fillStyle = col; g.globalAlpha = .28; g.beginPath(); g.arc(x, y, rr * 1.9, 0, 7); g.fill(); g.globalAlpha = 1
+    const im = art('gem' + q.c); if (im) g.drawImage(im, x - 11 * U, y - 22 * U, 22 * U, 44 * U); else { g.beginPath(); g.moveTo(x, y - rr * 1.25); g.lineTo(x + rr * .8, y); g.lineTo(x, y + rr * 1.25); g.lineTo(x - rr * .8, y); g.closePath(); g.fill() } }
+  // the buffer stop at the end of the line
+  { const x = sx(c.endX + 56), y = sy(c.last.yb), im = art('buffer'); if (x < W + 100 * U) { if (im) g.drawImage(im, x, y - 82 * U, 98 * U, 84 * U); else { g.fillStyle = '#d43a34'; g.fillRect(x - 8 * U, y - 74 * U, 56 * U, 16 * U) } } }
+  // the cart: back wall, the snowball loose inside, then the front and the wheels
+  { const cx = sx(c.X), cy = sy(c.h), lose = c.end && !c.end.win, tossed = c.end && (lose || c.end.t > .12), tilt = lose ? c.base + c.end.t * 5 : c.base + c.wob, ball = art('ball')
+    const snow = (bx, by, rot) => { if (ball) { g.save(); g.translate(bx, by); g.rotate(rot); g.drawImage(ball, -31 * U, -31 * U, 62 * U, 62 * U); g.restore() } else { const gr = g.createRadialGradient(bx - 9 * U, by - 10 * U, 3 * U, bx, by, 31 * U); gr.addColorStop(0, '#ffffff'); gr.addColorStop(1, '#bcd6f5'); g.fillStyle = gr; g.beginPath(); g.arc(bx, by, 30 * U, 0, 7); g.fill() } }
+    if (c.hold > 0 && floor(c.t * 12) % 2) g.globalAlpha = .45
+    g.save(); g.translate(cx, cy); g.rotate(-tilt)
+    const back = art('back'), body = art('body2') || art('body'), wheel = art('wheel')
+    if (back) g.drawImage(back, -52.8 * U, -65.7 * U, 105.6 * U, 60 * U)
+    if (!tossed) snow((c.bx + sin(c.t * 27) * .7) * U, -(58 + c.by) * U, c.roll)
+    if (body) g.drawImage(body, -52.8 * U, -65.7 * U, 105.6 * U, 60 * U); else { g.fillStyle = '#8a5a2c'; g.beginPath(); g.moveTo(-46 * U, -58 * U); g.lineTo(46 * U, -58 * U); g.lineTo(37 * U, -16 * U); g.lineTo(-37 * U, -16 * U); g.closePath(); g.fill() }
+    for (const wx of [-26.4, 26.4]) { g.save(); g.translate(wx * U, -14.4 * U); g.rotate(c.spin); if (wheel) g.drawImage(wheel, -16.8 * U, -16.8 * U, 33.6 * U, 33.6 * U); else { g.fillStyle = '#3a4152'; g.beginPath(); g.arc(0, 0, 14 * U, 0, 7); g.fill() } g.restore() }
+    g.restore(); g.globalAlpha = 1
+    if (tossed) { const t = c.end.t; snow(cx + (lose ? -40 : 300) * t * U, cy - 80 * U - (lose ? 520 : 760) * t * U + 900 * t * t * U, t * 6) } }
+  for (const f of c.fx) { g.fillStyle = f.t < .15 ? '#fff6c8' : '#ffa53c'; g.globalAlpha = 1 - f.t / .45; g.fillRect(sx(f.x), sy(f.y), 5 * U, 5 * U) } g.globalAlpha = 1      // sparks off the wheels
+  { const k = clamp((c.spd - 480) / 500, 0, 1); if (k > 0) { g.strokeStyle = '#dff1ff'; g.lineCap = 'round'; for (let i = 0; i < 16; i++) { const y = rnd(i * 7.3 + floor(c.t * 3 + i * .37)) * H, x = W - ((c.t * (1500 + 500 * rnd(i)) + i * 977) % 1) * 0 - ((c.t * (2.2 + rnd(i)) + rnd(i * 3.3)) % 1) * (W + 300), len = (60 + 240 * k * rnd(i * 1.7)) * (H / 1000); g.globalAlpha = .1 + .32 * k * rnd(i * 5.1); g.lineWidth = (1.5 + 2 * rnd(i * 2.9)) * (H / 1000); g.beginPath(); g.moveTo(x, y); g.lineTo(x + len, y); g.stroke() } g.globalAlpha = 1 } }      // the air streaking past
+  { const ww = W * .2, gr = g.createLinearGradient(0, 0, ww, 0), rk = art('rock'); gr.addColorStop(0, 'rgba(14,10,22,.92)'); gr.addColorStop(.55, 'rgba(40,34,52,.5)'); gr.addColorStop(1, 'rgba(60,52,70,0)'); g.fillStyle = gr; g.fillRect(0, 0, ww, H)      // the cave coming down behind: dust, and rock tumbling through it
+    for (const q of c.rocks) { const x = sx(q.w ? q.u : camX + q.u), y = sy(q.y), sz = q.sz * U; g.save(); g.translate(x, y); g.rotate(q.rot); if (rk) g.drawImage(rk, -sz / 2, -sz * .29, sz, sz * .57); else { g.fillStyle = '#5d6b8c'; g.fillRect(-sz / 2, -sz * .3, sz, sz * .6) } g.restore() }
+    for (const w of c.wood) { g.save(); g.translate(sx(camX + w.u), sy(w.y)); g.rotate(w.rot); g.globalAlpha = min(1, (1.6 - w.t) * 3); g.fillStyle = ['#8a5a2c', '#c08040', '#5e3b1c'][w.c]; g.fillRect(-w.len * U / 2, -w.w * U / 2, w.len * U, w.w * U); g.restore() } g.globalAlpha = 1 }
+  if (c.t - c.pop < .7 && c.combo > 1) { const k = (c.t - c.pop) / .7, U = H / 1000; g.font = '900 italic ' + Math.round((44 + 14 * (1 - k)) * U) + "px Kanit, 'Arial Black', Impact, sans-serif"; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = 8 * U; g.strokeStyle = '#0d1730'; g.fillStyle = c.combo >= 10 ? '#ff5a3c' : c.combo >= 5 ? '#ffb23c' : '#fff'; g.globalAlpha = 1 - k * k; const s = '×' + c.combo; g.strokeText(s, W * .5, H * (.4 - .04 * k)); g.fillText(s, W * .5, H * (.4 - .04 * k)); g.globalAlpha = 1 }
+  // crystals collected, the spare try, and how far along the line
+  { const U = H / 1000
+  g.font = '900 italic ' + Math.round(34 * U) + "px Kanit, 'Arial Black', Impact, sans-serif"; g.textAlign = 'left'; g.lineJoin = 'round'; g.lineWidth = 7 * U; g.strokeStyle = '#0d1730'; g.fillStyle = '#5df2ff'
+  { const tx = 26 * U, ty = 196 * U, rr = 13 * U; g.beginPath(); g.moveTo(tx + rr, ty - rr * 2.3); g.lineTo(tx + rr * 1.9, ty - rr); g.lineTo(tx + rr, ty + rr * .3); g.lineTo(tx + rr * .1, ty - rr); g.closePath(); g.stroke(); g.fill(); g.strokeText('' + c.got, tx + 34 * U, ty); g.fillStyle = '#fff'; g.fillText('' + c.got, tx + 34 * U, ty) }
+  g.fillStyle = 'rgba(13,23,48,.7)'; g.fillRect(26 * U, 214 * U, 176 * U, 8 * U); g.fillStyle = '#f7c948'; g.fillRect(26 * U, 214 * U, 176 * U * clamp(c.X / c.len, 0, 1), 8 * U)
+  { const wh = art('wheel'), x = 26 * U, y = 236 * U; g.globalAlpha = c.lives > 0 ? 1 : .28; if (wh) g.drawImage(wh, x, y, 30 * U, 30 * U); g.font = '900 italic ' + Math.round(20 * U) + "px Kanit, 'Arial Black', Impact, sans-serif"; g.lineWidth = 5 * U; const s = c.lives > 1 ? c.lives + ' SPARE TRIES' : c.lives > 0 ? '1 SPARE TRY' : 'LAST TRY'; g.globalAlpha = 1; g.strokeText(s, x + 38 * U, y + 22 * U); g.fillStyle = c.lives > 0 ? '#fff' : '#ffb23c'; g.fillText(s, x + 38 * U, y + 22 * U) }
+  }
+  const fade = max(1 - c.t / .3, c.end ? (c.end.t - (c.end.win || c.lives < 1 ? (c.end.win ? 1.2 : .85) : 9)) / .3 : 0); if (fade > 0) { g.fillStyle = 'rgba(255,255,255,' + min(1, fade) + ')'; g.fillRect(0, 0, W, H) }
+}
 function frame(now) {
   requestAnimationFrame(frame)      // asked for first: whatever goes wrong in one frame, the next still comes
-  if (now - last < (state === 'play' ? 12 : 28)) return      // to keep phones cool: never more than 60 pictures a second in play (fast screens offer 120), and 30 behind the menus
+  if (cartRun && state === 'play') state = 'cart'; else if (cartRun && state !== 'cart' && state !== 'pause') { cartRun = null; cartCv.hidden = true }      // back from a pause the ride carries on; leaving the run ends it
+  if (now - last < (state === 'play' || state === 'cart' ? 12 : 28)) return      // to keep phones cool: never more than 60 pictures a second in play (fast screens offer 120), and 30 behind the menus
   const raw = (now - last) / 1000 || 0
   if (state === 'play' && raw < .2) {      // more than a second's worth of frames slower than 40 a second: step the resolution down
     slow = raw > .025 ? slow + 1 : max(0, slow - .25)
@@ -3038,6 +3322,7 @@ function frame(now) {
   }
   const dt = min(.055, (now - last) / 1000 || 0)
   last = now; time += dt
+  if (state === 'cart') { cartStep(dt); return }      // the 2D ride has the screen to itself; the mountain is not drawn behind it
   if (state === 'play') update(dt)
   ds += (s - ds) * (1 - exp(-dt * 5))
   draw(dt)
@@ -3158,6 +3443,7 @@ function draw(dt) {
   if (sleigh.visible) { pos(santa.z, santa.x, sleigh.position).y += .25 + .15 * sin(time * 5); sleigh.scale.setScalar(1.3); sleigh.rotation.set(0, headingAt(santa.z) + PI + cos(clock * 1.15 + santa.ph) * .25, cos(clock * 1.15 + santa.ph) * -.12) }
   if (rapidsMat && rapidsMat.map && floes.length) rapidsMat.map.offset.y = -(clock * 1.5) % 1      // over twenty metres a second, the same way the ice is going
   if (river && river.zm > dist - 60 && river.zm < dist + 340) { const a = river.mesh.geometry.attributes.position; for (let i = 0; i < river.base.length; i++) a.setY(i, river.base[i] + swell(river.lats[i], river.zz[i])); a.needsUpdate = true }
+  for (const t of torches) { if (abs(t.z - dist) > 260) continue; const k = clamp(.8 + .3 * sin(clock * 13 + t.ph) * sin(clock * 7.3 + t.ph * 1.7) + .13 * sin(clock * 41 + t.ph * 3) + .09 * sin(clock * 67 + t.ph), .4, 1.15); t.sp.material.opacity = .6 * k; t.halo.material.opacity = .25 * k; t.sp.scale.setScalar(5.6 + 1.5 * k); t.halo.scale.setScalar(14 + 4 * k) }      // torchlight flickers: it gutters and flares unevenly, each torch in its own time
   for (const f of floes) { f.m.visible = f.z > dist - 40 && f.z < dist + 320; if (!f.m.visible) continue; const lat = (f.x0 + clock * f.v) % 90 - 45; pos(f.z, lat, f.m.position); f.m.position.y = pos(river.zm, lat, vec).y + bank(lat, river.zm) + river.D + swell(lat, f.z) - .1; f.m.rotation.set((swell(lat, f.z + 1.5) - swell(lat, f.z - 1.5)) * .25, f.sp + clock * .5, (swell(lat + 1.5, f.z) - swell(lat - 1.5, f.z)) * .25) }      // the ice bobs and turns as the current carries it
   for (const e of eagles) { const ex = e.x0 + sin(clock * .8 + e.ph) * 1.5, f = sin(clock * 7 + e.ph), near = e.z > dist - 30 && e.z < dist + 300; if (e.hit) e.t += dt
     const out = e.hit && e.t < 2.2 && near; e.daze.visible = out && !e.dz; if (e.dz) e.dz.visible = out; e.m.visible = !e.hit && near

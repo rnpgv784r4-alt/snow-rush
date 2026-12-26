@@ -204,8 +204,8 @@ const needs = L => { let i = ORDER.indexOf(L) - 1; while (i >= 0 && FREE.include
 const finished = L => save.stars[L] > 0 || save.best[L] > 0
 // preview only: a link ending in ?try=coaster (and so on) starts the run just before that part. Nothing from such a visit is saved or posted
 const TRIES = { tricks: [1, () => 60], cave: [0, () => secret.z0 - 95, 2.2], ice: [3, () => chase.z0 - 85, 2.4], gears: [2, () => works.z0 - 85, 2.6], corkscrew: [5, () => tube.z0 - 85, 2.4], stampede: [7, () => herd.z0 - 85, 2.6], coaster: [4, () => coast.z - 95, 2], pinball: [4, () => coast.z - 95, 2], soda: [12, () => soda.z - 95, 2], rooftops: [8, () => pit.z0 - 95, 2.8], ridge: [10, () => pit.z0 - 95, 2.8] }
-// ON HOLD (owner, 2026-12-26): Winter Carnival (4) and Mammoth Valley (7) stay as they were in the live game until the owner releases them. The preview shows the new versions.
-const HELD = TEST_MODE ? [] : [4, 7], held = L => HELD.includes(L)
+// ON HOLD (owner, 2026-12-26): Mammoth Valley (7) stays as it was in the live game until the owner releases it. Winter Carnival (4) was released on 2026-12-26 with its pinball table. The preview shows the new versions.
+const HELD = TEST_MODE ? [] : [7], held = L => HELD.includes(L)
 if (held(7)) COURSES[7].len = 1700
 const tryAt = (TEST_MODE && TRIES[new URLSearchParams(location.search).get('try')]) || null
 const isLocked = L => TEST_MODE || FREE.includes(L) ? false
@@ -2303,7 +2303,7 @@ function choose(L) {
 }
 const tipText = m => m === 'win' ? '' : world === 'shop' ? 'BOOST OR JUMP THROUGH THE JAWS · STEER ROUND THE FLAMES · RAM THE BOSSES AT BOOST SPEED' : world === 'fair' ? (held(4) ? 'SMASH FIREWORK CRATES FOR A ROCKET BOOST · FLATTEN THE FAIR' : 'SMASH FIREWORK CRATES FOR A BOOST · HIT THE SPRING TRAP FOR PINBALL') : world === 'iceage' ? (held(7) ? 'SABRE-TOOTH CATS STALK YOU · TAR PITS STOP YOU DEAD · MAMMOTHS NEED A HUGE BALL' : 'SABRE-TOOTH CATS STALK YOU · TAR PITS STOP YOU DEAD · ROLL INTO THE BIG MAMMOTH TO RIDE HIM') : world === 'cavern' ? 'LOW CEILING · A BOOSTED RAMP JUMP HITS THE ICICLES · SMASH CRYSTALS TO GROW' : world === 'harbor' ? 'OPEN WATER SHRINKS THE BALL · STEER ROUND IT OR JUMP IT' : world === 'ridge' ? 'TIME THE SKI LIFTS · RAMP OR BOOST OVER THE GAPS' : world === 'space' ? 'LOW GRAVITY · RAMPS SEND YOU FLYING · FINISH ON THE LAKE' : world === 'city' ? 'GROW ON THE MOUNTAIN · THEN FLATTEN DOWNTOWN' : world === 'candy' ? 'MOLTEN CARAMEL MELTS ANY BALL · STEER ROUND IT OR JUMP IT' : world === 'pole' ? 'REINDEER AND SANTA CANNOT BE SMASHED · DODGE THEM' : COURSES[level].aval ? 'YOU ARE THE AVALANCHE · SMASH EVERYTHING · DODGE BARE ROCK · JUMP THE CLIFFS' : COURSES[level].chase ? 'OUTRUN THE AVALANCHE · EVERY HIT LETS IT CATCH UP' : mtn ? 'LAND CLIFF JUMPS ON THE POWDER · CROSS CREVASSES AT SPEED' : pipe ? 'RACE FIVE SNOWMOBILES TO THE BOTTOM · STEER INTO THE TURNS TO STAY IN THE PIPE' : m === 'over' ? 'STAY ON THE WHITE POWDER TO GROW' : 'HOLD LEFT OR RIGHT TO STEER · POWDER GROWS FAST, DEEP SNOW GROWS SLOW'
 // RULE: whenever a major redesign ships, say so here. This line shows on the opening screen, above the course picker.
-const NEWS = 'NEW · EASY MODE · SECRET CAVES · ROOFTOP RUN, GIANT GEARS, CORKSCREW AND MORE'
+const NEWS = 'NEW · CARNIVAL PINBALL! · HIT THE SPRING TRAP IN WINTER CARNIVAL'
 const newsOn = () => { const on = !!NEWS && state === 'home' && level === 0 && !!save.played; $('news').hidden = state !== 'home' || !NEWS; $('news').textContent = NEWS; $('news').classList.toggle('off', !on); $('tip').hidden = on }      // it takes the place of the steering tip at the foot of the first course, for anyone who has played before; a new player still gets the tip
 function mode(m) {
   state = m; side = 0; finger = null; touches.clear(); keys = {}
@@ -4886,5 +4886,5 @@ function draw(dt) {
 choose(level); mode('home'); loadModels(); requestAnimationFrame(frame)
 window.gameRunning = true
 </script>
-<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 1:42 PM</div></body>
+<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 1:59 PM</div></body>
 </html>

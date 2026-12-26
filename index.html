@@ -34,7 +34,7 @@
 *{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 :root{--gold:#ffc83d;--ink:#0d1730;--panel:#0f1b3cd9}
 body{margin:0;background:#0d1730;color:#fff;font:400 16px 'Bebas Neue','Arial Narrow',Impact,sans-serif;letter-spacing:.08em;overflow:hidden}
-canvas,main{position:fixed;inset:0;width:100%;height:100%}#cartcv{touch-action:none}#cartcv[hidden]{display:none}
+canvas,main{position:fixed;inset:0;width:100%;height:100%}#cartcv{touch-action:none}.pin #sizebox,.pin #speedbox{display:none}.pin #scorebox,.pin #prog,.pin #btns{transform:translateY(12px)}.pin #scorebox{margin-left:6px}.pin #btns{margin-right:6px}.pin #info{top:max(118px,calc(env(safe-area-inset-top,0px) + 112px))!important;bottom:auto}.pin #info img{max-height:74px}.pin #feed{top:auto!important;bottom:max(14px,env(safe-area-inset-bottom))!important;left:50%!important;right:auto;transform:translateX(-50%)}.pin #feed div:nth-last-child(n+3){display:none}#cartcv[hidden]{display:none}
 main{pointer-events:none;text-shadow:0 2px 0 #0d173099}
 button{pointer-events:auto;color:inherit;font:inherit;letter-spacing:inherit;cursor:pointer;background:var(--panel);border:2px solid #ffffffb0;border-radius:6px;min-width:46px;height:46px;display:inline-grid;place-items:center}
 button:active{transform:translateY(2px)}
@@ -219,9 +219,9 @@ const FREE = [0, 11]      // open from the start: the first course and Avalanche
 const needs = L => { let i = ORDER.indexOf(L) - 1; while (i >= 0 && FREE.includes(ORDER[i]) && ORDER[i] !== 0) i--; return i < 0 ? 0 : ORDER[i] }
 const finished = L => save.stars[L] > 0 || save.best[L] > 0
 // preview only: a link ending in ?try=coaster (and so on) starts the run just before that part. Nothing from such a visit is saved or posted
-const TRIES = { tricks: [1, () => 60], cave: [0, () => secret.z0 - 95, 2.2], ice: [3, () => chase.z0 - 85, 2.4], gears: [2, () => works.z0 - 85, 2.6], corkscrew: [5, () => tube.z0 - 85, 2.4], stampede: [7, () => herd.z0 - 85, 2.6], coaster: [4, () => coast.z - 95, 2], soda: [12, () => soda.z - 95, 2], rooftops: [8, () => pit.z0 - 95, 2.8], ridge: [10, () => pit.z0 - 95, 2.8] }
-// ON HOLD (owner, 2026-12-26): Winter Carnival (4) and Mammoth Valley (7) stay as they were in the live game until the owner releases them. The preview shows the new versions.
-const HELD = TEST_MODE ? [] : [4, 7], held = L => HELD.includes(L)
+const TRIES = { tricks: [1, () => 60], cave: [0, () => secret.z0 - 95, 2.2], ice: [3, () => chase.z0 - 85, 2.4], gears: [2, () => works.z0 - 85, 2.6], corkscrew: [5, () => tube.z0 - 85, 2.4], stampede: [7, () => herd.z0 - 85, 2.6], coaster: [4, () => coast.z - 95, 2], pinball: [4, () => coast.z - 95, 2], soda: [12, () => soda.z - 95, 2], rooftops: [8, () => pit.z0 - 95, 2.8], ridge: [10, () => pit.z0 - 95, 2.8] }
+// ON HOLD (owner, 2026-12-26): Mammoth Valley (7) stays as it was in the live game until the owner releases it. Winter Carnival (4) was released on 2026-12-26 with its pinball table. The preview shows the new versions.
+const HELD = TEST_MODE ? [] : [7], held = L => HELD.includes(L)
 if (held(7)) COURSES[7].len = 1700
 const tryAt = (TEST_MODE && TRIES[new URLSearchParams(location.search).get('try')]) || null
 const isLocked = L => TEST_MODE || FREE.includes(L) ? false
@@ -2274,7 +2274,7 @@ function hud() {
   $('scorelab').textContent = 'SCORE'; $('score').textContent = score.toLocaleString()
   $('combo').textContent = combo > 1 ? '×' + combo + ' COMBO' : ''
   $('progtext').textContent = C.n + '  ' + min(C.len, floor(dist)) + ' / ' + C.len + ' M'
-  $('place').textContent = pipe ? ordinal(place) + ' OF ' + (rivals.length + 1) : C.aval ? floor(speed * 3.6) + ' KM/H' + (dist - av < 25 ? ' · KEEP MOVING!' : '') : herd && herd.star.on > 0 && herd.star.on < 4 ? (herd.tries > 1 ? herd.tries + ' RETRIES' : herd.tries ? '1 RETRY' : 'LAST TRY') : pit && pit.on && dist < pit.z1 && !pit.off ? (pit.tries > 1 ? pit.tries + ' RETRIES' : pit.tries ? '1 RETRY' : 'LAST TRY') : C.chase ? 'AVALANCHE ' + max(0, floor(dist - av)) + ' M' : ''
+  $('place').textContent = cartRun && cartRun.pin ? (cartRun.tries > 1 ? cartRun.tries + ' RETRIES' : cartRun.tries ? '1 RETRY' : 'LAST TRY') : pipe ? ordinal(place) + ' OF ' + (rivals.length + 1) : C.aval ? floor(speed * 3.6) + ' KM/H' + (dist - av < 25 ? ' · KEEP MOVING!' : '') : herd && herd.star.on > 0 && herd.star.on < 4 ? (herd.tries > 1 ? herd.tries + ' RETRIES' : herd.tries ? '1 RETRY' : 'LAST TRY') : pit && pit.on && dist < pit.z1 && !pit.off ? (pit.tries > 1 ? pit.tries + ' RETRIES' : pit.tries ? '1 RETRY' : 'LAST TRY') : C.chase ? 'AVALANCHE ' + max(0, floor(dist - av)) + ' M' : ''
   $('place').style.color = threat > .4 ? '#ff5a6a' : '#fff'
   $('fill').style.width = clamp(bowl && bosses[1] && bosses[1].on ? 1 - bosses[1].hp / 4 : dist / (bowl ? bowl.z0 : C.len), 0, 1) * 100 + '%'      // in the bowl the bar is Santa's health, running out
   // the size bar fills toward the next thing the ball can flatten
@@ -2282,7 +2282,7 @@ function hud() {
   $('sizelab').textContent = rank(s) + '  ⌀ ' + metres(s)
   $('sizefill').style.width = clamp((s - from) / (to - from), 0, 1) * 100 + '%'
   $('sizefill').style.background = wet ? '#57f29a' : deep > .15 ? '#8fd8ff' : '#ff8a5c'
-  $('next').textContent = goal ? 'NEXT: ' + goal[1] + ' AT ' + metres(goal[0]) : s >= (pipe ? PIPE_MAX : MAX_SIZE) ? 'MAXIMUM SIZE' : 'SMASHES EVERYTHING'
+  $('next').textContent = mini && mini.full > s * 1.1 ? 'FULL SIZE AFTER THIS: ' + metres(mini.full) : goal ? 'NEXT: ' + goal[1] + ' AT ' + metres(goal[0]) : s >= (pipe ? PIPE_MAX : MAX_SIZE) ? 'MAXIMUM SIZE' : 'SMASHES EVERYTHING'
   $('speed').textContent = Math.round(speed * 3.6)
   $('speedlab').textContent = air > 0 ? 'AIRBORNE' : deep > .5 ? 'DEEP SNOW' : boost > 0 ? 'BOOST' : 'KM/H'
 }
@@ -2299,6 +2299,7 @@ function picker() {
   $('go').disabled = locked; requestAnimationFrame(fitBoard)
 }
 function choose(L) {
+  mini = null
   level = clamp(L, 0, COURSES.length - 1)
   newsOn()      // the announcement sits on the first course only and drops away as you browse the rest
   if (COURSE_SONG[level] !== songNo) { songNo = COURSE_SONG[level]; beatNo = 0 }
@@ -2316,9 +2317,9 @@ function choose(L) {
   picker(); hud()
   $('board').innerHTML = ''; loadBoard(level)
 }
-const tipText = m => m === 'win' ? '' : world === 'shop' ? 'BOOST OR JUMP THROUGH THE JAWS · STEER ROUND THE FLAMES · RAM THE BOSSES AT BOOST SPEED' : world === 'fair' ? (held(4) ? 'SMASH FIREWORK CRATES FOR A ROCKET BOOST · FLATTEN THE FAIR' : 'SMASH FIREWORK CRATES FOR A BOOST · FIND THE RUNAWAY COASTER') : world === 'iceage' ? (held(7) ? 'SABRE-TOOTH CATS STALK YOU · TAR PITS STOP YOU DEAD · MAMMOTHS NEED A HUGE BALL' : 'SABRE-TOOTH CATS STALK YOU · TAR PITS STOP YOU DEAD · ROLL INTO THE BIG MAMMOTH TO RIDE HIM') : world === 'cavern' ? 'LOW CEILING · A BOOSTED RAMP JUMP HITS THE ICICLES · SMASH CRYSTALS TO GROW' : world === 'harbor' ? 'OPEN WATER SHRINKS THE BALL · STEER ROUND IT OR JUMP IT' : world === 'ridge' ? 'TIME THE SKI LIFTS · RAMP OR BOOST OVER THE GAPS' : world === 'space' ? 'LOW GRAVITY · RAMPS SEND YOU FLYING · FINISH ON THE LAKE' : world === 'city' ? 'GROW ON THE MOUNTAIN · THEN FLATTEN DOWNTOWN' : world === 'candy' ? 'MOLTEN CARAMEL MELTS ANY BALL · STEER ROUND IT OR JUMP IT' : world === 'pole' ? 'REINDEER AND SANTA CANNOT BE SMASHED · DODGE THEM' : COURSES[level].aval ? 'YOU ARE THE AVALANCHE · SMASH EVERYTHING · DODGE BARE ROCK · JUMP THE CLIFFS' : COURSES[level].chase ? 'OUTRUN THE AVALANCHE · EVERY HIT LETS IT CATCH UP' : mtn ? 'LAND CLIFF JUMPS ON THE POWDER · CROSS CREVASSES AT SPEED' : pipe ? 'RACE FIVE SNOWMOBILES TO THE BOTTOM · STEER INTO THE TURNS TO STAY IN THE PIPE' : m === 'over' ? 'STAY ON THE WHITE POWDER TO GROW' : 'HOLD LEFT OR RIGHT TO STEER · POWDER GROWS FAST, DEEP SNOW GROWS SLOW'
+const tipText = m => m === 'win' ? '' : world === 'shop' ? 'BOOST OR JUMP THROUGH THE JAWS · STEER ROUND THE FLAMES · RAM THE BOSSES AT BOOST SPEED' : world === 'fair' ? (held(4) ? 'SMASH FIREWORK CRATES FOR A ROCKET BOOST · FLATTEN THE FAIR' : 'SMASH FIREWORK CRATES FOR A BOOST · HIT THE SPRING TRAP FOR PINBALL') : world === 'iceage' ? (held(7) ? 'SABRE-TOOTH CATS STALK YOU · TAR PITS STOP YOU DEAD · MAMMOTHS NEED A HUGE BALL' : 'SABRE-TOOTH CATS STALK YOU · TAR PITS STOP YOU DEAD · ROLL INTO THE BIG MAMMOTH TO RIDE HIM') : world === 'cavern' ? 'LOW CEILING · A BOOSTED RAMP JUMP HITS THE ICICLES · SMASH CRYSTALS TO GROW' : world === 'harbor' ? 'OPEN WATER SHRINKS THE BALL · STEER ROUND IT OR JUMP IT' : world === 'ridge' ? 'TIME THE SKI LIFTS · RAMP OR BOOST OVER THE GAPS' : world === 'space' ? 'LOW GRAVITY · RAMPS SEND YOU FLYING · FINISH ON THE LAKE' : world === 'city' ? 'GROW ON THE MOUNTAIN · THEN FLATTEN DOWNTOWN' : world === 'candy' ? 'MOLTEN CARAMEL MELTS ANY BALL · STEER ROUND IT OR JUMP IT' : world === 'pole' ? 'REINDEER AND SANTA CANNOT BE SMASHED · DODGE THEM' : COURSES[level].aval ? 'YOU ARE THE AVALANCHE · SMASH EVERYTHING · DODGE BARE ROCK · JUMP THE CLIFFS' : COURSES[level].chase ? 'OUTRUN THE AVALANCHE · EVERY HIT LETS IT CATCH UP' : mtn ? 'LAND CLIFF JUMPS ON THE POWDER · CROSS CREVASSES AT SPEED' : pipe ? 'RACE FIVE SNOWMOBILES TO THE BOTTOM · STEER INTO THE TURNS TO STAY IN THE PIPE' : m === 'over' ? 'STAY ON THE WHITE POWDER TO GROW' : 'HOLD LEFT OR RIGHT TO STEER · POWDER GROWS FAST, DEEP SNOW GROWS SLOW'
 // RULE: whenever a major redesign ships, say so here. This line shows on the opening screen, above the course picker.
-const NEWS = 'NEW · EASY MODE · SECRET CAVES · ROOFTOP RUN, GIANT GEARS, CORKSCREW AND MORE'
+const NEWS = 'NEW · CARNIVAL PINBALL! · HIT THE SPRING TRAP IN WINTER CARNIVAL'
 const newsOn = () => { const on = !!NEWS && state === 'home' && level === 0 && !!save.played; $('news').hidden = state !== 'home' || !NEWS; $('news').textContent = NEWS; $('news').classList.toggle('off', !on); $('tip').hidden = on }      // it takes the place of the steering tip at the foot of the first course, for anyone who has played before; a new player still gets the tip
 function mode(m) {
   state = m; side = 0; finger = null; touches.clear(); keys = {}
@@ -2374,7 +2375,7 @@ function finish() {
 // a heading only uses its picture once that picture has arrived, and otherwise shows as ordinary text, so nothing ever waits on an image.
 const HEADING = { 'PAUSED': 'paused', 'MELTED!': 'melted', 'COURSE CLEAR!': 'clear', 'WIPED OUT!': 'wipedout', 'BURIED!': 'buried',
   '1ST PLACE!': 'place1', '2ND PLACE!': 'place2', '3RD PLACE!': 'place3', '4TH PLACE!': 'place4', '5TH PLACE!': 'place5', '6TH PLACE!': 'place6',
-  'WHITE GROWS · GRAY MELTS': 'whitegrows', 'STAMPEDE!': 'stampede', 'THIN ICE!': 'thinice', "IT'S BEHIND YOU!": 'behindyou', 'LOOK OUT BELOW!': 'lookout', 'GEAR UP!': 'gearup', 'CORKSCREW!': 'corkscrew', 'SODA BLAST!': 'sodablast', 'SECRET ROUTE!': 'secretroute', 'PERFECT TRICK!': 'perfecttrick', 'RUNAWAY COASTER!': 'runawaycoaster', 'ROOFTOP RUN!': 'rooftoprun', 'RIDGE COLLAPSE!': 'ridgecollapse', 'CLIFFS AHEAD · LAND ON POWDER': 'cliffs', 'STAY ON THE RIDGE!': 'ridge', 'OUTRUN THE AVALANCHE!': 'avalanche', 'RIDE THE AVALANCHE!': 'avalanche2', 'CLIFF!  LAND ON THE POWDER': 'cliff', 'MINE CART!  TAP TO JUMP': 'minecart', 'END OF THE LINE!': 'endline', 'THE PLUNGE!  HOLD ON': 'plunge', 'RIVER JUMP!  HIT THE EAGLES': 'riverjump', 'RACE!  CATCH THE SNOWMOBILES': 'race',
+  'WHITE GROWS · GRAY MELTS': 'whitegrows', 'STAMPEDE!': 'stampede', 'THIN ICE!': 'thinice', "IT'S BEHIND YOU!": 'behindyou', 'LOOK OUT BELOW!': 'lookout', 'GEAR UP!': 'gearup', 'CORKSCREW!': 'corkscrew', 'SODA BLAST!': 'sodablast', 'SECRET ROUTE!': 'secretroute', 'PERFECT TRICK!': 'perfecttrick', 'PINBALL!': 'pinball', 'MULTIBALL!': 'multiball', 'JACKPOT!': 'jackpot', 'LAST BALL!': 'lastball', 'ROOFTOP RUN!': 'rooftoprun', 'RIDGE COLLAPSE!': 'ridgecollapse', 'CLIFFS AHEAD · LAND ON POWDER': 'cliffs', 'STAY ON THE RIDGE!': 'ridge', 'OUTRUN THE AVALANCHE!': 'avalanche', 'RIDE THE AVALANCHE!': 'avalanche2', 'CLIFF!  LAND ON THE POWDER': 'cliff', 'MINE CART!  TAP TO JUMP': 'minecart', 'END OF THE LINE!': 'endline', 'THE PLUNGE!  HOLD ON': 'plunge', 'RIVER JUMP!  HIT THE EAGLES': 'riverjump', 'RACE!  CATCH THE SNOWMOBILES': 'race',
   'DODGE THE REINDEER AND SANTA!': 'reindeer', 'WATCH FOR LAVA!': 'lava', 'WATCH THE SKI LIFTS!': 'skilifts', 'MIND THE OPEN WATER!': 'openwater', 'INTO THE CAVERN!': 'cavern',
   'WELCOME TO THE ICE AGE!': 'iceage', 'GOLD RUSH!  3X POINTS': 'goldrush', 'SMASH THE TOYS!': 'smashtoys', 'FACTORY FLOOR!': 'factoryfloor', 'BACK ON THE BELT!': 'backbelt', 'FIRE!': 'fire', 'SCOOPED!': 'scooped', 'THE SNOW BOWL': 'snowbowl', 'RAM SANTA!': 'ramsanta', 'SANTA ROARS!': 'santaroars', 'WATCH THE JAWS!': 'jaws', 'SNOW AND TOYS MAKE YOU GROW': 'snowtoys', 'BOSS: TIN ROBOT!': 'bossrobot', 'FINAL BOSS: SANTA!': 'bosssanta', 'WORKSHOP WRECKED!': 'wrecked', 'GROW BIG · FLATTEN DOWNTOWN!': 'downtown', 'ALL THE FUN OF THE FAIR!': 'fair', 'LOW GRAVITY!  HOLD ON': 'lowgravity' }
 const headingArt = {}
@@ -2386,7 +2387,7 @@ const heading = text => { const img = headingArt[text]      // if the picture br
 function tell(text, d) { const h = heading(text); if (h !== text) $('info').innerHTML = h; else $('info').textContent = text; notice = d }
 function feed(name, gain, grew) {      // grew: metres added to the ball, shown in green beside a small snowball
   const f = $('feed'), e = document.createElement('div')
-  e.textContent = name; const b = document.createElement('b'); b.textContent = '+' + gain.toLocaleString(); e.append(b)
+  e.textContent = name; const b = document.createElement('b'); b.textContent = gain ? '+' + gain.toLocaleString() : ''; e.append(b)
   if (grew >= .015) { const i = document.createElement('i'); i.textContent = '+' + (grew < .1 ? Math.round(grew * 100) + ' CM' : grew.toFixed(1) + ' M'); e.append(i) }
   f.append(e); e.onanimationend = () => e.remove()
   while (f.children.length > 6) f.firstChild.remove()
@@ -2842,7 +2843,16 @@ let sizeBefore = 0
 const afterMercy = was => save.easy && s < was ? was - (was - s) * .5 : s
 const mercy = () => { if (save.easy && state === 'play') s = sizeBefore = afterMercy(sizeBefore) }
 const bests = () => save.easy ? save.easyBest ||= [] : save.best
-function update(dt) { sizeBefore = s; step(dt); mercy() }
+// Mini levels are built for a snowball of a certain size. A bigger one is shrunk to fit on the way in, and its real size is kept alongside (`mini.full`):
+// a hit takes the same share off both, growth is added to both, and the ball swells back to the real size on the way out.
+let mini = null
+const FIT = () => pit && !pit.off && dist > pit.z0 - 18 && dist < pit.z1 ? (pit.roof ? 2.6 : 1.9) : works && dist > works.z0 - 18 && dist < works.z1 + 2 ? 2.3 : chase && dist > chase.z0 - 18 && dist < chase.z1 ? 2.3 : tube && dist > tube.z0 - 14 && dist < tube.z1 ? 2.4 : secret && secret.in ? 3.2 : 0
+function fitBall() {
+  const cap = state === 'play' ? FIT() : 0
+  if (mini) mini.full = clamp(s < mini.s ? mini.full * s / mini.s : mini.full + s - mini.s, 0, MAX_SIZE)
+  if (cap) { if (!mini) { mini = { full: s, s, big: s > cap * 1.1 }; if (mini.big) { feed('SHRUNK TO FIT'); sfx.pop() } } if (s > cap) s = cap; mini.s = s }
+  else if (mini && state === 'play') { const big = mini.full > s * 1.1; s = max(s, mini.full); mini = null; if (big) { pulse = 1; feed('BACK TO FULL SIZE'); sfx.pop() } } }
+function update(dt) { fitBall(); sizeBefore = s; step(dt); mercy() }
 function step(dt) {
   if (cut) return cutStep(dt)
   if (aim) return aimStep(dt)
@@ -3033,8 +3043,9 @@ function step(dt) {
   if (pit) pitStep(dt, rb)
   if (tube) tubeStep(dt, rb)
   if (secret) secretStep(dt, rb)
-  if (coast && !coast.used && !cartRun) { if (!coast.told && dist > coast.z - 85) { coast.told = 1; tell('ALL ABOARD!  ROLL THROUGH THE GATE', 1.8) }
-    if (dist > coast.z - 2 - rb && dist < coast.z + 3 && abs(x) < 7.4 && air < 9) { coast.used = 1; startCoast(); return } }
+  if (coast && !coast.used && !cartRun) { if (!coast.told && dist > coast.z - 85) { coast.told = 1; tell('ROLL OVER THE SPRING TRAP!', 1.8) }
+    if (!coast.sprung && dist > coast.z - 1 && dist < coast.z + 4 && abs(x) < 5.6 + rb * .5 && air < 4) { coast.sprung = clock; air = .01; vz = 46; airTime = airMax = 0; cliffJump = false; speed = min(speed, 24); shake = .7; pulse = 1; tell('BOING!', 1); burst('bandpass', 180, 3, .8, .7, 0, 1300); burst('bandpass', 420, 9, .5, .5, .03, 1700); thump(70, .9, .35); pos(dist, x, vec).y += 1; cloud(vec, 22, 5, 9, 2.6) }
+    if (coast.sprung && clock - coast.sprung > 1.15) { coast.used = 1; flashScreen('#ffffff', .6); startPin(); return } }
   if (soda && !soda.used && !cartRun) { if (!soda.told && dist > soda.z - 75) { soda.told = 1; tell('SODA GEYSERS!  ROLL INTO ONE', 1.8) }
     for (const j of soda.jets) if (abs(j.z - dist) < 2.5 + speed * dt && abs(j.x - x) < 3 + rb * .7) { soda.used = 1; startSky(j); return } }
   if (tunnel && !cartRun && air > .3) for (const o of items) if (o.ride && abs(o.z - dist) < 4 + speed * dt && abs(o.x - x) < 4.6 + rb) { startCart(o); return }      // landed a jump on a mine cart: off down the side line
@@ -3983,21 +3994,258 @@ function chaseDraw(dt) {
 // ---------- Candy Cane Land: the soda geyser ----------
 // A geyser throws the ball above the clouds. It bounces by itself from sweet to sweet; the finger only says which way. The soda foams up from below the whole time.
 var soda, sodaGroup
-// ---------- Winter Carnival: the runaway coaster. The rails are broken; the car flies the gaps, and leaning tips its nose so it comes down wheels first ----------
+// ---------- Winter Carnival: pinball. A spring trap fires the snowball into the sky and it comes down on a pinball table ----------
+// The table is its own small 3D scene; the mountain is not drawn while it is on. The play is worked out flat: x across (-10 to 10), y up the table (0 at the drain, 35 at the top).
+// Knock down the four targets and the ringmaster opens his mouth; feed him the ball for multiball; feed him again for the jackpot. Two retries.
+const PIN_IDS = ['flipper', 'kicker', 'mint', 'tent', 'ice', 'penguin', 'star', 'present', 'snowflake', 'master', 'trap']
+if (!held(4)) for (const id of PIN_IDS) MODELS['pin-' + id] = { scale: 1, still: true }
+const PIN = { R: .82, G: 21, FX: 4.8, FY: 5.4, FL: 3.4, REST: -.5, UP: .52, TOP: 27, MAX: 42 }
+const PIN_TARGETS = [['penguin', -7.6, 21.9], ['star', -5.1, 24.6], ['present', 5.1, 24.6], ['snowflake', 7.6, 21.9]], PIN_BUMPERS = [['mint', -5.2, 17.6], ['tent', 5.2, 17.6], ['ice', 0, 20.4]], PIN_BR = 1.68
+const PIN_KICK = [[-7.7, 13.7], [-7.7, 9.6], [-4.95, 9.6]]      // the left kicker's corners: top, square corner, tip. The right one is its mirror image
+const pinPath = (() => { const P = [[-5.45, 6.2], [-10, 7.9], [-10, PIN.TOP]]; for (let i = 1; i < 20; i++) { const a = PI - i / 20 * PI; P.push([10 * cos(a), PIN.TOP + 8 * sin(a)]) } P.push([10, PIN.TOP], [10, 7.9], [5.45, 6.2]); return P })()
+const pinSegs = (() => { const S = []; for (let i = 1; i < pinPath.length; i++) S.push({ a: pinPath[i - 1], b: pinPath[i], r: .3, e: .5 })
+  for (const m of [1, -1]) { const [A, B, C] = PIN_KICK.map(q => [q[0] * m, q[1]]); S.push({ a: A, b: B, r: .22, e: .4 }, { a: B, b: C, r: .22, e: .4 }, { a: A, b: C, r: .3, e: .5, kick: m }) }
+  S.push({ a: [-3.1, 28.2], b: [-3.5, 34.4], r: .2, e: .5 }, { a: [3.1, 28.2], b: [3.5, 34.4], r: .2, e: .5 }, { a: [-3.1, 28.2], b: [-2.2, 28.2], r: .2, e: .5, head: 1 }, { a: [3.1, 28.2], b: [2.2, 28.2], r: .2, e: .5, head: 1 }, { a: [-2.2, 28.2], b: [2.2, 28.2], r: .2, e: .6, head: 1, door: 1 }); return S })()
+const pinRamp = (() => { const P = [[8.75, 15.4, .1], [9.35, 17, .5], [10.5, 19.4, 1.7], [10.95, 22, 2], [10.95, 27, 2]]; for (let i = 1; i < 12; i++) { const a = PI * i / 12; P.push([10.95 * cos(a), 27 + 9 * sin(a), 2]) } P.push([-10.95, 27, 2], [-10.95, 22, 2], [-10.5, 19.4, 1.7], [-9.35, 17, .5], [-8.75, 15.4, .1]); const C = new THREE.CatmullRomCurve3(P.map(q => new THREE.Vector3(q[0], q[2], -q[1]))), at = C.getSpacedPoints(240); return { C, at, len: C.getLength() } })()
+function pinRide(c, b, h) {      // on the candy cane: along the top of it to the far end, then tipped back toward the flippers
+  const R = pinRamp; b.rail.u += b.rail.v * h / R.len; const u = b.rail.dir > 0 ? b.rail.u : 1 - b.rail.u, q = R.at[clamp(Math.round(u * 240), 0, 240)], ox = b.x, oy = b.y; b.x = q.x; b.y = -q.z; b.lift = q.y + .3; b.vx = (b.x - ox) / h * .5; b.vy = (b.y - oy) / h * .5
+  if ((b.rail.n = (b.rail.n || 0) + 1) % 26 === 0) { burst('bandpass', 900 + 900 * b.rail.u, 9, .3, .07); pinBits(b.x, b.y, 2, ['#ff5a6a', '#ffffff'], 6) }
+  if (b.rail.u >= 1) { const sd = b.rail.dir > 0 ? -1 : 1; b.rail = null; b.lift = 0; b.x = sd * 8.3; b.y = 15.4; b.vx = -sd * 11; b.vy = -7; b.imm = .1; pinRun(c, sd > 0 ? .3 : .7, '#ffffff', 2, .9, .05); c.loops = (c.loops || 0) + 1; const gain = 3000 * min(4, c.loops); pinPoint(c, gain); pinHeat(c); feed('CANDY CANE LOOP', gain * c.mult); tell('CANDY CANE LOOP!', 1.1); pinWave(c, b.x, b.y, '#ff5a7a', 1.6); pinWave(c, -b.x, b.y, '#ffffff', 1.2); sfx.coin?.(); c.shk = max(c.shk, .2) } }
+const PIN_GIFTS = [[0, 14.6], [-2.6, 12.6], [2.6, 12.6], [0, 11.2]]
+function pinGift(c, dt) {      // every few seconds a present drops on to the table; break it open for a surprise
+  const G = c.gift; if (!G) { if (!c.end && c.t > (c.nextGift ||= 5)) { const [x, y] = PIN_GIFTS[floor(random() * 4)]; if (!c.balls.some(b => Math.hypot(b.x - x, b.y - y) < 4)) c.gift = { x, y, h: 22, v: 0, k: floor(random() * 4), sq: 0 } } return }
+  if (G.h > 0) { G.v -= 70 * dt; G.h = max(0, G.h + G.v * dt); if (!G.h) { G.sq = 1; thump(90, .4, .12); sfx.land(); pinBits(G.x, G.y, 8, ['#ffffff', '#dff1ff'], 6) } } else G.sq = max(0, G.sq - dt * 4) }
+function pinOpen(c) {
+  const G = c.gift; c.gift = null; { const q = ['#ff3b4f', '#35e07a', '#3fa2ff', '#ffc531'][G.k]; pinRun(c, 0, q, 2.2, .62, .055); pinRun(c, 0, '#fff2c0', 2.2, .47, .035); pinRun(c, .5, q, 2.2, .62, .055) } c.nextGift = c.t + 5 + random() * 4; pinHeat(c); pinWave(c, G.x, G.y, ['#ff5a6a', '#6be08a', '#5fb0ff', '#ffd24a'][G.k], 1.6); pinBits(G.x, G.y, 22, ['#ff5a6a', '#6be08a', '#7fe0ff', '#ffd24a', '#ffffff'], 15); sfx.wood?.(true); sfx.gem?.(6); burst('bandpass', 900, 4, .4, .3, 0, 2600)
+  if (G.k === 0) { pinPoint(c, 5000); feed('PRESENT', 5000 * c.mult); tell('SURPRISE!', .8) } else if (G.k === 1) { c.guard.fill(1); c.save = max(c.save, c.t + 7); pinPoint(c, 1000); feed('BALL SAVER ON', 1000 * c.mult); tell('BALL SAVER!', .9) }
+  else if (G.k === 2) { const i = c.down.indexOf(0); if (i >= 0) pinHit(c, i); else pinPoint(c, 4000); tell('FREE TARGET!', .9) } else { const was = s; s = min(MAX_SIZE, s * 1.05); feed('MORE SNOW', 2000, (s - was) * RADIUS * 2); pinPoint(c, 2000); tell('MORE SNOW!', .9) } }
+// A string of Christmas bulbs round the edge of the screen. Places along it run from 0 (bottom middle) up the right side, over the top and down the left, back to 1.
+const XMAS = ['#ff3b4f', '#35e07a', '#3fa2ff', '#ffc531', '#ff6be0']
+const pinRun = (c, p, col, big = 1, speed = .9, band = .07) => { if (!c.runs) return; if (c.runs.length > 7) c.runs.shift(); c.runs.push({ p, col: new THREE.Color(col), t: 0, big, speed, band }) }      // a flare that starts at one place and races both ways round the string
+function pinString() {      // hung again whenever the screen changes shape
+  const T = pinT, w = innerWidth, h = innerHeight; if (T.gw === w && T.gh === h) return; T.gw = w; T.gh = h
+  if (T.G) T.G.traverse(m => { if (m.isMesh) { m.geometry.dispose(); m.material.dispose() } }); const G = T.G = new THREE.Scene(); T.GC = new THREE.OrthographicCamera(0, w, h, 0, -10, 10)
+  const e = 8, rr = 24, seg = [], X0 = e, X1 = w - e, Y0 = e, Y1 = h - e, L = [w / 2 - e - rr, PI / 2 * rr, h - 2 * e - 2 * rr, PI / 2 * rr, w - 2 * e - 2 * rr, PI / 2 * rr, h - 2 * e - 2 * rr, PI / 2 * rr, w / 2 - e - rr], len = L.reduce((a, b) => a + b, 0)
+  const at = d => { let k = 0; while (k < 8 && d > L[k]) d -= L[k++]; const f = d / L[k], arc = (cx, cy, a0) => { const a = a0 + f * PI / 2; return [cx + rr * cos(a), cy + rr * sin(a), a + PI] }      // [x, y, the way that points in]
+    return k === 0 ? [w / 2 + d, Y0, PI / 2] : k === 1 ? arc(X1 - rr, Y0 + rr, -PI / 2) : k === 2 ? [X1, Y0 + rr + d, PI] : k === 3 ? arc(X1 - rr, Y1 - rr, 0) : k === 4 ? [X1 - rr - d, Y1, -PI / 2] : k === 5 ? arc(X0 + rr, Y1 - rr, PI / 2) : k === 6 ? [X0, Y1 - rr - d, 0] : k === 7 ? arc(X0 + rr, Y0 + rr, PI) : [X0 + rr + d, Y0, PI / 2] }
+  const n = Math.round(len / 29 / 5) * 5, wire = [], W = T.wire = []; for (let i = 0; i < n * 6; i++) { const q = at(len * i / (n * 6)), q2 = at(len * ((i + 1) % (n * 6)) / (n * 6)), sag = u => 2.6 * abs(sin(u * PI / 6)), a = [q[0] + cos(q[2]) * sag(i), q[1] + sin(q[2]) * sag(i)], b = [q2[0] + cos(q2[2]) * sag(i + 1), q2[1] + sin(q2[2]) * sag(i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l * 1.1, ny = (b[0] - a[0]) / l * 1.1; wire.push(a[0] - nx, a[1] - ny, 0, b[0] - nx, b[1] - ny, 0, a[0] + nx, a[1] + ny, 0, b[0] - nx, b[1] - ny, 0, b[0] + nx, b[1] + ny, 0, a[0] + nx, a[1] + ny, 0) }
+  const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wire, 3)); G.add(new THREE.Mesh(wg, new THREE.MeshBasicMaterial({ color: 0x0d5a35, side: THREE.DoubleSide, depthTest: false })))
+  const mk = (map, gw, gh, dy, add) => { const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(gw, gh).translate(0, dy, 0), new THREE.MeshBasicMaterial({ map, transparent: true, depthTest: false, depthWrite: false, ...(add ? { blending: THREE.AdditiveBlending } : {}) }), n); m.frustumCulled = false; G.add(m); return m }
+  T.bGlow = mk(T.white ||= pinGlowTex(), 56, 56, 11, 1); T.bBulb = mk(pinBulbT ||= pinCv(48, 72, c => { const g = c.createRadialGradient(18, 26, 2, 24, 36, 34); g.addColorStop(0, '#ffffff'); g.addColorStop(.3, '#f0f0f0'); g.addColorStop(1, '#a8a8a8'); c.fillStyle = g; c.beginPath(); c.moveTo(24, 3); c.bezierCurveTo(40, 22, 46, 38, 40, 52); c.bezierCurveTo(36, 62, 12, 62, 8, 52); c.bezierCurveTo(2, 38, 8, 22, 24, 3); c.fill(); c.fillStyle = 'rgba(255,255,255,.85)'; c.beginPath(); c.ellipse(17, 36, 3.6, 9, .25, 0, 2 * PI); c.fill() }), 14.5, 21.5, 11.5); T.bHot = mk(T.white, 13, 17, 12, 1); T.bCap = mk(pinCapT ||= pinCv(24, 24, c => { c.fillStyle = '#0f6b3e'; c.fillRect(4, 3, 16, 18); c.fillStyle = '#2fa566'; c.fillRect(6, 3, 4, 18) }), 7.6, 6, 1.6)
+  for (let i = 0; i < n; i++) { const q = at(len * (i + .5) / n); W.push({ x: q[0] + cos(q[2]) * 2.4, y: q[1] + sin(q[2]) * 2.4, a: q[2] - PI / 2 + (i % 2 ? .28 : -.28), p: (i + .5) / n, k: 0 }); for (const m of [T.bGlow, T.bBulb, T.bHot]) m.setColorAt(i, colPin.set('#ffffff')) } }
+let pinBulbT = null, pinCapT = null
+function pinTwinkle(c, dt) {
+  const T = pinT, win = c.end && c.end.win, party = win || c.gulp > 0 || c.multiT > 0, tm = c.t * (calm ? .5 : 1), sad = c.sadT > 0 ? min(1, c.sadT) : 0; c.multiT = max(0, (c.multiT || 0) - dt); c.sadT = max(0, (c.sadT || 0) - dt); for (const q of c.runs) q.t += dt; c.runs = c.runs.filter(q => q.t * q.speed < .5 + q.band * 2)
+  for (const i of [0, 1]) c.tap[i] = max(c.press[i] ? .6 : 0, c.tap[i] - dt * 2.6)
+  T.wire.forEach((b, i) => { const own = colPin.set(XMAS[i % 5]); let v = .6 + .4 * (.5 + .5 * sin(tm * 5.2 + (i % 2) * PI + (i % 5) * .35)) ** 1.4, k = 0      // neighbours take turns, the way a real string blinks
+    if (party) { own.setHSL((((b.p * 3 - tm * .9) % 1) + 1) % 1, 1, .58); v = .5 + .5 * (((b.p * 10 - tm * 2.4) % 1 + 1) % 1 < .55 ? 1 : 0); k = v * .5 }
+    { const sd = b.p > .5 ? 0 : 1, a = c.tap[sd] * clamp(1.4 - abs(b.p - (sd ? .24 : .76)) / .14, 0, 1); if (a > .02) { own.lerp(colPin2.set(sd ? '#0a9dff' : '#ff9a00'), min(1, a * 1.25)); v = max(v, min(1, a * 1.5)); k = max(k, a * 1.7) } }      // the side you tap lights up there and then, and stays lit while you hold
+    if (sad) { own.lerp(colPin2.set('#ff2438'), sad); v *= 1 - .75 * sad }
+    for (const q of c.runs) { const d0 = abs(b.p - q.p), d = min(d0, 1 - d0), a = clamp(1 - abs(d - q.t * q.speed) / q.band, 0, 1) * clamp(1.25 - q.t * q.speed * 1.9 / q.big, 0, 1); if (a > .02) { own.lerp(q.col, a * .85); v = max(v, .5 + .5 * a); k = max(k, a * min(1, q.big)) } }
+    b.k += (k - b.k) * min(1, dt * 26 + .02); const sc = 1 + .5 * b.k; quat.setFromAxisAngle(vec.set(0, 0, 1), b.a + .1 * sin(tm * 2.3 + i) + b.k * .22 * sin(tm * 38 + i)); mtx.compose(vec.set(b.x, b.y, 0), quat, vec2.set(sc, sc, 1)); T.bBulb.setMatrixAt(i, mtx); T.bCap.setMatrixAt(i, mtx); T.bGlow.setMatrixAt(i, mtx); T.bHot.setMatrixAt(i, mtx)
+    const r0 = own.r, g0 = own.g, b0 = own.b, m = .62 + .38 * v; own.setRGB(min(1, r0 * m + .16 * b.k), min(1, g0 * m + .16 * b.k), min(1, b0 * m + .16 * b.k)); T.bBulb.setColorAt(i, own); { const q = max(0, v - .55) * 1.1 + b.k * .25; T.bHot.setColorAt(i, colPin2.setRGB(r0 * .4 + .5, g0 * .4 + .5, b0 * .4 + .5).multiplyScalar(q)) } own.setRGB(r0, g0, b0).multiplyScalar(max(0, v - .42) * 1.25 + b.k * .32); T.bGlow.setColorAt(i, own) })
+  for (const m of [T.bGlow, T.bBulb, T.bHot, T.bCap]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true } }
+const colPin2 = new THREE.Color()
+let pinT = null      // the scene, its camera and its moving parts, built the first time the table is needed
+const pinLoad = () => { if (loaderReady) for (const id of PIN_IDS) { const M = MODELS['pin-' + id]; if (M && !M.asked) fetchModel('pin-' + id) } }
+function pinPart(id, stand) {      // a model, or a plain stand-in until its file has arrived
+  const g = new THREE.Group(); g.userData.id = 'pin-' + id; g.userData.stand = stand; if (stand) g.add(stand); pinT.wait.push(g); return g }
+function pinFill() {
+  if (!pinT.wait.length) return; pinT.wait = pinT.wait.filter(g => { const M = MODELS[g.userData.id]; if (!M || !M.ready) return true
+    if (g.userData.stand) g.remove(g.userData.stand); const m = M.scene.clone(true); g.add(m); g.userData.m = m; m.traverse(q => { q.frustumCulled = false }); g.userData.done?.(m); return false }) }
+function pinFloorTex() {      // the playfield: dark ice painted with carnival swirls, lanes and lights
+  const W = 1024, H = 1946, U = W / 20, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d', { willReadFrequently: true }), X = x => (x + 10) * U, Y = y => H - (y + 3) * U
+  c.beginPath(); pinPath.slice(1, -1).forEach((q, i) => c[i ? 'lineTo' : 'moveTo'](X(q[0]), Y(q[1]))); c.lineTo(W, H); c.lineTo(0, H); c.closePath(); c.clip()
+  const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#17306f'); g.addColorStop(.5, '#123a86'); g.addColorStop(1, '#0d2358'); c.fillStyle = g; c.fillRect(0, 0, W, H)
+  for (let i = 0; i < 60; i++) { const x = rnd(i * 3.7) * W, y = rnd(i * 5.3) * H, l = 60 + rnd(i) * 190; c.strokeStyle = 'rgba(150,215,255,' + (.05 + .11 * rnd(i * 9)) + ')'; c.lineWidth = 1 + rnd(i * 2) * 5; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + l * .4, y - l * .5, x + (rnd(i * 4) - .5) * l, y - l); c.stroke() }      // scratches and shine in the ice
+  for (const [w, col] of [[4.6, 'rgba(70,160,235,.2)'], [3.2, 'rgba(110,195,250,.2)'], [1.5, 'rgba(190,232,255,.2)']]) { c.strokeStyle = col; c.lineWidth = w * U; c.lineCap = 'round'; c.beginPath(); c.moveTo(X(-3.5), Y(33)); c.bezierCurveTo(X(9), Y(28), X(9), Y(23), X(3.2), Y(18.5)); c.bezierCurveTo(X(-3), Y(14), X(-6), Y(14.5), X(-2.6), Y(9)); c.bezierCurveTo(X(-.6), Y(6), X(.4), Y(3), X(0), Y(-3)); c.stroke() }
+  { c.save(); c.translate(X(0), Y(20.4)); c.strokeStyle = '#d9a33c'; for (const [q, w] of [[3.35, 9]]) { c.lineWidth = w; c.beginPath(); c.arc(0, 0, q * U, 0, 2 * PI); c.stroke() } for (let i = 0; i < 16; i++) { const a = i * PI / 8, q = (i % 4 === 0 ? 4.5 : i % 2 ? 2.7 : 3.7) * U, w = i % 4 === 0 ? .15 : .11; for (const s of [-1, 1]) { c.fillStyle = s > 0 ? '#ffe08a' : '#b87a22'; c.beginPath(); c.moveTo(0, 0); c.lineTo(sin(a) * q, -cos(a) * q); c.lineTo(sin(a + s * w * 2.2) * q * .42, -cos(a + s * w * 2.2) * q * .42); c.fill() } } c.restore() }
+  const flake = (x, y, r, col, w) => { c.save(); c.translate(X(x), Y(y)); c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; for (let i = 0; i < 6; i++) { c.rotate(PI / 3); c.beginPath(); c.moveTo(0, 0); c.lineTo(0, -r); for (const k of [.45, .7]) { c.moveTo(0, -r * k); c.lineTo(r * .22, -r * (k + .2)); c.moveTo(0, -r * k); c.lineTo(-r * .22, -r * (k + .2)) } c.stroke() } c.restore() }
+  const star = (x, y, r, col) => { c.fillStyle = col; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -PI / 2 + i * PI / 5, q = i % 2 ? r * .45 : r; c.lineTo(X(x) + cos(a) * q, Y(y) + sin(a) * q) } c.fill() }
+  flake(0, 12.6, 150, 'rgba(150,215,255,.38)', 13); for (let i = 0; i < 34; i++) { const x = rnd(i * 3.1) * 19 - 9.5, y = rnd(i * 7.7) * 33; if (abs(x) > 8) continue; i % 3 ? star(x, y, 7 + rnd(i) * 11, 'rgba(255,225,150,' + (.16 + .2 * rnd(i * 5)) + ')') : flake(x, y, 15 + rnd(i * 2) * 17, 'rgba(180,225,255,.26)', 3) }
+  for (const sd of [-1, 1]) { c.strokeStyle = 'rgba(255,90,110,.75)'; c.lineWidth = 12; c.setLineDash([34, 26]); c.beginPath(); c.moveTo(X(sd * 8.95), Y(10.2)); c.lineTo(X(sd * 8.95), Y(14.5)); c.stroke(); c.setLineDash([]) }
+  for (let k = 0; k < 4; k++) { c.fillStyle = 'rgba(255,207,90,' + (.22 + k * .12) + ')'; c.beginPath(); const y = 22.6 + k * 1.15; c.moveTo(X(-.75), Y(y)); c.lineTo(X(0), Y(y + .8)); c.lineTo(X(.75), Y(y)); c.lineTo(X(.75), Y(y - .4)); c.lineTo(X(0), Y(y + .4)); c.lineTo(X(-.75), Y(y - .4)); c.fill() }      // arrows up to the ringmaster
+  const v = c.createRadialGradient(W / 2, H * .45, W * .35, W / 2, H * .45, H * .62); v.addColorStop(0, 'rgba(8,10,40,0)'); v.addColorStop(1, 'rgba(8,10,40,.6)'); c.fillStyle = v; c.fillRect(0, 0, W, H)
+  const t = new THREE.CanvasTexture(cv); t.anisotropy = 4; return t }
+const pinCv = (w, h, f) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; f(cv.getContext('2d', { willReadFrequently: true })); return new THREE.CanvasTexture(cv) }
+const NEON_T = [2, 3, 1, 4].map(i => XMAS[i]), NEON_B = [0, 3, 2].map(i => XMAS[i]), NEON_K = [1, 0].map(i => XMAS[i])      // penguin blue, star gold, present green, snowflake pink; peppermint red, tent gold, ice blue; left kicker green, right kicker red
+let pinNeonT = null, pinLensT = null; const pinNeonTex = () => { if (pinNeonT) return pinNeonT; pinNeonT = pinCv(256, 256, c => { c.lineWidth = 13; c.strokeStyle = '#d4d4d4'; c.beginPath(); c.arc(128, 128, 115, 0, 2 * PI); c.stroke(); c.lineWidth = 7; c.strokeStyle = '#ffffff'; c.beginPath(); c.arc(128, 128, 115, 0, 2 * PI); c.stroke() }); pinNeonT.anisotropy = 4; return pinNeonT }
+const pinLensTex = () => pinLensT ||= pinCv(64, 64, c => { c.fillStyle = '#000'; c.fillRect(0, 0, 64, 64); const g = c.createRadialGradient(27, 25, 1, 32, 32, 25); g.addColorStop(0, '#fff'); g.addColorStop(.5, '#d8d8d8'); g.addColorStop(1, '#8c8c8c'); c.fillStyle = g; c.beginPath(); c.arc(32, 32, 25, 0, 2 * PI); c.fill() })      // a small clear-edged lamp
+const pinGlowTex = () => pinCv(64, 64, c => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, '#fff'); g.addColorStop(.45, '#777'); g.addColorStop(1, '#000'); c.fillStyle = g; c.fillRect(0, 0, 64, 64) })
+let pinBeamT = null; const pinBeamTex = () => pinBeamT ||= pinCv(32, 128, c => { const im = c.createImageData(32, 128); for (let y = 0; y < 128; y++) for (let x = 0; x < 32; x++) { const v = 255 * (y / 127) ** 1.3 * max(0, 1 - abs(x - 15.5) / 15.5) ** 1.5, i = (y * 32 + x) * 4; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255 } c.putImageData(im, 0, 0) })
+function pinLights(c, dt) {      // every lamp has its own place in a running pattern, and waves of light from the hits wash over them all. Nothing flashes the whole screen at once
+  const T = pinT, win = c.end && c.end.win, hot = win ? 3 : c.gulp > 0 ? 2.5 : c.stage > 1 ? 1.8 : c.open ? 1.4 : 1, tm = c.t * (calm ? .4 : 1) * hot; for (const w of c.waves) w.t += dt; c.waves = c.waves.filter(w => w.t < .8)
+  const wash = (x, y, C, k) => { for (const w of c.waves) { const d = Math.hypot(x - w.x, y - w.y) - w.t * 34, a = max(0, 1 - abs(d) / 3.4) * (1 - w.t / .8) * w.big; if (a > .02) { C.r += w.col.r * a * k; C.g += w.col.g * a * k; C.b += w.col.b * a * k } } }
+  const keep = () => { const m = max(colPin.r, colPin.g, colPin.b); if (m > 1) colPin.multiplyScalar(1 / m); const lo = min(colPin.r, colPin.g, colPin.b) * .45; colPin.r -= lo; colPin.g -= lo; colPin.b -= lo }      // overlapping waves stay coloured instead of burning out to white
+  c.lt = (c.lt || 0) + dt; if (c.lt < .03) return; c.lt = 0; const party = win || c.stage > 1 || c.gulp > 0
+  T.bulbAt.forEach((q, i) => { const p = (i * .125 - tm * 1.5) % 1, on = (p < 0 ? p + 1 : p) < .4; party ? colPin.setHSL(((i * .06 - tm * .35) % 1 + 1) % 1, 1, on ? .66 : .3) : colPin.set(on ? '#fff0b8' : '#a86a28'); wash(q[0], q[1], colPin, 1.3); if (c.waves.length) keep(); T.bulbs.setColorAt(i, colPin); colPin.multiplyScalar(on ? .8 : .2); T.aura.setColorAt(i, colPin) }); T.bulbs.instanceColor.needsUpdate = T.aura.instanceColor.needsUpdate = true
+  T.spots.forEach(([x, y], i) => { let v; { v = ((y * .09 - tm * 1.3) % 1 + 1) % 1 > .7 ? 1 : .1; colPin.set(party ? '#ff8af0' : c.want ? '#ffe27a' : '#6fb6ff') } colPin.multiplyScalar(v); wash(x, y, colPin, 1.5); keep(); T.lites.setColorAt(i, colPin) }); T.lites.instanceColor.needsUpdate = true
+  T.fairyAt.forEach((q, i) => { colPin.set(q[3]).multiplyScalar(.65 + .5 * max(0, sin(tm * 5 + i * 2.1))); T.fairy.setColorAt(i, colPin) }); T.fairy.instanceColor.needsUpdate = true }
+function pinBuild() {
+  if (pinT) return; const S = new THREE.Scene(); pinT = { S, wait: [], cam: new THREE.PerspectiveCamera(38, 1, 1, 400), fx: [], asp: 0 }; const T = pinT, at = (o, x, y, h = 0) => { o.position.set(x, h, -y); return o }
+  S.background = new THREE.Color('#0f2a68'); S.add(new THREE.HemisphereLight(0xdfe8ff, 0x4a55a8, .72)); const sun = new THREE.DirectionalLight(0xfff0d8, .7); sun.position.set(-8, 26, 12); S.add(sun)
+  { const bg = new THREE.Mesh(new THREE.PlaneGeometry(168, 56), new THREE.MeshBasicMaterial({ color: 0xffffff, visible: false, depthWrite: false })); at(bg, 0, 60, -22); bg.renderOrder = -2; S.add(bg); T.bg = bg; art('pano-carnival.jpg', t => { bg.material.map = t; bg.material.visible = true; bg.material.needsUpdate = true }, true) }
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(20, 38).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: pinFloorTex(), alphaTest: .5 })); at(floor, 0, 16); floor.renderOrder = -1; S.add(floor)
+  // the rail: candy-striped on top, red inside, lit with bulbs
+  const P = [], K = [], pts = []; for (let i = 1; i < pinPath.length; i++) { const [a, b] = [pinPath[i - 1], pinPath[i]], n = max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / .85)); for (let k = 0; k < n; k++) pts.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]) } pts.push(pinPath[pinPath.length - 1])
+  const nrm = i => { const a = pts[max(0, i - 1)], b = pts[min(pts.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l] }, col = new THREE.Color(), quad = (a, b, c2, d, hex) => { col.set(hex); for (const q of [a, b, c2, b, d, c2]) { P.push(q[0], q[2], -q[1]); K.push(col.r, col.g, col.b) } }
+  for (let i = 1; i < pts.length; i++) { const e = [i - 1, i].map(j => { const [x, y] = pts[j], n = nrm(j); return { i: [x - n[0] * -.0 - n[0] * .28, y - n[1] * .28], o: [x + n[0] * .55, y + n[1] * .55] } }), [p, q] = e, H = 1.15; quad([...p.i, H], [...q.i, H], [...p.o, H], [...q.o, H], (i >> 1) % 2 ? '#f4f7ff' : '#e0344a'); quad([...p.i, 0], [...q.i, 0], [...p.i, H], [...q.i, H], '#a3172f'); quad([...p.o, H], [...q.o, H], [...p.o, -1.6], [...q.o, -1.6], '#e0a63a') }
+  const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); rg.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); rg.computeVertexNormals(); S.add(new THREE.Mesh(rg, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: 0x332222 })))
+  for (const sd of [-1, 1]) { const sh = new THREE.Shape([[-10.5, 8.1], [-5.6, 6.25], [-5.35, 4.4], [-3.4, -3], [-10.5, -3]].map(q => new THREE.Vector2(q[0] * sd, q[1]))), m = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 1, bevelEnabled: false }).rotateX(-PI / 2), new THREE.MeshLambertMaterial({ color: 0x5e1230, emissive: 0x1c0410 })); S.add(m)
+    const sp = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = PI / 2 + i * PI / 5, q = i % 2 ? .62 : 1.4; sp[i ? 'lineTo' : 'moveTo'](cos(a) * q, sin(a) * q) } const st = new THREE.Mesh(new THREE.ExtrudeGeometry(sp, { depth: .25, bevelEnabled: false }).rotateX(-PI / 2), new THREE.MeshLambertMaterial({ color: 0xd99a2b, emissive: 0x3a2400 })); at(st, sd * 7.7, 2.9, 1); S.add(st); (T.star ||= []).push(st)
+    const tr = new THREE.Mesh(new THREE.BoxGeometry(.35, .3, 7.8), new THREE.MeshLambertMaterial({ color: 0xd99a2b, emissive: 0x3a2400 })); at(tr, sd * 4.42, .7, 1.05); tr.rotation.y = -sd * .255; S.add(tr)
+    for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 9, 6), new THREE.MeshLambertMaterial({ color: 0xf4f9ff, emissive: 0x5a6a9a })); m.scale.set(.75 + rnd(i * 3) * .5, .3, .4 + rnd(i * 5) * .3); at(m, sd * (6 + i * .8), 5.55 + i * .3, 1.05); S.add(m) } }
+  const bulbs = []; for (let i = 1; i < pts.length - 1; i += 2) { const n = nrm(i); bulbs.push([pts[i][0] + n[0] * .13, pts[i][1] + n[1] * .13]) } T.bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(.24, 7, 5), new THREE.MeshBasicMaterial(), bulbs.length); const m4 = new THREE.Matrix4(); bulbs.forEach((q, i) => { T.bulbs.setMatrixAt(i, m4.makeTranslation(q[0], 1.28, -q[1])); T.bulbs.setColorAt(i, col.set('#ffd98a')) }); T.bulbs.frustumCulled = false; S.add(T.bulbs)
+  // everything that stands on the table
+  const lam = c => new THREE.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: .25 }), cyl = (r, h, c) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 20), lam(c)); m.position.y = h / 2; return m }, dark = (x, y, r) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: shadow.material.map, transparent: true, opacity: .6, depthWrite: false })); m.scale.setScalar(r); at(m, x, y, .04); S.add(m); return m }
+  T.flip = [-1, 1].map(sd => { const st = new THREE.Mesh(new THREE.BoxGeometry(PIN.FL, .8, 1.1).translate(PIN.FL / 2, .4, 0), lam(0xe0344a)), g = pinPart('flipper', st), o = new THREE.Group(); g.scale.setScalar(PIN.FL / 1.7); if (st) st.scale.setScalar(1.7 / PIN.FL); o.add(g); at(o, sd * PIN.FX, PIN.FY, .15); S.add(o); dark(sd * (PIN.FX - 1.5), PIN.FY - 1, 2.3); return o })
+  T.kick = [-1, 1].map(sd => { const g = pinPart('kicker', null), k = 2.03; g.scale.set(-sd * k, k, k); at(g, sd * 6.13, 11.3, 0); S.add(g); dark(sd * 6.9, 10.9, 2.7); return g })
+  T.bump = PIN_BUMPERS.map(([n, x, y]) => { const g = pinPart(n, cyl(1.24, 1, n === 'ice' ? 0x58b8f0 : 0xe0344a)); g.scale.setScalar(1.36); at(g, x, y); S.add(g); g.userData.dk = dark(x, y - .3, 2.5); g.userData.done = m => { g.userData.cap = m.getObjectByName('cap') }; return g })
+  T.targ = PIN_TARGETS.map(([n, x, y]) => { const g = pinPart(n, cyl(.5, 1.2, 0xffcf5a)); g.scale.setScalar(2.75); at(g, x, y); g.rotation.x = -.42; S.add(g); dark(x, y - .2, 2.3); g.userData.done = m => { g.userData.t = m.getObjectByName('target') }; return g })
+  { const g = T.master = pinPart('master', cyl(1.2, 2.5, 0xffffff)); g.scale.setScalar(2.75); at(g, 0, 31.6, .1); g.rotation.x = -.5; S.add(g); g.userData.done = m => { g.userData.jaw = m.getObjectByName('jaw') }; dark(0, 29.4, 5)
+    const hole = T.hole = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.05), new THREE.MeshBasicMaterial({ color: 0x120616 })); hole.position.set(0, .66, .35); g.add(hole); const gl = T.glow = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 1), new THREE.MeshBasicMaterial({ map: torchGlow ||= torchTex(), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); gl.position.set(0, .66, .4); g.add(gl) }
+  { const st = pinCv(64, 64, c => { c.fillStyle = '#fff6f6'; c.fillRect(0, 0, 64, 64); c.fillStyle = '#e3203c'; c.beginPath(); c.moveTo(0, 0); c.lineTo(32, 0); c.lineTo(64, 64); c.lineTo(32, 64); c.fill(); c.fillStyle = '#1f9a55'; c.beginPath(); c.moveTo(44, 0); c.lineTo(50, 0); c.lineTo(82, 64); c.lineTo(76, 64); c.fill(); c.beginPath(); c.moveTo(-20, 0); c.lineTo(-14, 0); c.lineTo(18, 64); c.lineTo(12, 64); c.fill() }); st.wrapS = st.wrapT = THREE.RepeatWrapping; st.repeat.set(46, 1); T.cane = st
+    const m = new THREE.Mesh(new THREE.TubeGeometry(pinRamp.C, 150, .36, 9), new THREE.MeshLambertMaterial({ map: st, emissiveMap: st, emissive: 0x777777 })); m.frustumCulled = false; S.add(m); for (const sd of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(.42, 10, 8), lam(0xffcf5a)); at(e, sd * 8.75, 15.4, .3); S.add(e) } }
+  { // a little lit village: trees, stalls, lamps and presents, all of it off the playing surface
+    const Q = [], lights = [], tree = (x, y, k, h = 0) => { const q = (sh, w, t, y0, c) => Q.push([sh, w * k, t * k, w * k, x, h + y0 * k, -y, c]); q('box', .5, .9, .4, '#5b3a2e'); q('cone', 3.2, 2.4, 1.9, '#1d6b45'); q('cone', 2.5, 2.1, 3.2, '#24814f'); q('cone', 1.7, 1.8, 4.4, '#2c955c'); q('cone', 2.1, .5, 3.05, '#eef6ff'); q('cone', 1.5, .45, 4.25, '#f6fbff'); q('cone', .8, .5, 5.15, '#ffffff'); lights.push([x, h + 5.6 * k, y, '#ffe27a', 1.9 * k]); for (let i = 0; i < 9; i++) { const a = i * 2.4, u = i / 9; lights.push([x + cos(a) * (1.45 - u) * k, h + (1.3 + u * 3.2) * k, y - abs(sin(a)) * (1.5 - u) * k, ['#ff5a6a', '#7fe0ff', '#ffe27a', '#6bff9a'][i % 4], .85 * k]) } }
+    for (const sd of [-1, 1]) { tree(sd * 12.9, 33.8, 1.05); tree(sd * 14.6, 30.4, .8); tree(sd * 9.7, 37.2, .85); tree(sd * 9.6, 4.6, .42, 1); tree(sd * 5.5, -1.7, .4, 1)
+      for (const [x, y, k, a, b2] of [[8.5, .2, .95, '#d92c48', '#ffd24a'], [7, -1, .75, '#2c9a5c', '#ffffff'], [9.6, -1.4, .8, '#3f6fe0', '#ffd24a']]) Q.push(['box', 1.5 * k, 1.2 * k, 1.5 * k, sd * x, 1 + .6 * k, -y, a], ['box', 1.6 * k, .28 * k, 1.6 * k, sd * x, 1 + 1.25 * k, -y, a], ['box', .3 * k, 1.44 * k, 1.63 * k, sd * x, 1 + .7 * k, -y, b2], ['box', 1.63 * k, 1.44 * k, .3 * k, sd * x, 1 + .7 * k, -y, b2], ['ball', .55 * k, .3 * k, .3 * k, sd * x - .25 * k, 1 + 1.6 * k, -y, b2], ['ball', .55 * k, .3 * k, .3 * k, sd * x + .25 * k, 1 + 1.6 * k, -y, b2])
+      Q.push(['box', .26, 3.4, .26, sd * 3.9, 1.7, 2.6, '#e8b84a'], ['ball', .7, .7, .7, sd * 3.9, 3.6, 2.6, '#ffe9a8']); lights.push([sd * 3.9, 3.6, -2.6, '#ffd98a', 2.6]) }
+    const d = new THREE.Mesh(merge(Q), flat); d.frustumCulled = false; S.add(d); T.fairy = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-1.02), new THREE.MeshBasicMaterial({ map: T.white ||= pinGlowTex(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), lights.length); lights.forEach((q, i) => { T.fairy.setMatrixAt(i, new THREE.Matrix4().makeScale(q[4], q[4], q[4]).setPosition(q[0], q[1] + .25, -q[2] + .3)); T.fairy.setColorAt(i, col.set(q[3])) }); T.fairy.frustumCulled = false; S.add(T.fairy); T.fairyAt = lights }
+  { const G = T.gift = new THREE.Group(); T.giftM = ['#d92c48', '#2c9a5c', '#3f6fe0', '#f0b429'].map((a, i) => { const b2 = i === 3 ? '#d92c48' : '#ffe08a', m = new THREE.Mesh(merge([['box', 1.7, 1.4, 1.7, 0, .7, 0, a], ['box', 1.84, .34, 1.84, 0, 1.45, 0, a], ['box', .36, 1.68, 1.88, 0, .82, 0, b2], ['box', 1.88, 1.68, .36, 0, .82, 0, b2], ['ball', .72, .4, .42, -.34, 1.86, 0, b2], ['ball', .72, .4, .42, .34, 1.86, 0, b2], ['ball', .3, .3, .3, 0, 1.84, 0, b2]]), flat); m.frustumCulled = false; G.add(m); return m }); G.visible = false; S.add(G); T.giftD = dark(0, 0, 1.7); T.giftD.visible = false }
+  T.trap = [-1, 1].map(sd => { const ring = new THREE.Mesh(new THREE.CircleGeometry(.98, 22).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0x8dffb0 })), hole = new THREE.Mesh(new THREE.CircleGeometry(.8, 22).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0x05060f })); at(ring, sd * 8.88, 8.75, .05); at(hole, sd * 8.88, 8.75, .07); S.add(ring); S.add(hole)
+    const pad = new THREE.Group(), coil = new THREE.Mesh(new THREE.CylinderGeometry(.3, .3, 1, 9), lam(0xc8d4e8)), top = new THREE.Mesh(new THREE.CylinderGeometry(.72, .72, .22, 18), lam(0x35d977)); coil.position.y = -.5; pad.add(coil, top); at(pad, sd * 8.88, 8.75, .2); S.add(pad); return { ring, pad } })
+  { const a = new THREE.Shape([[-1.5, 0], [0, 1.6], [1.5, 0], [1.5, .9], [0, 2.5], [-1.5, .9]].map(q => new THREE.Vector2(q[0], q[1]))), ge = new THREE.ShapeGeometry(a).rotateX(-PI / 2); T.arrow = [0, 1, 2].map(i => { const m = new THREE.Mesh(ge, new THREE.MeshBasicMaterial({ color: 0xffe27a, transparent: true, opacity: 0, depthWrite: false })); at(m, 0, 18.6 + i * 2.5, .1); S.add(m); return m }) }
+  { const L = T.spots = []; for (let i = 0; i < 7; i++) for (const sd of [-1, 1]) L.push([sd * (1.35 + i * .06), 8.4 + i * 1.35]); for (let i = 0; i < 4; i++) for (const sd of [-1, 1]) L.push([sd * 1.5, 23 + i * 1.25]); for (let i = 0; i < 5; i++) for (const sd of [-1, 1]) L.push([sd * (9 - i * .02), 15.4 + i * 1.1])
+    for (let i = 0; i < 9; i++) for (const sd of [-1, 1]) { const a = PI * (.12 + i * .036); L.push([sd * 8.7 * cos(a), 26.4 + 6.9 * sin(a)]) }
+    T.lites = new THREE.InstancedMesh(new THREE.PlaneGeometry(.72, .72).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: (T.white ||= pinGlowTex(), pinLensTex()), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), L.length); L.forEach((q, i) => { T.lites.setMatrixAt(i, m4.makeTranslation(q[0], .08, -q[1])); T.lites.setColorAt(i, col) }); T.lites.frustumCulled = false; S.add(T.lites); T.bulbAt = bulbs
+    T.aura = new THREE.InstancedMesh(new THREE.PlaneGeometry(2.5, 2.5).rotateX(-1.02), new THREE.MeshBasicMaterial({ map: T.white, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), bulbs.length); bulbs.forEach((q, i) => { T.aura.setMatrixAt(i, m4.makeTranslation(q[0], 1.5, -q[1])); T.aura.setColorAt(i, col) }); T.aura.frustumCulled = false; S.add(T.aura)
+    T.ring = [0, 1, 2, 3].map(() => { const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: pinNeonTex(), transparent: true, opacity: 0, depthWrite: false })); m.visible = false; S.add(m); return m }) }
+  const add = (map, c) => new THREE.MeshBasicMaterial({ map, color: c, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })
+  // crisp neon under everything you can hit: a thin rainbow line when resting, blazing and spinning when struck
+  const neon = (x, y, k, tint, sq = 1) => { const g = new THREE.Group(), line = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: pinNeonTex(), color: tint, transparent: true, depthWrite: false })); const inr = new THREE.Mesh(line.geometry, line.material.clone()); inr.scale.setScalar(.84); inr.position.y = .01; inr.visible = false; g.add(line, inr); g.scale.set(k, 1, k * sq); at(g, x, y, .09); S.add(g); g.userData = { k, sq, line, in: inr, tint, on: 0 }; return g }
+  T.neonB = PIN_BUMPERS.map(([n, x, y], i) => neon(x, y, i === 2 ? 2.35 : 2.5, NEON_B[i])); T.neonT = PIN_TARGETS.map(([n, x, y], i) => neon(x, y - .35, 1.95, NEON_T[i], .8))
+  T.neonK = [-1, 1].map((sd, side) => { const P = PIN_KICK.map(q => [q[0] * -sd, q[1]]).map(q => new THREE.Vector2(q[0] * (sd < 0 ? 1 : 1), q[1])), cx = (P[0].x + P[1].x + P[2].x) / 3, cy = (P[0].y + P[1].y + P[2].y) / 3, V = [], C = [], grow = (q, k) => [cx + (q.x - cx) * k, cy + (q.y - cy) * k]
+    for (let e = 0; e < 3; e++) for (let i = 0; i < 12; i++) { const A = P[e], B = P[(e + 1) % 3], pt = f => ({ x: A.x + (B.x - A.x) * f, y: A.y + (B.y - A.y) * f }), a = pt(i / 12), b2 = pt((i + 1) / 12), q = [grow(a, 1.33), grow(b2, 1.33), grow(a, 1.52), grow(b2, 1.33), grow(b2, 1.52), grow(a, 1.52)]; col.set(NEON_K[side]); for (const z of q) { V.push(z[0], 0, -z[1]); C.push(col.r, col.g, col.b) } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(V, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, side: THREE.DoubleSide, depthWrite: false })); m.position.y = .09; m.frustumCulled = false; S.add(m); m.userData.on = 0; return m })
+  T.beam = [-26, -10, 10, 26].map((x, i) => { const g = new THREE.PlaneGeometry(11, 90).translate(0, 45, 0), p = g.attributes.position; for (let k = 0; k < p.count; k++) if (p.getY(k) < 1) p.setX(k, p.getX(k) * .08); const m = new THREE.Mesh(g, add(pinBeamTex(), ['#ff6a8a', '#ffe08a', '#7fe0ff', '#b58aff'][i])); at(m, x, 58, -34); m.renderOrder = -1; S.add(m); return m })
+  T.ball = [0, 1, 2, 3].map(() => { const m = new THREE.Mesh(ball.geometry, T.snow ||= new THREE.MeshMatcapMaterial({ matcap: snowMat.matcap, vertexColors: true, color: 0xffffff })); m.scale.setScalar(PIN.R); m.visible = false; S.add(m); const d = dark(0, 0, 1.1); d.material.opacity = .75; m.userData.dk = d; return m })
+  T.bits = new THREE.InstancedMesh(new THREE.OctahedronGeometry(.17), new THREE.MeshBasicMaterial(), 70); T.bits.frustumCulled = false; T.bits.setColorAt(0, col); T.bits.count = 0; S.add(T.bits)
+}
+function pinFit() {      // stand the camera so that the whole table fills this screen, whatever its shape
+  const T = pinT, C = T.cam, asp = innerWidth / innerHeight; if (T.asp === asp) return; T.asp = asp; C.aspect = asp; const v = new THREE.Vector3(), a = 1.02, top = min(.8, 1 - 210 / innerHeight); let lo = 20, hi = 160
+  for (let i = 0; i < 22; i++) { const d = (lo + hi) / 2; C.position.set(0, sin(a) * d, -15.5 + cos(a) * d); C.lookAt(0, 0, -15.5); C.updateMatrixWorld(); C.updateProjectionMatrix(); let ok = true, y0 = 9, y1 = -9
+    for (const [x, y, h] of [[-10.6, 8, 1], [10.6, 8, 1], [-8, .6, 1], [-10.6, 27, 1], [0, 34, 7.2], [0, .6, 0]]) { v.set(x, h, -y).project(C); if (abs(v.x) > 1 - 34 / innerWidth) ok = false; y0 = min(y0, v.y); y1 = max(y1, v.y) } if (y1 - y0 > top + .97) ok = false; ok ? hi = d : lo = d; T.mid = (y0 + y1) / 2 - (top - .97) / 2 }
+  T.base = C.position.clone(); C.setViewOffset(innerWidth, innerHeight, 0, -T.mid * innerHeight / 2, innerWidth, innerHeight) }
+function startPin() {
+  pinLoad(); pinBuild(); cartCv.width = cartCv.height = 2; cartCv.hidden = false; document.body.classList.add('pin')
+  cartRun = { pin: true, t: 0, tries: 2, stage: 1, down: [0, 0, 0, 0], fall: [0, 0, 0, 0], balls: [], ang: [PIN.REST, PIN.REST], om: [0, 0], press: [0, 0], touch: new Map(), pop: [0, 0, 0], kick: [0, 0], jaw: 0, guard: [1, 1], shot: [0, 0], open: 0, ice: 0, gulp: 0, spit: [], pts: 0, save: 0, runs: [], tap: [0, 0], waves: [], mult: 1, glow: [0, 0, 0], shk: 0, end: null, wait: .35, hits: 0, run: 0, clk: 0, head: 0 }
+  state = 'cart'; side = 0; air = 0; vz = 0; finger = null; touches.clear(); tell('PINBALL!', 1.5); sfx.whoosh() }
+function pinDrop(c, free) {      // a ball falls out of the sky on to the top of the table
+  if (c.balls.length > 3) return
+  const sd = random() < .5 ? -1 : 1; c.balls.push({ x: sd * (.6 + random() * 1.1), y: 25.6, vx: sd * random() * 3, vy: 0, h: 26, vh: -14, q: new THREE.Quaternion(), still: 0, shot: 0, imm: 0 }); c.save = c.free ? 0 : c.t + (save.easy ? 14 : 7); c.free = 0 }      // one free ball if it is lost straight away, but not another after that
+const pinPoint = (c, n) => { n *= c.mult; c.pts += n; score += n }
+const pinPace = c => (save.easy ? 1.2 : 1.38) + min(.16, c.hits * .004) + (c.stage > 1 ? .08 : 0)      // the longer a ball stays in play, the faster it all goes
+const pinWave = (c, x, y, col, big = 1) => { if (c.waves.length > 5) c.waves.shift(); c.waves.push({ x, y, t: 0, col: new THREE.Color(col), big }) }      // a ring of light that runs out across the table from a hit
+function pinHeat(c) { c.hits++; const m = min(5, 1 + floor(c.hits / 9)); if (m > c.mult) { c.mult = m; combo = m; pinRun(c, 0, '#ffe27a', 2, 1, .06); feed('SCORE ×' + m); tell('×' + m + '!', .8); pinWave(c, 0, 14, '#ffe27a', 1.6); burst('bandpass', 700 + 180 * m, 6, .5, .35, 0, 2400) } }
+function pinBits(x, y, n, cols, up = 9) { const F = pinT.fx; for (let i = 0; i < n && F.length < 70; i++) F.push({ x, y, h: .8, vx: (random() - .5) * 15, vy: (random() - .5) * 15, vh: 3 + random() * up, t: .5 + random() * .4, c: cols[i % cols.length] }) }
+function pinPress(c) { for (const i of [0, 1]) { const sd = i ? 1 : -1, on = [...c.touch.values()].includes(sd) || (i ? keys.ArrowRight || keys.KeyD : keys.ArrowLeft || keys.KeyA) ? 1 : 0; if (on && !c.press[i]) { burst('lowpass', 900, 2, .4, .06); thump(110, .35, .07); c.tap[i] = 1; pinRun(c, i ? .2 : .8, i ? '#0a9dff' : '#ff9a00', 1.2, .8, .06) } c.press[i] = on } }
+function pinMove(c, b, h) {      // one small step of one ball
+  b.vy -= PIN.G * h; let sp = Math.hypot(b.vx, b.vy); if (sp > PIN.MAX) { b.vx *= PIN.MAX / sp; b.vy *= PIN.MAX / sp } b.x += b.vx * h; b.y += b.vy * h; b.imm = max(0, b.imm - h)
+  const bounce = (nx, ny, need, e) => { b.x += nx * need; b.y += ny * need; const vn = b.vx * nx + b.vy * ny; if (vn < 0) { b.vx -= (1 + e) * vn * nx; b.vy -= (1 + e) * vn * ny } return -vn }
+  for (const S of pinSegs) { if (S.door && ((c.open > .5 && c.t < b.shot) || b.imm)) continue; const ax = S.a[0], ay = S.a[1], dx = S.b[0] - ax, dy = S.b[1] - ay, t = clamp(((b.x - ax) * dx + (b.y - ay) * dy) / (dx * dx + dy * dy), 0, 1), nx = b.x - ax - dx * t, ny = b.y - ay - dy * t, d = Math.hypot(nx, ny), R = PIN.R + S.r; if (d >= R || !d) continue
+    const hit = bounce(nx / d, ny / d, R - d, S.e)
+    if (S.kick && hit > 2.2 && t > .06 && t < .94) { const v = 20; b.vx = nx / d * v + b.vx * .15; b.vy = ny / d * v + b.vy * .15; c.kick[S.kick > 0 ? 0 : 1] = 1; pinHeat(c); pinWave(c, b.x, b.y, NEON_K[S.kick > 0 ? 0 : 1], .8); pinPoint(c, 100); burst('bandpass', 1900, 5, .4, .07); thump(130, .5, .09); pinBits(b.x, b.y, 4, ['#ffe27a', '#ffffff']) }
+    else if (S.head && hit > 4) { c.head = 1; pinPoint(c, 250); sfx.pop() } else if (hit > 7) burst('bandpass', 700 + random() * 300, 3, min(.3, hit * .012), .05) }
+  PIN_BUMPERS.forEach(([n, x, y], i) => { if (i === 2 && c.ice > .3) return; const nx = b.x - x, ny = b.y - y, d = Math.hypot(nx, ny), R = PIN.R + PIN_BR; if (d >= R || !d) return
+    bounce(nx / d, ny / d, R - d, .4); const v = 17 + 3 * random(); b.vx = nx / d * v + b.vx * .2; b.vy = ny / d * v + b.vy * .2; c.pop[i] = c.glow[i] = 1; pinHeat(c); pinWave(c, x, y, NEON_B[i]); pinPoint(c, 150); const f = [620, 780, 1040][i] * (1 + .06 * min(8, c.hits % 9)); burst('bandpass', f, 14, .75, .22); burst('bandpass', f * 2, 18, .3, .16); thump(95, .5, .1); c.shk = max(c.shk, .16); pinBits(x + nx / d * 1.7, y + ny / d * 1.7, 5, i === 2 ? ['#9fe8ff', '#ffffff'] : ['#ff5a6a', '#ffffff', '#ffd24a']) })
+  PIN_TARGETS.forEach(([n, x, y], i) => { if (c.down[i]) return; const nx = b.x - x, ny = b.y - y, d = Math.hypot(nx, ny), R = PIN.R + 1.15; if (d >= R || !d) return; bounce(nx / d, ny / d, R - d, .45); pinHit(c, i) })
+  for (const i of [0, 1]) { const sd = i ? 1 : -1, a = c.ang[i], ux = -sd * cos(a), uy = sin(a), px = b.x - sd * PIN.FX, py = b.y - PIN.FY, t = clamp((px * ux + py * uy) / PIN.FL, 0, 1), qx = ux * PIN.FL * t, qy = uy * PIN.FL * t, nx = px - qx, ny = py - qy, d = Math.hypot(nx, ny), R = PIN.R + .92 - .42 * t; if (d >= R || !d) continue
+    const w = c.om[i], svx = sd * sin(a) * w * PIN.FL * t, svy = cos(a) * w * PIN.FL * t, ax = nx / d, ay = ny / d; b.x += ax * (R - d); b.y += ay * (R - d); const vn = (b.vx - svx) * ax + (b.vy - svy) * ay; if (vn < 0) { const e = w > 0 ? .2 : .28; b.vx -= (1 + e) * vn * ax; b.vy -= (1 + e) * vn * ay; if (w > 0 && -vn > 8) { burst('bandpass', 1200, 3, .35, .06); thump(150, .4, .06) } } b.on = c.press[i] ? 2 : 1; if (w > 0) b.shot = c.t + 2.6 }
+  if (c.open > .5 && !b.imm && c.t < b.shot && b.y > 28.45 && abs(b.x) < 2.2) pinGulp(c, b)
+  if (!b.imm && !b.gone && b.y > 28.4 && abs(b.x) < 2.4 && !c.end && !(c.open > .5 && c.t < b.shot)) { b.y = 27.4; b.vy = -17; b.vx = (random() - .5) * 16; b.imm = .12; c.head = 1; sfx.pop(); pinPoint(c, 250) }      // not a real shot, or he has just shut: spat straight back out
+  if (abs(b.x) > 7.75 && b.y > 14.7 && b.y < 18 && b.vy > 8 && !b.imm && !c.end) { pinRun(c, b.x > 0 ? .25 : .75, '#ff4a60', 2.2, .42, .06); b.rail = { u: 0, dir: b.x > 0 ? 1 : -1, v: clamp(Math.hypot(b.vx, b.vy) * 1.15, 27, 42) }; sfx.whoosh(); burst('bandpass', 500, 3, .4, .4, 0, 2200); pinWave(c, b.x, b.y, '#ff5a7a', .9); return }
+  if (c.gift && c.gift.h < 1.2) { const G = c.gift, nx = b.x - G.x, ny = b.y - G.y, d = Math.hypot(nx, ny), R = PIN.R + 1; if (d < R && d) { bounce(nx / d, ny / d, R - d, .35); pinOpen(c) } }
+  if (abs(b.x) > 8.05 && b.y < 9.7 && b.y > 7.6 && !b.imm) { const i = b.x > 0 ? 1 : 0; if (c.guard[i]) { c.guard[i] = 0; c.shot[i] = 1; b.x = (i ? 1 : -1) * 8.88; b.vx = 0; b.vy = 35; b.imm = .25; pinPoint(c, 500); feed('SPRING SAVE', 500); pinRun(c, i ? .15 : .85, '#6bffa0', 1.4, 1.1); pinWave(c, b.x, 9, '#6bffa0', 1.2); burst('bandpass', 200, 3, .7, .4, 0, 1500); thump(90, .6, .2); pinBits(b.x, 9, 8, ['#8dffb0', '#ffffff']) } else b.gone = 1 }      // the trapdoor in the outer lane: a spring throws the ball back once, then it is a hole
+  if (b.y < .4) b.gone = 1 }
+function pinHit(c, i) {
+  pinRun(c, i < 2 ? .64 : .36, NEON_T[i], 1.5); c.down[i] = 1; c.guard.fill(1); const n = c.down.filter(Boolean).length, [, x, y] = PIN_TARGETS[i], gain = 1000 * n; pinPoint(c, gain); feed(PIN_TARGETS[i][0].toUpperCase() + ' DOWN', gain); sfx.gem?.(n * 2); sfx.wood?.(true); pinHeat(c); pinWave(c, x, y, NEON_T[i], 1.4); c.shk = max(c.shk, .25); pinBits(x, y, 14, ['#ffd24a', '#ff5a6a', '#ffffff', '#7fe0ff'], 13)
+  if (n < 4) return
+  if (!c.want) { c.want = 1; c.chew = 0; tell(c.stage === 1 ? 'FEED THE RINGMASTER!' : 'SHOOT FOR THE JACKPOT!', 1.9); sfx.whoosh(); thump(60, .6, .4) } }
+function pinGulp(c, b) {
+  for (const q of ['#ffe27a', '#ff5a7a', '#5fe0ff']) pinWave(c, (random() - .5) * 6, 28, q, 1.8); b.gone = 2; c.chomp = .8; c.shk = .5; sfx.bonk(); burst('lowpass', 500, 1, .6, .3); pinBits(0, 28.5, 24, ['#ffd24a', '#ffffff', '#ff5a6a'], 14)
+  if (c.stage === 1) { c.stage = 2; c.want = 0; c.gulp = .85; pinPoint(c, 10000); feed('GULP!', 10000) }
+  else { c.end = { win: true, t: 0 }; c.balls.length = 0; c.spit.length = 0; pinPoint(c, 25000); tell('JACKPOT!', 2.4); flashScreen('#ffe27a', .5); sfx.win(); sfx.boom?.() } }
+function pinStep(dt) {
+  const c = cartRun; c.t += dt; notice = max(0, notice - dt); if (notice <= 0 && $('info').firstChild) $('info').textContent = ''
+  pinPress(c); if (c.wait > 0 && (c.wait -= dt) <= 0 && !c.end) { pinDrop(c); if (!c.told) { c.told = 1; c.tip = 1 } }
+  if (c.tip2 > 0 && (c.tip2 -= dt) <= 0 && !c.want) tell('KNOCK THEM ALL DOWN AGAIN!', 1.9)
+  if (c.tip > 0 && (c.tip -= dt) <= 0) tell('TAP LEFT · TAP RIGHT', 2.2)
+  if (c.gulp > 0 && (c.gulp -= dt) <= 0) { c.tip2 = 2; c.multiT = 3; tell('MULTIBALL!', 1.7); flashScreen('#9fe8ff', .4); sfx.whoosh(); c.spit = [0, .2, .4]; c.reset = .1; c.save = c.t + (save.easy ? 12 : 5) }
+  pinGift(c, dt)
+  if (c.reset > 0 && (c.reset -= dt) <= 0) c.down.fill(0)
+  c.spit = c.spit.map(q => q - dt); while (c.spit.length && c.spit[0] <= 0) { c.spit.shift(); const k = c.spat = ((c.spat || 0) + 1) % 3; c.balls.push({ x: 0, y: 27.6, vx: [0, -9, 9][k] + random(), vy: -9, h: 0, vh: 0, q: new THREE.Quaternion(), still: 0, imm: .7 }); sfx.pop(); thump(80, .5, .15); c.head = 1 }
+  c.open = c.want ? min(1, c.open + 2.4 * dt) : max(0, c.open - 5 * dt)      // his mouth opens only once all four targets are down, both times
+  c.ice += ((c.want ? 1 : 0) - c.ice) * min(1, dt * 5)
+  const pd = dt * pinPace(c), n = Math.ceil(pd / .0022), h = pd / n
+  for (let k = 0; k < n && !c.end; k++) {
+    for (const i of [0, 1]) { const to = c.press[i] ? PIN.UP : PIN.REST, w = c.press[i] ? 13 : 9, was = c.ang[i]; c.ang[i] = to > was ? min(to, was + w * h) : max(to, was - w * h); c.om[i] = (c.ang[i] - was) / h }
+    for (const b of c.balls) { if (b.gone) continue; if (b.rail) { pinRide(c, b, h); continue } if (b.h > 0) { b.vh -= 60 * h; b.h += b.vh * h; if (b.h <= 0) { b.h = 0; thump(70, .7, .2); sfx.land(); c.shk = .35; pinBits(b.x, b.y, 12, ['#ffffff', '#dff1ff']) } continue } pinMove(c, b, h) }
+    for (let i = 0; i < c.balls.length; i++) for (let j = i + 1; j < c.balls.length; j++) { const a = c.balls[i], b = c.balls[j]; if (a.h > 0 || b.h > 0 || a.gone || b.gone || a.rail || b.rail) continue; const nx = b.x - a.x, ny = b.y - a.y, d = Math.hypot(nx, ny); if (d >= 2 * PIN.R || !d) continue; const o = (2 * PIN.R - d) / 2, ux = nx / d, uy = ny / d, r = (a.vx - b.vx) * ux + (a.vy - b.vy) * uy; a.x -= ux * o; a.y -= uy * o; b.x += ux * o; b.y += uy * o; if (r > 0) { const q = r * .92; a.vx -= q * ux; a.vy -= q * uy; b.vx += q * ux; b.vy += q * uy } } }
+  for (const b of c.balls) { const sp = Math.hypot(b.vx, b.vy); if (sp > .05 && b.h <= 0) b.q.premultiply(quat.setFromAxisAngle(vec.set(-b.vy / sp, 0, -b.vx / sp), sp * pd / PIN.R))      // rolls the way it travels
+    b.still = sp < 1.1 && b.h <= 0 && !b.rail ? b.still + dt : 0; if (b.still > (b.on === 2 ? 7 : 2)) { b.still = 0; b.vx += (random() - .5) * 14; b.vy += 9; c.shk = .3; thump(60, .5, .2) } b.on = 0 }      // a ball that has come to rest gets a nudge
+  if (!c.end) { const lost = c.balls.some(b => b.gone === 1); c.balls = c.balls.filter(b => !b.gone)
+    if (lost && !c.balls.length && !c.spit.length && c.gulp <= 0) { if (c.t < c.save) { c.wait = .3; c.free = 1; tell('BALL SAVED!', 1.1); sfx.whoosh() }
+      else { const was = s; s *= save.easy ? .94 : .88; const lostTo = s; if (save.easy) s = was - (was - s) * 2; snowLoss('BALL LOST', was); s = lostTo; sfx.melt(); flashScreen('#ff465a', .35)
+        if (c.tries > 0) { c.tries--; c.hits = 0; c.mult = 1; combo = 0; c.sadT = 1.3; c.wait = .7; tell(c.tries ? 'TRY AGAIN!  1 RETRY LEFT' : 'LAST BALL!', 1.6) } else { c.end = { win: false, t: 0 }; c.sadT = 3; tell('OUT OF SNOWBALLS!', 1.4) } } } }
+  else if ((c.end.t += dt) > (c.end.win ? 2.5 : 1.3)) return exitPin()
+  if (c.end && c.end.win && random() < dt * 14) pinBits(random() * 18 - 9, 6 + random() * 26, 6, ['#ffd24a', '#ff5a6a', '#7fe0ff', '#ffffff', '#6be08a'], 16)
+  if (!(++c.run % 5)) hud(); pinDraw(dt) }
+function pinDraw(dt) {
+  const T = pinT, c = cartRun, C = T.cam; pinFill(); pinFit(); c.shk = max(0, c.shk - dt * 1.4)
+  T.flip.forEach((o, i) => { const sd = i ? 1 : -1; o.rotation.y = sd < 0 ? c.ang[0] : PI - c.ang[1] })
+  T.bump.forEach((g, i) => { c.pop[i] = max(0, c.pop[i] - dt * 5); const k = c.pop[i]; g.scale.setScalar(1.36 * (1 + .1 * k)); if (g.userData.cap) g.userData.cap.position.y = .32 * k; if (i === 2) { g.position.y = -2.3 * c.ice; g.visible = c.ice < .97; g.userData.dk.visible = g.visible } })
+  T.kick.forEach((g, i) => { c.kick[i] = max(0, c.kick[i] - dt * 7); const k = 2.03 * (1 + .08 * c.kick[i]); g.scale.set((i ? -1 : 1) * k, k, k) })
+  T.targ.forEach((g, i) => { c.fall[i] += ((c.down[i] ? 1 : 0) - c.fall[i]) * min(1, dt * (c.down[i] ? 14 : 7)); if (g.userData.t) g.userData.t.rotation.x = -1.35 * c.fall[i] })
+  T.trap.forEach((q, i) => { c.shot[i] = max(0, c.shot[i] - dt * 4); q.pad.visible = !!c.guard[i] || c.shot[i] > 0; q.pad.position.y = .2 + 1.3 * c.shot[i]; q.ring.material.color.setHex(c.guard[i] ? 0x8dffb0 : sin(c.t * 9) > 0 ? 0xff4058 : 0x8a1a2c) })
+  c.head = max(0, c.head - dt * 4); c.chomp = max(0, (c.chomp || 0) - dt); { const op = c.chomp > 0 ? .5 + .5 * sin(c.chomp * 26) : c.open; c.jaw += (op - c.jaw) * min(1, dt * 16); const M = T.master; if (M.userData.jaw) M.userData.jaw.rotation.x = -.36 * (1 - c.jaw); T.hole.material.color.set(c.jaw > .3 ? '#120616' : '#d9e3f4'); M.rotation.x = -.5 - .1 * c.head; M.rotation.z = c.end && c.end.win ? .1 * sin(c.t * 14) : .025 * sin(c.t * 1.7); T.glow.material.opacity = c.open ? .65 + .35 * sin(c.t * 9) : 0 }
+  T.arrow.forEach((m, i) => { m.material.opacity = c.want && !c.end ? .25 + .75 * max(0, sin(c.t * 7 - i * 1.1)) : 0 })
+  T.ball.forEach((m, i) => { const b = c.balls[i], d = m.userData.dk; m.visible = d.visible = !!b && !b.gone; if (!m.visible) return; m.position.set(b.x, PIN.R + b.h + (b.lift || 0), -b.y); m.quaternion.copy(b.q); d.visible = !b.rail; d.position.set(b.x - .3, .07, -b.y + .35); d.scale.setScalar(1.15 + b.h * .04); d.material.opacity = .8 / (1 + b.h * .08) })
+  pinLights(c, dt)
+  { const G = c.gift; T.gift.visible = T.giftD.visible = !!G; if (G) { T.gift.position.set(G.x, G.h, -G.y); T.gift.rotation.y = .5 + sin(c.t * 3) * .12; const k = G.sq * sin(G.sq * 9) * .25; T.gift.scale.set(1 + k, 1 - k, 1 + k); T.giftM.forEach((m, i) => { m.visible = i === G.k }); T.giftD.position.set(G.x, .06, -G.y) } }
+  T.cane.offset.x = -(c.t * .35) % 1
+  T.ring.forEach((m, i) => { const w = c.waves[c.waves.length - 1 - i]; m.visible = !!w; if (!w) return; const k = w.t / .8; m.position.set(w.x, .12, -w.y); m.visible = k < .6; m.scale.setScalar(1.6 + 4.6 * w.big * (1 - (1 - k) ** 2)); m.material.color.copy(w.col); m.material.opacity = .95 * max(0, 1 - k / .6) })
+  T.star.forEach((m, i) => { const on = c.press[i ? 1 : 0]; m.userData.k = on ? 1 : max(0, (m.userData.k || 0) - dt * 5); m.material.emissive.setHex(0xffb020).multiplyScalar(.22 + .1 * sin(c.t * 5 + i * 3) + .7 * m.userData.k); m.scale.setScalar(1 + .12 * m.userData.k) })
+  const win = c.end && c.end.win, lit = (g, hit, stay) => { const u = g.userData; u.on = max(hit, u.on - dt * 1.9); const b = max(u.on, stay); u.line.material.opacity = 1; u.line.material.color.set(u.tint).multiplyScalar(.8 + .2 * min(1, b * 2)); u.in.visible = b > .04; u.in.material.opacity = min(1, b * 1.8); const k = u.k * (1 + .2 * u.on); g.scale.set(k, 1, k * u.sq) }
+  T.neonB.forEach((g, i) => { lit(g, c.pop[i], win ? 1 : 0); g.visible = i < 2 || c.ice < .6 }); T.neonT.forEach((g, i) => lit(g, c.down[i] && c.fall[i] < .6 ? 1 : 0, c.down[i] || win ? 1 : 0)); T.neonK.forEach((m, i) => { m.userData.on = max(c.kick[i], m.userData.on - dt * 2.2); m.material.opacity = 1; { const q = m.userData.on; m.material.color.setScalar(.8 + .5 * q); } })
+  T.beam.forEach((m, i) => { m.rotation.z = (i < 2 ? -1 : 1) * .1 + .34 * sin(c.t * (calm ? .3 : .75 + i * .13) + i * 1.9); m.material.opacity = c.end && c.end.win ? 1 : c.stage > 1 ? .9 : .55 })
+  { const F = T.fx, B = T.bits; for (const f of F) { f.t -= dt; f.vh -= 30 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.h = max(.1, f.h + f.vh * dt) } T.fx = F.filter(f => f.t > 0); T.fx.forEach((f, i) => { B.setMatrixAt(i, mtx.makeScale(1, 1, 1).setPosition(f.x, f.h, -f.y)); B.setColorAt(i, colPin.set(f.c)) }); B.count = T.fx.length; B.instanceMatrix.needsUpdate = true; if (B.instanceColor) B.instanceColor.needsUpdate = true }
+  const drop = c.t < 1 ? (1 - min(1, c.t / 1)) ** 2 : 0; C.position.copy(T.base); C.position.y += drop * 26; C.position.z += drop * 6; if (c.shk > 0) { C.position.x += (random() - .5) * c.shk; C.position.y += (random() - .5) * c.shk } C.lookAt(C.position.x * .5, 0, -15.5)
+  pinString(); pinTwinkle(c, dt); renderer.render(T.S, C); renderer.autoClear = false; renderer.render(T.G, T.GC); renderer.autoClear = true }
+const colPin = new THREE.Color()
+function pinOff() { document.body.classList.remove('pin') }
+function exitPin() {
+  const c = cartRun, win = c.end.win; cartRun = null; combo = 0; cartCv.hidden = true; pinOff(); $('info').textContent = ''; if (win) s = min(MAX_SIZE, s * 1.12)
+  dist = coast.z + 70; x = 0; v = 0; air = 26; vz = 0; airTime = airMax = 0; cliffJump = false; speed = win ? 38 : 28; side = 0; camY = null; state = 'play'; shake = .5; flashScreen('#ffffff', .6); sfx.whoosh()
+  tell(win ? 'WHAT A SHOT!  +' + c.pts.toLocaleString() : 'BACK TO THE FAIR!  +' + c.pts.toLocaleString(), 1.8) }
+// ---------- Winter Carnival: the runaway coaster (replaced by the pinball table; kept in case it is wanted again). The rails are broken; the car flies the gaps, and leaning tips its nose so it comes down wheels first ----------
 let coast = null, coastGroup = null
 const coastArt = {}, CG = 1500
 function coastLoad() { for (const k of ['bg.jpg', 'car.png', 'wheel.png', 'track.png', 'truss.png', 'broken.png', 'fire.png']) { const id = k.split('.')[0]; if (!coastArt[id]) { coastArt[id] = new Image(); coastArt[id].decoding = 'async'; coastArt[id].src = 'coast-' + k } } }
-function buildCoast() {      // the station: a gate of steel towers across the road with the ride's name over it, and the car waiting on its track
-  if (coastGroup) { scene.remove(coastGroup); coastGroup.traverse(m => { if (m.isMesh) { m.geometry.dispose(); m.material.dispose() } }); coastGroup = null }
+function buildCoast() {      // the spring trap: a striped platform lying in the snow under a lit gate
+  if (coastGroup) { scene.remove(coastGroup); coastGroup.traverse(m => { if (m.isMesh && !m.userData.shared && m.material !== flat) { m.geometry.dispose(); m.material.dispose() } }); coastGroup = null }
   if (!coast) return
-  coastLoad(); const G = coastGroup = new THREE.Group(), h = headingAt(coast.z), y = groundAt(coast.z)
-  const card = (file, w, tall, lat, up, dz, rep) => { const geo = new THREE.PlaneGeometry(w, tall), m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ alphaTest: .4, side: THREE.DoubleSide, visible: false })); if (rep) { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * rep[0], uv.getY(i) * rep[1]) }
-    pos(coast.z + dz, lat, m.position); m.position.y = y + up; m.rotation.y = h + PI; G.add(m); art(file, tex => { if (rep) { tex = coastArt['3d' + file] ||= tex.clone(); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.needsUpdate = true } m.material.map = tex; m.material.visible = true; m.material.needsUpdate = true }) }
-  for (const sd of [-1, 1]) card('coast-truss.png', 2.5, 10, sd * 9.6, 5, 0, [1, 4])
-  card('coast-track.png', 26, 1.33, 0, .62, .3, [2, 1]); card('coast-car.png', 7.4, 3.8, 0, 3.2, .1); card('coast-track.png', 22, 1.13, 0, 10.2, .05, [2, 1]); card('hd-runawaycoaster.png', 17, 2.24, 0, 9.4, -.4)
-  for (const sd of [-1, 1]) card('coast-fire.png', 4.6, 4.5, sd * 9.6, 11.8, -.3)
+  pinLoad(); const G = coastGroup = new THREE.Group(), h = headingAt(coast.z), y = groundAt(coast.z), gate = new THREE.Group(), parts = []; pos(coast.z, 0, gate.position); gate.rotation.y = h + PI; G.add(gate)
+  for (const sd of [-1, 1]) for (let k = 0; k < 9; k++) parts.push(['box', .9, 1.3, .9, sd * 9.4, .65 + k * 1.3, 0, k % 2 ? '#f4f7ff' : '#e0344a']); parts.push(['box', 20.4, .7, .9, 0, 12, 0, '#e0a63a'], ['box', 20.8, .3, 1.2, 0, 12.5, 0, '#ffffff'])
+  gate.add(new THREE.Mesh(merge(parts), flat))
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(13.5, 3.45), new THREE.MeshBasicMaterial({ transparent: true, visible: false, side: THREE.DoubleSide })); sign.position.set(0, 9.9, .6); gate.add(sign); art('hd-pinball.png', q => { sign.material.map = q; sign.material.visible = true; sign.material.needsUpdate = true })
+  coast.trap = new THREE.Group(); pos(coast.z, 0, coast.trap.position); coast.trap.rotation.set(Math.atan(gr[coast.z]), h, 0, 'YXZ'); coast.trap.scale.set(4.3, 2, 4.3); G.add(coast.trap); coast.m = null; coast.k = .1; coast.gate = gate
   scene.add(G)
 }
+function trapDraw(dt) {      // pressed flat until the ball rolls on, then the spring lets go
+  const c = coast; coastGroup.visible = dist < c.z + 60 && dist > c.z - 330; if (!coastGroup.visible) return
+  if (!c.m && MODELS['pin-trap'] && MODELS['pin-trap'].ready) { c.m = MODELS['pin-trap'].scene.clone(true); c.m.traverse(q => { q.frustumCulled = false; q.userData.shared = true }); c.trap.add(c.m); c.sp = c.m.getObjectByName('spring'); c.pl = c.m.getObjectByName('platform') }
+  c.gate.visible = !c.sprung; if (!c.m) return; const to = c.sprung ? 2.4 + 1.1 * exp(-(clock - c.sprung) * 3) * cos((clock - c.sprung) * 22) : .1 + .03 * sin(clock * 5); c.k += (to - c.k) * min(1, dt * (c.sprung ? 30 : 8)); c.sp.scale.y = c.k; c.pl.position.y = .36 + .91 * c.k; c.trap.children[0].position.y = -.62 }
 function coastCourse() {
   const rails = [], stars = []; let pts = [], X = 0, Y = 0, a = null, b = null
   const put = (x, y) => { pts.push(x, y); X = x; Y = y }, begin = (x, y) => { pts = []; put(x, y) }
@@ -4225,14 +4473,16 @@ function startCart(o) {
     base: 0, wob: 0, wobV: 0, bx: 0, bxv: 0, by: 0, byv: 0, roll: 0 }
   state = 'cart'; side = 0; sfx.whoosh?.(); tell('MINE CART!  TAP TO JUMP', 2.4)
 }
-function cartJump() { if (cartRun && !cartRun.sky && !cartRun.coast && !cartRun.end) cartRun.buf = .15 }
-cartCv.onpointerdown = e => { e.preventDefault(); unlock?.(); if (cartRun && (cartRun.sky || cartRun.coast)) { cartRun.finger = e.clientX / innerWidth; if (cartRun.coast) cartRun.anchor = { x: e.clientX, y: e.clientY, t: performance.now() }; cartCv.setPointerCapture?.(e.pointerId) } else cartJump() }
+function cartJump() { if (cartRun && !cartRun.pin && !cartRun.sky && !cartRun.coast && !cartRun.end) cartRun.buf = .15 }
+cartCv.onpointerdown = e => { e.preventDefault(); unlock?.(); if (cartRun && cartRun.pin) { cartRun.touch.set(e.pointerId, e.clientX < innerWidth / 2 ? -1 : 1); pinPress(cartRun); return }      // each thumb works its own flipper, from the instant it lands
+  if (cartRun && (cartRun.sky || cartRun.coast)) { cartRun.finger = e.clientX / innerWidth; if (cartRun.coast) cartRun.anchor = { x: e.clientX, y: e.clientY, t: performance.now() }; cartCv.setPointerCapture?.(e.pointerId) } else cartJump() }
 cartCv.onpointermove = e => { const c = cartRun; if (!c) return; if (c.sky && c.finger != null) c.finger = e.clientX / innerWidth
   if (c.coast && c.anchor) { const a = c.anchor, now = performance.now(), d = Math.hypot(e.clientX - a.x, e.clientY - a.y); if (d > 34 && now - a.t < 240) { c.anchor = null; c.finger = null; coastSwipe() } else if (now - a.t > 200) c.anchor = { x: e.clientX, y: e.clientY, t: now } } }      // a quick flick counts whenever it comes, even in the middle of a hold
-cartCv.onpointerup = cartCv.onpointercancel = () => { if (cartRun && (cartRun.sky || cartRun.coast)) { cartRun.finger = null; cartRun.anchor = null } }
+cartCv.onpointerup = cartCv.onpointercancel = e => { if (cartRun && cartRun.pin) { cartRun.touch.delete(e.pointerId); return } if (cartRun && (cartRun.sky || cartRun.coast)) { cartRun.finger = null; cartRun.anchor = null } }
 addEventListener('keydown', e => { const c = cartRun; if (!c || !c.coast || state !== 'cart') return; if (['Space', 'ArrowDown', 'KeyS'].includes(e.code)) { e.preventDefault(); c.finger = .5 } if (['ArrowUp', 'KeyW'].includes(e.code) && !e.repeat) { e.preventDefault(); coastSwipe() } }); addEventListener('keyup', e => { if (cartRun && cartRun.coast && ['Space', 'ArrowDown', 'KeyS'].includes(e.code)) cartRun.finger = null })
 addEventListener('keydown', e => { if (cartRun && state === 'cart' && (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Enter')) { e.preventDefault(); cartJump() } })
 function cartStep(dt) {
+  if (cartRun.pin) return pinStep(dt)
   if (cartRun.sky) return skyStep(dt)
   if (cartRun.coast) return coastStep(dt)
   const c = cartRun; c.t += dt; notice = max(0, notice - dt); if (notice <= 0 && $('info').firstChild) $('info').textContent = ''
@@ -4403,15 +4653,16 @@ function cartDraw() {
 }
 function frame(now) {
   requestAnimationFrame(frame)      // asked for first: whatever goes wrong in one frame, the next still comes
-  if (cartRun && state === 'play') state = 'cart'; else if (cartRun && state !== 'cart' && state !== 'pause') { cartRun = null; cartCv.hidden = true }      // back from a pause the ride carries on; leaving the run ends it
+  if (cartRun && state === 'play') state = 'cart'; else if (cartRun && state !== 'cart' && state !== 'pause') { cartRun = null; cartCv.hidden = true; pinOff() }      // back from a pause the ride carries on; leaving the run ends it
   if (now - last < (state === 'play' || state === 'cart' ? 12 : 28)) return      // to keep phones cool: never more than 60 pictures a second in play (fast screens offer 120), and 30 behind the menus
   const raw = (now - last) / 1000 || 0
-  if (state === 'play' && raw < .2) {      // more than a second's worth of frames slower than 40 a second: step the resolution down
+  if ((state === 'play' || (cartRun && cartRun.pin && state === 'cart')) && raw < .2) {      // more than a second's worth of frames slower than 40 a second: step the resolution down
     slow = raw > .025 ? slow + 1 : max(0, slow - .25)
     if (slow > 60 && quality > 1) { quality = max(1, quality * .8); renderer.setPixelRatio(quality); resize(); slow = 0 }
   }
   const dt = min(.055, (now - last) / 1000 || 0) * (state === 'play' && chase ? chaseSlow() : 1)
   last = now; time += dt
+  if (cartRun && cartRun.pin && state === 'pause') { pinDraw(0); return }
   if (state === 'cart') { cartStep(save.easy ? dt * .85 : dt); return }      // the 2D ride has the screen to itself; the mountain is not drawn behind it
   if (state === 'play') update(dt); else shake = max(0, shake - dt)      // a jolt still running when a run ends dies away, where it used to carry on behind the menus until the next run
   ds += (s - ds) * (1 - exp(-dt * 5))
@@ -4455,7 +4706,7 @@ function draw(dt) {
   if (secret) secretDraw(r)
   trickDraw(dt, r)
   if (soda) sodaDraw()
-  if (coastGroup) coastGroup.visible = !!coast && dist < coast.z + 6 && dist > coast.z - 330
+  if (coastGroup && coast) trapDraw(dt)
   if (world === 'candy') for (const o of live) if (o.mint && o.mesh && o.mesh.userData.model && !o.bonk) { o.mesh.rotation.z = sin(time * 2.2 + o.z) * .16; o.mesh.rotation.y = headingAt(o.z) + sin(time * 1.4 + o.z * 2) * .4 }      // the peppermints rock and catch the light
   if (lakeAt) for (const o of live) if (o.slide && o.mesh && !o.bonk && !o.hit) pos(o.z, o.x, o.mesh.position)
   if (lakeAt) for (const l of lava) if (l.fish) { const ph = (time * .7 + l.z * .13) % 4.2, on = ph < 1.4 && abs(l.z - dist) < 170; l.fish.visible = on; if (on) { l.fish.userData.mixer?.setTime(ph); l.fish.position.y = l.fish.userData.y0 + sin(ph / 1.4 * PI) * 1.5; l.fish.rotation.x = (ph / 1.4 - .5) * 1.6 } }      // every few seconds it leaps out of its hole and drops back

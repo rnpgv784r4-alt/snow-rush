@@ -3313,7 +3313,7 @@ function frame(now) {
   const dt = min(.055, (now - last) / 1000 || 0)
   last = now; time += dt
   if (state === 'cart') { cartStep(dt); return }      // the 2D ride has the screen to itself; the mountain is not drawn behind it
-  if (state === 'play') update(dt)
+  if (state === 'play') update(dt); else shake = max(0, shake - dt)      // a jolt still running when a run ends dies away, where it used to carry on behind the menus until the next run
   ds += (s - ds) * (1 - exp(-dt * 5))
   draw(dt)
 }
@@ -3534,5 +3534,5 @@ function draw(dt) {
 choose(level); mode('home'); loadModels(); requestAnimationFrame(frame)
 window.gameRunning = true
 </script>
-<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 2:45</div></body>
+<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 3:00</div></body>
 </html>

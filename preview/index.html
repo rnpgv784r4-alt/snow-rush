@@ -1553,7 +1553,7 @@ function toModels() {
       // nearest first: anything still shown as a picture or a block becomes its 3D model as soon as one is free
   for (const q of rivals) if (q.mesh && !q.out && !q.mesh.userData.model) { const m = modelFor({ k: 'sled' + q.n % 2 }); if (m) { m.position.copy(q.mesh.position); scene.remove(q.mesh); q.mesh = m; scene.add(m) } }      // the racers ride real snowmobiles
   for (const o of live) { if (!o.mesh || o.mesh.userData.model || o.bonk || !MODELS[modelId(o)]) continue; const m = modelFor(o); if (!m) continue
-    m.position.copy(o.mesh.position); m.rotation.y = o.k === RAMP && o.aim && bowl ? Math.atan2(bowl.c.x - m.position.x, bowl.c.z - m.position.z) : headingAt(o.z) + (isBench(o) ? PI + (o.x > 0 ? -.45 : .45) : FACES_YOU.has(o.k) || (o.k === CAR && o.i % 3 === 0) ? PI : 0); if (o.spin != null) m.rotation.y = headingAt(o.z) + o.spin; scene.remove(o.mesh); o.mesh = m; scene.add(m) }
+    m.position.copy(o.mesh.position); m.rotation.y = o.k === RAMP && o.aim && bowl ? Math.atan2(bowl.c.x - m.position.x, bowl.c.z - m.position.z) : headingAt(o.z) + (isBench(o) ? PI + (o.x > 0 ? -.45 : .45) : FACES_YOU.has(o.k) || (o.k === CAR && o.i % 3 === 0) ? PI : 0); if (o.spin != null) m.rotation.y = headingAt(o.z) + o.spin; if (o.k === MINECART) { const old = m.getObjectByName('gems'); if (old) m.remove(old); if (!o.ride && o.i % 5) m.add(gemHeap(o.i)) } scene.remove(o.mesh); o.mesh = m; scene.add(m) }
 }
 let modelTick = 0
 function repaint() {
@@ -3026,6 +3026,15 @@ function update(dt) {
 let tunnel = null, tunnelGroup = null, torches = [], tunnelProps = [], cartRun = null, torchGlow = null
 const cartCv = $('cartcv'), cartCx = cartCv.getContext('2d'), cartArt = {}
 function loadCartArt() { for (const k of ['bg.jpg', 'hang0.png', 'hang1.png', 'pillar0.png', 'pillar1.png', 'tr-flat.png', 'tr-bl.png', 'tr-br.png', 'tr-up.png', 'tr-down.png', 'body.png', 'wheel.png', 'gem0.png', 'gem1.png', 'gem2.png', 'rock.png', 'spike.png', 'torch.png', 'buffer.png']) { const id = k.split('.')[0]; if (cartArt[id]) continue; const im = cartArt[id] = new Image(); im.decoding = 'async'; im.src = 'cart-' + k } }
+let gemGeo = null, gemMat = null
+function gemHeap(seed) {      // a heap of cut crystals for a mine cart to carry: four carts in five on the open course have one
+  if (!gemGeo) { const P = [], C = [], col = new THREE.Color(), base = new THREE.OctahedronGeometry(1).toNonIndexed().attributes.position, v = new THREE.Vector3(), q = new THREE.Quaternion(), eu = new THREE.Euler()
+    const GEMS = [[-.2, .86, -.3, .17, '#4fe8ff'], [.16, .9, -.05, .19, '#57f0a0'], [-.08, .94, .28, .18, '#ffb23c'], [.22, .84, .42, .15, '#4fe8ff'], [-.24, .84, .1, .14, '#c58bff'], [.02, 1.02, -.32, .15, '#ffb23c'], [.06, 1.06, .12, .17, '#4fe8ff'], [-.2, .82, .5, .13, '#57f0a0'], [.24, .82, -.46, .13, '#c58bff']]
+    GEMS.forEach(([gx, gy, gz, r, hex], k) => { eu.set(rnd(k * 3.1) * .9 - .45, rnd(k * 5.3) * 6.28, rnd(k * 7.7) * .9 - .45); q.setFromEuler(eu)
+      for (let i = 0; i < base.count; i++) { v.fromBufferAttribute(base, i); v.x *= r; v.y *= r * 1.7; v.z *= r; v.applyQuaternion(q); P.push(v.x + gx, v.y + gy, v.z + gz); if (i % 3 === 0) col.set(hex).multiplyScalar(.62 + rnd(k * 11 + i) * .7); C.push(col.r, col.g, col.b) } })
+    gemGeo = new THREE.BufferGeometry(); gemGeo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); gemGeo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); gemMat = new THREE.MeshBasicMaterial({ vertexColors: true }) }
+  const m = new THREE.Mesh(gemGeo, gemMat); m.name = 'gems'; m.rotation.y = (seed % 4) * PI / 2; return m
+}
 function buildTunnel() {
   if (tunnelGroup) { scene.remove(tunnelGroup); tunnelGroup = null } torches = []; tunnelProps = []
   if (!tunnel) return
@@ -3388,5 +3397,5 @@ function draw(dt) {
 choose(level); mode('home'); loadModels(); requestAnimationFrame(frame)
 window.gameRunning = true
 </script>
-<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 9:15</div></body>
+<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 9:30</div></body>
 </html>

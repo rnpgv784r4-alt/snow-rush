@@ -2266,7 +2266,7 @@ function hud() {
   $('sizelab').textContent = rank(s) + '  ⌀ ' + metres(s)
   $('sizefill').style.width = clamp((s - from) / (to - from), 0, 1) * 100 + '%'
   $('sizefill').style.background = wet ? '#57f29a' : deep > .15 ? '#8fd8ff' : '#ff8a5c'
-  $('next').textContent = goal ? 'NEXT: ' + goal[1] + ' AT ' + metres(goal[0]) : s >= (pipe ? PIPE_MAX : MAX_SIZE) ? 'MAXIMUM SIZE' : 'SMASHES EVERYTHING'
+  $('next').textContent = mini && mini.full > s * 1.1 ? 'FULL SIZE AFTER THIS: ' + metres(mini.full) : goal ? 'NEXT: ' + goal[1] + ' AT ' + metres(goal[0]) : s >= (pipe ? PIPE_MAX : MAX_SIZE) ? 'MAXIMUM SIZE' : 'SMASHES EVERYTHING'
   $('speed').textContent = Math.round(speed * 3.6)
   $('speedlab').textContent = air > 0 ? 'AIRBORNE' : deep > .5 ? 'DEEP SNOW' : boost > 0 ? 'BOOST' : 'KM/H'
 }
@@ -2283,6 +2283,7 @@ function picker() {
   $('go').disabled = locked; requestAnimationFrame(fitBoard)
 }
 function choose(L) {
+  mini = null
   level = clamp(L, 0, COURSES.length - 1)
   newsOn()      // the announcement sits on the first course only and drops away as you browse the rest
   if (COURSE_SONG[level] !== songNo) { songNo = COURSE_SONG[level]; beatNo = 0 }
@@ -2370,7 +2371,7 @@ const heading = text => { const img = headingArt[text]      // if the picture br
 function tell(text, d) { const h = heading(text); if (h !== text) $('info').innerHTML = h; else $('info').textContent = text; notice = d }
 function feed(name, gain, grew) {      // grew: metres added to the ball, shown in green beside a small snowball
   const f = $('feed'), e = document.createElement('div')
-  e.textContent = name; const b = document.createElement('b'); b.textContent = '+' + gain.toLocaleString(); e.append(b)
+  e.textContent = name; const b = document.createElement('b'); b.textContent = gain ? '+' + gain.toLocaleString() : ''; e.append(b)
   if (grew >= .015) { const i = document.createElement('i'); i.textContent = '+' + (grew < .1 ? Math.round(grew * 100) + ' CM' : grew.toFixed(1) + ' M'); e.append(i) }
   f.append(e); e.onanimationend = () => e.remove()
   while (f.children.length > 6) f.firstChild.remove()
@@ -2826,7 +2827,16 @@ let sizeBefore = 0
 const afterMercy = was => save.easy && s < was ? was - (was - s) * .5 : s
 const mercy = () => { if (save.easy && state === 'play') s = sizeBefore = afterMercy(sizeBefore) }
 const bests = () => save.easy ? save.easyBest ||= [] : save.best
-function update(dt) { sizeBefore = s; step(dt); mercy() }
+// Mini levels are built for a snowball of a certain size. A bigger one is shrunk to fit on the way in, and its real size is kept alongside (`mini.full`):
+// a hit takes the same share off both, growth is added to both, and the ball swells back to the real size on the way out.
+let mini = null
+const FIT = () => pit && !pit.off && dist > pit.z0 - 18 && dist < pit.z1 ? (pit.roof ? 2.6 : 1.9) : works && dist > works.z0 - 18 && dist < works.z1 + 2 ? 2.3 : chase && dist > chase.z0 - 18 && dist < chase.z1 ? 2.3 : tube && dist > tube.z0 - 14 && dist < tube.z1 ? 2.4 : secret && secret.in ? 3.2 : 0
+function fitBall() {
+  const cap = state === 'play' ? FIT() : 0
+  if (mini) mini.full = clamp(s < mini.s ? mini.full * s / mini.s : mini.full + s - mini.s, 0, MAX_SIZE)
+  if (cap) { if (!mini) { mini = { full: s, s, big: s > cap * 1.1 }; if (mini.big) { feed('SHRUNK TO FIT'); sfx.pop() } } if (s > cap) s = cap; mini.s = s }
+  else if (mini && state === 'play') { const big = mini.full > s * 1.1; s = max(s, mini.full); mini = null; if (big) { pulse = 1; feed('BACK TO FULL SIZE'); sfx.pop() } } }
+function update(dt) { fitBall(); sizeBefore = s; step(dt); mercy() }
 function step(dt) {
   if (cut) return cutStep(dt)
   if (aim) return aimStep(dt)
@@ -4635,5 +4645,5 @@ function draw(dt) {
 choose(level); mode('home'); loadModels(); requestAnimationFrame(frame)
 window.gameRunning = true
 </script>
-<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 9:35 AM</div></body>
+<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 11:32 AM</div></body>
 </html>

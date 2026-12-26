@@ -3053,7 +3053,7 @@ function buildTunnel() {
   if (!torchGlow) { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d'), gr = c.createRadialGradient(32, 32, 2, 32, 32, 32); gr.addColorStop(0, 'rgba(255,236,170,1)'); gr.addColorStop(.3, 'rgba(255,160,60,.75)'); gr.addColorStop(1, 'rgba(255,110,20,0)'); c.fillStyle = gr; c.fillRect(0, 0, 64, 64); torchGlow = new THREE.CanvasTexture(cv) }
   for (let z = T.z0 + 15, k = 0; z < T.z1 - 6; z += 30, k++) for (const sd of [-1, 1]) { pos(z, 0, e); const cy = e.y - 1.2, mk = (lat, up, op) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: torchGlow, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending })); pos(z, lat, sp.position); sp.position.y = cy + up; G.add(sp); return sp }
     const base = new THREE.Vector3(); pos(z, sd * 10.6, base); base.y = cy + 3.1
-    torches.push({ sp: mk(sd * 8.7, 7.3, 1), halo: mk(sd * 9.4, 7.0, .42), base, z, sd, ph: k * 2.1 + sd, m: null }) }      // at each torch: a bright glow on the flame itself, and a wide soft one that washes the wall and floor round it
+    torches.push({ sp: mk(sd * 8.7, 7.3, .6), halo: mk(sd * 9.4, 7.0, .25), base, z, sd, ph: k * 2.1 + sd, m: null }) }      // at each torch: a bright glow on the flame itself, and a wide soft one that washes the wall and floor round it
   tunnelProps = [{ k: 'arch', z: T.z0 - .6, x: 0, turn: 0 }, { k: 'arch', z: T.z1 + .6, x: 0, turn: PI }, { k: 'buffer', z: T.z1 + 6, x: -4, turn: 0 }]      // a timbered archway at each mouth, and the buffer stop where the ride ends
 }
 function startCart(o) {
@@ -3287,7 +3287,7 @@ function draw(dt) {
   if (sleigh.visible) { pos(santa.z, santa.x, sleigh.position).y += .25 + .15 * sin(time * 5); sleigh.scale.setScalar(1.3); sleigh.rotation.set(0, headingAt(santa.z) + PI + cos(clock * 1.15 + santa.ph) * .25, cos(clock * 1.15 + santa.ph) * -.12) }
   if (rapidsMat && rapidsMat.map && floes.length) rapidsMat.map.offset.y = -(clock * 1.5) % 1      // over twenty metres a second, the same way the ice is going
   if (river && river.zm > dist - 60 && river.zm < dist + 340) { const a = river.mesh.geometry.attributes.position; for (let i = 0; i < river.base.length; i++) a.setY(i, river.base[i] + swell(river.lats[i], river.zz[i])); a.needsUpdate = true }
-  for (const t of torches) { if (abs(t.z - dist) > 260) continue; const fl = 1 + .16 * sin(clock * 17 + t.ph) + .08 * sin(clock * 31 + t.ph * 2); t.sp.scale.setScalar(6.2 * fl); t.halo.scale.setScalar(17 * (1 + (fl - 1) * .5)) }      // torchlight wavers
+  for (const t of torches) { if (abs(t.z - dist) > 260) continue; const k = clamp(.8 + .3 * sin(clock * 13 + t.ph) * sin(clock * 7.3 + t.ph * 1.7) + .13 * sin(clock * 41 + t.ph * 3) + .09 * sin(clock * 67 + t.ph), .4, 1.15); t.sp.material.opacity = .6 * k; t.halo.material.opacity = .25 * k; t.sp.scale.setScalar(5.6 + 1.5 * k); t.halo.scale.setScalar(14 + 4 * k) }      // torchlight flickers: it gutters and flares unevenly, each torch in its own time
   for (const f of floes) { f.m.visible = f.z > dist - 40 && f.z < dist + 320; if (!f.m.visible) continue; const lat = (f.x0 + clock * f.v) % 90 - 45; pos(f.z, lat, f.m.position); f.m.position.y = pos(river.zm, lat, vec).y + bank(lat, river.zm) + river.D + swell(lat, f.z) - .1; f.m.rotation.set((swell(lat, f.z + 1.5) - swell(lat, f.z - 1.5)) * .25, f.sp + clock * .5, (swell(lat + 1.5, f.z) - swell(lat - 1.5, f.z)) * .25) }      // the ice bobs and turns as the current carries it
   for (const e of eagles) { const ex = e.x0 + sin(clock * .8 + e.ph) * 1.5, f = sin(clock * 7 + e.ph), near = e.z > dist - 30 && e.z < dist + 300; if (e.hit) e.t += dt
     const out = e.hit && e.t < 2.2 && near; e.daze.visible = out && !e.dz; if (e.dz) e.dz.visible = out; e.m.visible = !e.hit && near
@@ -3388,5 +3388,5 @@ function draw(dt) {
 choose(level); mode('home'); loadModels(); requestAnimationFrame(frame)
 window.gameRunning = true
 </script>
-<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 9:00</div></body>
+<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 9:15</div></body>
 </html>

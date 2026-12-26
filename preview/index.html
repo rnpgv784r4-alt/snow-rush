@@ -196,6 +196,9 @@ const TEST_MODE = /\/preview\//.test(location.pathname)      // the preview copy
 const FREE = [0, 11]      // open from the start: the first course and Avalanche!. Every other course opens by finishing the one before it in the picker
 const needs = L => { let i = ORDER.indexOf(L) - 1; while (i >= 0 && FREE.includes(ORDER[i]) && ORDER[i] !== 0) i--; return i < 0 ? 0 : ORDER[i] }
 const finished = L => save.stars[L] > 0 || save.best[L] > 0
+// preview only: a link ending in ?try=coaster (and so on) starts the run just before that part. Nothing from such a visit is saved or posted
+const TRIES = { tricks: [1, () => 60], cave: [0, () => secret.z0 - 95, 1.6], ice: [3, () => chase.z0 - 85, 2.4], gears: [2, () => works.z0 - 85, 2.6], corkscrew: [5, () => tube.z0 - 85, 2.4], stampede: [7, () => herd.z0 - 85, 2.6], coaster: [4, () => coast.z - 95, 2], soda: [12, () => soda.z - 95, 2], rooftops: [8, () => pit.z0 - 95, 2.8], ridge: [10, () => pit.z0 - 95, 2.8] }
+const tryAt = (TEST_MODE && TRIES[new URLSearchParams(location.search).get('try')]) || null
 const isLocked = L => TEST_MODE || FREE.includes(L) ? false
   : save.legacy ? (COURSES[L].world === 'shop' ? !finished(13) : !COURSES[L].free && L >= save.open)      // anyone who had already beaten a course keeps the rules, and the open courses, they had
   : !finished(needs(L)) && !finished(L)
@@ -298,10 +301,11 @@ let save = { open: 1, stars: [], best: [], name: '', sent: [], musicOff: false }
 try { save = Object.assign(save, JSON.parse(localStorage.snowRush3 || '{}')) } catch {}
 if (save.legacy === undefined) save.legacy = save.best.some(b => b > 0) || save.stars.some(b => b > 0)      // decided once: true only for players with a course already beaten when the new locks arrived
 if (!save.v2) { save.v2 = 1; save.stars[1] = 0; save.best[1] = 0 }      // course 2 became the halfpipe race, so its old result no longer applies
-const store = () => { try { localStorage.snowRush3 = JSON.stringify(save) } catch {} }
+const store = () => { if (tryAt) return; try { localStorage.snowRush3 = JSON.stringify(save) } catch {} }
 {
   const want = +new URLSearchParams(location.search).get('level')
   if (want >= 1 && want <= COURSES.length && !isLocked(want - 1)) level = want - 1
+  if (tryAt) level = tryAt[0]
 }
 
 // ───────────────────────── track ─────────────────────────
@@ -2279,6 +2283,7 @@ function start() {
     if (state === 'win' && nextCourse() !== null) level = nextCourse()
     choose(level)
     score = combo = chain = notice = shake = smashed = tier = 0
+    if (tryAt && level === tryAt[0]) { dist = tryAt[1](); s = ds = tryAt[2] || s; speed = 24; const at = items.findIndex(o => o.z >= dist - 10); first = spawned = at < 0 ? items.length : at; while (tier < UNLOCKS.length && s >= UNLOCKS[tier][0]) tier++ }
     peak = s; wet = true; toldDeep = false; $('feed').innerHTML = ''
   }
   mode('play'); sfx.go()
@@ -2418,7 +2423,7 @@ async function postScore() {
   } catch { const end = $('reportboard'); if (end) end.insertAdjacentHTML('beforeend', '<div class="note">COULD NOT POST THE SCORE · IT WILL TRY AGAIN NEXT RUN</div>') }
 }
 function endBoard() {      // after a run: show the list, and post the score (asking for a name the first time)
-  if (!boardUp) return
+  if (!boardUp || tryAt) return
   $('report').insertAdjacentHTML('beforeend', '<div id="reportboard"></div>')
   showBoard(!save.name && score > 0)
   postScore()
@@ -3503,7 +3508,7 @@ function buildPit(LAT) {
       if (o.k === 'tower') { add(roofKit.legs); o.tank = add(roofKit.tower); o.tank.position.y = 3.4 } else { add(roofKit.ac); o.fan = add(roofKit.fan); o.fan.position.set(-.19, 1.69, -1.04) } G.add(g) }
     for (const b of w.boards) { const mat = q => new THREE.MeshBasicMaterial({ alphaTest: .4, side: THREE.DoubleSide, visible: false }), geo = new THREE.PlaneGeometry(18, 13); b.m = [0, 1].map(i => { const m = new THREE.Mesh(geo, mat()); pos(b.z, b.x, m.position).y += b.up + 2.4; m.rotation.y = headingAt(b.z) + PI; m.userData.keep = 1; m.visible = !i; G.add(m); art('tex-board' + i + '.png', t => { m.material.map = t; m.material.visible = true; m.material.needsUpdate = true }); return m }) }
   } else {
-    if (!MODELS.slab.asked) fetchModel('slab')
+    if (loaderReady && !MODELS.slab.asked) fetchModel('slab')
     const rock = maker(), rockMat = basic({ color: 0x7f8aa6 }), S = 15; for (let z = w.z0; z < w.z1 - 1; z += 8) { const q = min(w.z1, z + 8), j = (a, k) => (rnd(a * 1.7 + k) - .5) * 3
       for (const sd of [-1, 1]) { const f = [0, -D * .5, -D], l = [lip, lip - 3, lip - 7]; for (let k = 0; k < 2; k++) rock.quad(at(z, sd * l[k], f[k]), at(q, sd * l[k], f[k]), at(z, sd * l[k + 1], f[k + 1]), at(q, sd * l[k + 1], f[k + 1]), [[z / S, k], [q / S, k], [z / S, k + 1], [q / S, k + 1]], k ? [mid, mid, low, low] : [lit, lit, mid, mid])
         const c = [[2.2, -4.4], [8.5, -11], [13, -D]]; for (let k = 0; k < 2; k++) rock.quad(at(z, sd * (c[k][0] + (k ? j(z, sd) : 0)), c[k][1]), at(q, sd * (c[k][0] + (k ? j(q, sd) : 0)), c[k][1]), at(z, sd * c[k + 1][0], c[k + 1][1]), at(q, sd * c[k + 1][0], c[k + 1][1]), [[z / S, k * .6], [q / S, k * .6], [z / S, k * .6 + 1], [q / S, k * .6 + 1]], k ? [mid, mid, low, low] : [lit, lit, mid, mid]) }      // the chasm's walls, and the broken spine of the ridge under the slabs
@@ -3546,7 +3551,7 @@ function pitDraw(dt) {
     if (o.t === undefined) o.m.visible = !(o.z < dist - 2.5 && abs(o.x - x) < 5.5)      // whatever has just been passed is kept out of the camera's way
     if (o.t !== undefined && o.t < 3) { const t = o.t; if (o.k === 'tower') { const a = o.sd; vec.set(-cos(headingAt(o.z)) * a, 0, sin(headingAt(o.z)) * a).applyAxisAngle(UP, -o.m.rotation.y); o.tank.position.set(vec.x * 11 * t, 3.4 + 9 * t - 15 * t * t, vec.z * 11 * t); o.tank.rotation.x = t * 3.4; o.tank.rotation.z = -a * t * 2 } else { o.m.position.y -= dt * (18 * t - 7); o.m.rotation.x += dt * 5; o.m.position.x += -cos(headingAt(o.z)) * o.sd * dt * 9; o.m.position.z += sin(headingAt(o.z)) * o.sd * dt * 9 } if (t > 2.5) o.m.visible = false } }      // the tank flies off its legs and goes over the side
   if (w.roof) return
-  if (!w.im) { const M = MODELS.slab; if (!M.ready) return; const gs = []; let mat = null; M.scene.updateMatrixWorld(true); M.scene.traverse(n => { if (n.isMesh) { gs.push(n.geometry.clone().applyMatrix4(n.matrixWorld).toNonIndexed()); mat = n.material.clone(); } }); mat.emissive.set(0x2c2c30); mat.color.set(0xb4c0d8)
+  if (!w.im) { const M = MODELS.slab; if (loaderReady && !M.asked) fetchModel('slab'); if (!M.ready) return; const gs = []; let mat = null; M.scene.updateMatrixWorld(true); M.scene.traverse(n => { if (n.isMesh) { gs.push(n.geometry.clone().applyMatrix4(n.matrixWorld).toNonIndexed()); mat = n.material.clone(); } }); mat.emissive.set(0x2c2c30); mat.color.set(0xb4c0d8)
     const g = new THREE.BufferGeometry(); for (const [k, q] of [['position', 3], ['normal', 3], ['uv', 2]]) { const A = []; for (const h of gs) for (const v of h.attributes[k].array) A.push(v); g.setAttribute(k, new THREE.Float32BufferAttribute(A, q)) }
     g.translate(0, -1.69, 0); g.rotateY(PI / 2); w.im = new THREE.InstancedMesh(g, mat, w.cells.length); w.im.frustumCulled = false; pitGroup.add(w.im) }
   const slope = Math.atan(.1), tint = pitDraw.c ||= new THREE.Color(); w.cells.forEach((c, i) => { if (c.st === 9 || (c.st === 2 && c.t > 1.8) || c.gone) { w.im.setMatrixAt(i, mtx.makeScale(0, 0, 0)); w.im.setColorAt(i, tint.setRGB(1, 1, 1)); return }
@@ -4372,5 +4377,5 @@ function draw(dt) {
 choose(level); mode('home'); loadModels(); requestAnimationFrame(frame)
 window.gameRunning = true
 </script>
-<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 4:24 AM</div></body>
+<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 4:37 AM</div></body>
 </html>

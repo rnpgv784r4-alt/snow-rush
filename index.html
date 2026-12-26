@@ -3329,7 +3329,7 @@ function frame(now) {
   const dt = min(.055, (now - last) / 1000 || 0)
   last = now; time += dt
   if (state === 'cart') { cartStep(dt); return }      // the 2D ride has the screen to itself; the mountain is not drawn behind it
-  if (state === 'play') update(dt)
+  if (state === 'play') update(dt); else shake = max(0, shake - dt)      // a jolt still running when a run ends dies away, where it used to carry on behind the menus until the next run
   ds += (s - ds) * (1 - exp(-dt * 5))
   draw(dt)
 }

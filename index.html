@@ -203,7 +203,12 @@ const COURSES = [
 ]
 const ORDER = [0, 1, 9, 10, 11, 2, 3, 4, 5, 6, 7, 8, 12, 13, 14]      // the order courses appear in the picker
 const TEST_MODE = /\/preview\//.test(location.pathname)      // the preview copy opens every course; saved progress is left exactly as it is
-const isLocked = L => TEST_MODE ? false : COURSES[L].world === 'shop' ? !(save.stars[13] > 0 || save.best[13] > 0) : !COURSES[L].free && L >= save.open      // Santa's Workshop opens once North Pole has been finished
+const FREE = [0, 11]      // open from the start: the first course and Avalanche!. Every other course opens by finishing the one before it in the picker
+const needs = L => { let i = ORDER.indexOf(L) - 1; while (i >= 0 && FREE.includes(ORDER[i]) && ORDER[i] !== 0) i--; return i < 0 ? 0 : ORDER[i] }
+const finished = L => save.stars[L] > 0 || save.best[L] > 0
+const isLocked = L => TEST_MODE || FREE.includes(L) ? false
+  : save.legacy ? (COURSES[L].world === 'shop' ? !finished(13) : !COURSES[L].free && L >= save.open)      // anyone who had already beaten a course keeps the rules, and the open courses, they had
+  : !finished(needs(L)) && !finished(L)
 const nextCourse = () => { const n = ORDER[ORDER.indexOf(level) + 1]; return n !== undefined && !isLocked(n) ? n : null }
 
 // obstacle kinds
@@ -301,11 +306,12 @@ let N, kap, gr, snC, snW, th, px, py, pz          // track arrays, one entry per
 
 let save = { open: 1, stars: [], best: [], name: '', sent: [], musicOff: false }      // name and sent: the player's leaderboard name and best posted score per course
 try { save = Object.assign(save, JSON.parse(localStorage.snowRush3 || '{}')) } catch {}
+if (save.legacy === undefined) save.legacy = save.best.some(b => b > 0) || save.stars.some(b => b > 0)      // decided once: true only for players with a course already beaten when the new locks arrived
 if (!save.v2) { save.v2 = 1; save.stars[1] = 0; save.best[1] = 0 }      // course 2 became the halfpipe race, so its old result no longer applies
 const store = () => { try { localStorage.snowRush3 = JSON.stringify(save) } catch {} }
 {
   const want = +new URLSearchParams(location.search).get('level')
-  if (want >= 1 && want <= save.open) level = want - 1
+  if (want >= 1 && want <= COURSES.length && !isLocked(want - 1)) level = want - 1
 }
 
 // ───────────────────────── track ─────────────────────────
@@ -2173,11 +2179,11 @@ function hud() {
 }
 // Lettering painted for each course's name in the picker. A course with no picture yet, or whose picture fails to load, shows its name as text.
 const TITLE_ART = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], titleArt = {}
-for (const L of TITLE_ART) { const img = titleArt[L] = new Image(); img.decoding = 'async'; img.onload = () => { if (state === 'home' && level === L) picker() }; img.src = 'ttl-' + (L === 14 ? '14b' : L) + '.png' }      // Santa's Workshop has its second, flaming version
+for (const L of TITLE_ART) { const img = titleArt[L] = new Image(); img.decoding = 'async'; img.onload = () => { if (state === 'home' && level === L) picker() }; img.src = 'ttl-' + L + '.png' }
 function picker() {
   const locked = isLocked(level), at = ORDER.indexOf(level)
-  $('course').innerHTML = 'COURSE ' + (at + 1) + ' / ' + ORDER.length + '<b>' + (locked ? '🔒 ' : '') + (titleArt[level] && titleArt[level].complete && titleArt[level].naturalWidth ? '<img' + (locked || level === 14 ? ' class="' + (locked ? 'shut' : '') + (level === 14 ? ' flame' : '') + '"' : '') + ' src="' + titleArt[level].src + '" alt="' + COURSES[level].n + '">' : COURSES[level].n) + '</b>' +
-    (locked ? 'FINISH ' + COURSES[level - 1].n + ' FIRST' : '<span class="stars">' + starRow(save.stars[level] || 0) + '</span> · ' + COURSES[level].len + ' M' + (COURSES[level].pipe ? ' · RACE' : COURSES[level].mtn ? ' · MOUNTAIN' : COURSES[level].world ? ' · ADVANCED' : '')) + dailyLine(level, 'i')
+  $('course').innerHTML = 'COURSE ' + (at + 1) + ' / ' + ORDER.length + '<b>' + (locked ? '🔒 ' : '') + (titleArt[level] && titleArt[level].complete && titleArt[level].naturalWidth ? '<img' + (locked ? ' class="shut"' : '') + ' src="' + titleArt[level].src + '" alt="' + COURSES[level].n + '">' : COURSES[level].n) + '</b>' +
+    (locked ? 'FINISH ' + COURSES[needs(level)].n + ' FIRST' : '<span class="stars">' + starRow(save.stars[level] || 0) + '</span> · ' + COURSES[level].len + ' M' + (COURSES[level].pipe ? ' · RACE' : COURSES[level].mtn ? ' · MOUNTAIN' : COURSES[level].world ? ' · ADVANCED' : '')) + dailyLine(level, 'i')
   $('prev').disabled = at === 0; $('nextc').disabled = at === ORDER.length - 1
   $('tip').textContent = tipText('home')
   $('go').disabled = locked

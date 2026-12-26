@@ -3268,6 +3268,7 @@ function buildChase() {
   art('tex-beastshadow.png', t => { sm.map = t; sm.needsUpdate = true }); c.beast = spr('tex-seabeast.png'); c.burst = spr('tex-iceburst.png'); c.beast.renderOrder = 5; c.burst.renderOrder = 6
 }
 function chaseLeap(c, z, x, big) { c.leap = { z, x, t: 0, t0: clock, big, dir: x > 0 ? -1 : 1 }; shake = max(shake, big ? .8 : .5); sfx.roar(); thump(38, .8, .6); burst('lowpass', 900, .8, .7, .4); burst('highpass', 2400, 1, .4, .25); pos(z, x, vec).y += 1; cloud(vec, 16, 5, 6, 2.4) }
+function chaseSlow() { const L = chase.leap; if (!L || !L.first) return 1; const t = clock - L.t0; return 1 - .7 * clamp((t - .06) / .12, 0, 1) * clamp((1.12 - t) / .22, 0, 1) }      // the first time it comes up, time slows to three tenths so it can be seen; every other leap is at full speed
 function chaseStep(dt, rb) {
   const c = chase; if (dist < c.z0 - 70 || dist > c.z1 + 90) { c.sh.a = 0; return }
   if (!c.on) { c.on = 1; tell('THIN ICE!', 1.8); burst('highpass', 3000, 1, .5, .5); thump(60, .5, .4) }
@@ -3278,8 +3279,8 @@ function chaseStep(dt, rb) {
       if (f) { if (!f.hit) { f.hit = 1; f.tv += .55; thump(70, .25, .12) } f.rv += (x - f.x) * -.5 * dt }
       else if (within > 1.5) { s = max(.45, s * .92); speed *= .82; air = .01; vz = 6.5; airTime = airMax = 0; cliffJump = false; combo = 0; shake = max(shake, .25); flashScreen('#3fb4e0', .3); sfx.melt(); if (notice < .3) tell('SPLASH!  STAY ON THE ICE', .9); pos(dist, x, vec).y += .6; cloud(vec, 14, 3, 6, 2) } } }      // into the water: it skips back out, colder, smaller and slower
   for (const q of c.strikes) { if (q.done) continue; const d = q.z - dist
-    if (!q.armed && d < speed * 1.75) { q.armed = clock; q.x = clamp(x, -7, 7); q.fz = c.sh.z; q.fx = c.sh.x; tell('LOOK OUT BELOW!', 1); burst('lowpass', 240, 1, .6, .9) }
-    if (q.armed && !q.up && d < speed * .62) { q.up = 1; chaseLeap(c, q.z + 5, q.x, false) }      // it is already out of the water and looming as the ball comes past
+    if (!q.armed && d < speed * 1.95) { q.armed = clock; q.x = clamp(x, -7, 7); q.fz = c.sh.z; q.fx = c.sh.x; tell('LOOK OUT BELOW!', 1); burst('lowpass', 240, 1, .6, .9) }
+    if (q.armed && !q.up && d < speed * 1.15) { q.up = 1; chaseLeap(c, q.z + 3, q.x, false); c.leap.first = q === c.strikes[0] }      // it is already out of the water and looming as the ball comes past
     if (q.up && d < 2) { q.done = 1; for (const f of c.floes) if (abs(f.z - q.z) < 12 && abs(f.x - q.x) < 4) { f.sink = 1; f.tv += 3; f.rv += 2.5 }
       if (abs(x - q.x) < 3.4 + min(rb, 3) * .4) { s = max(.45, s * .82); speed *= .7; air = .01; vz = 13; airTime = airMax = 0; cliffJump = false; combo = 0; flashScreen('#3fb4e0', .4); sfx.bonk(); tell('TOSSED!', 1.2) }
       else { score += 2500; feed('DODGED THE BEAST', 2500); sfx.whoosh() } } }
@@ -3303,11 +3304,13 @@ function chaseDraw(dt) {
   const L = c.leap; c.beast.visible = c.burst.visible = false
   if (!c.real && dist > c.z0 - 300) { const m = modelFor({ k: 'beast' }); if (m) { const u = m.userData; u.mixer ||= new THREE.AnimationMixer(m); u.mixer.stopAllAction(); u.acts = {}; for (const q of u.model.clips) u.acts[q.name.toLowerCase()] = u.mixer.clipAction(q); m.traverse(q => { q.frustumCulled = false; if (q.isMesh && q.material.emissive) q.material.emissive.set(0xb8b8b8) }); m.visible = false; m.rotation.order = 'YXZ'; chaseGroup.add(m); c.real = m } }
   if (c.real) c.real.visible = false
-  if (L) { L.t = clock - L.t0; const T = L.big ? 1.9 : 1.35, W = L.big ? 22 : 15, bz = L.big ? dist + 24 : L.z      // the last leap keeps pace with the flying ball, just ahead of it, so the whole animal is seen
-    if (L.t < T && c.real) { const k = L.t / T, m = c.real, up = L.big ? 13 : 10.5, zz = (L.big ? dist + 21 : L.z) + k * 3; if (zz > dist + 1.5) { m.visible = true; pos(zz, (L.big ? x - (x > 0 ? 7.5 : -7.5) : L.x) + L.dir * (k * 12 - 1.5), m.position); m.position.y += (L.big ? -1 : -6) + sin(PI * min(1, k * 1.05)) * up; m.rotation.set(-.2 + k * .95, headingAt(zz) + PI - L.dir * .75, L.dir * (.25 - k * .5)); m.scale.setScalar(L.big ? 3.1 : 2.6)
-      const A = m.userData.acts, a = A.breach || A.leap || Object.values(A)[0]; if (a) { if (!a.isRunning()) a.reset().play(); a.time = min(L.t * (a.getClip().duration / T), a.getClip().duration - .02); m.userData.mixer.update(0) } } }
+  if (L) { L.t = clock - L.t0; const T = L.big ? 2.2 : 1.9, W = L.big ? 22 : 15, bz = L.big ? dist + 24 : L.z      // the last leap keeps pace with the flying ball, just ahead of it, so the whole animal is seen
+    if (L.t < T && c.real) { const k = L.t / T, m = c.real, up = L.big ? 14 : 11, z0 = L.big ? dist + 27 : L.z + 4, mid = L.big ? x - (x > 0 ? 7 : -7) : L.x, zz = z0 - 8 * k      // one clean arc, up, over and nose first back in, always travelling the way it faces: across the track and toward the ball
+      if (zz > dist - 2) { m.visible = true; pos(z0 - 8, mid + L.dir * 4.5, vec); const ex = vec.x, ez = vec.z; pos(z0, mid - L.dir * 4.5, vec); const sx = vec.x, sz = vec.z; pos(zz, mid, m.position); m.position.x = sx + (ex - sx) * k; m.position.z = sz + (ez - sz) * k; m.position.y += -4.5 + 4 * k * (1 - k) * up
+        m.rotation.set(-.8 * cos(PI * k) + .1, Math.atan2(ex - sx, ez - sz), 0); m.scale.setScalar(L.big ? 3.1 : 2.7)
+        const A = m.userData.acts, a = A.roar || Object.values(A)[0]; if (a) { if (!a.isRunning()) a.reset().play(); a.time = min(k * 1.05, .99) * (a.getClip().duration - .02); m.userData.mixer.update(0) } } }
     else if (L.t < T && c.beast.material.map) { const k = L.t / T, b = c.beast, w = W; b.visible = true; pos(bz + k * 3, (L.big ? x - (x > 0 ? 8 : -8) : L.x) + L.dir * (k - .35) * 9, b.position); b.position.y += (L.big ? 0 : -5) + sin(PI * k) * (L.big ? 15 : 11.5); b.scale.set(w * -L.dir * (L.dir > 0 ? -1 : 1), w / (b.userData.r || 1.45), 1); b.center.set(.5, .5); b.material.rotation = (.55 - k * 1.25); b.material.opacity = clamp((1 - k) * 5, 0, 1) * (L.big ? 1 : clamp((L.z + k * 3 - dist - 1) / 7, 0, 1)) }      // it fades as the ball goes by, so it never hides the ball
-    if (L.t < .85 && c.burst.material.map) { const k = L.t / .85, b = c.burst, w = W * (.55 + .75 * Math.sqrt(k)); b.visible = true; pos(L.big ? dist + 27 : L.z + .5, L.x, b.position); b.position.y += .2; b.center.set(.5, .03); b.scale.set(w, w / (b.userData.r || 1.08) * (.4 + 1.1 * sin(PI * min(1, k * .8 + .12))), 1); b.material.opacity = clamp((1 - k) * (L.big ? 1.3 : 2.4), 0, 1) * (L.big ? 1 : clamp((L.z - dist - 1) / 7, 0, 1)) }
+    if (L.t < 1.1 && c.burst.material.map) { const k = L.t / 1.1, b = c.burst, w = W * (.55 + .75 * Math.sqrt(k)); b.visible = true; pos(L.big ? dist + 27 : L.z + .5, L.x, b.position); b.position.y += .2; b.center.set(.5, .03); b.scale.set(w, w / (b.userData.r || 1.08) * (.4 + 1.1 * sin(PI * min(1, k * .8 + .12))), 1); b.material.opacity = clamp((1 - k) * (L.big ? 1.3 : 2.4), 0, 1) * (L.big ? 1 : clamp((L.z - dist - 1) / 7, 0, 1)) }
     if (L.t > T) c.leap = null }
 }
 function startCart(o) {
@@ -3493,7 +3496,7 @@ function frame(now) {
     slow = raw > .025 ? slow + 1 : max(0, slow - .25)
     if (slow > 60 && quality > 1) { quality = max(1, quality * .8); renderer.setPixelRatio(quality); resize(); slow = 0 }
   }
-  const dt = min(.055, (now - last) / 1000 || 0)
+  const dt = min(.055, (now - last) / 1000 || 0) * (state === 'play' && chase ? chaseSlow() : 1)
   last = now; time += dt
   if (state === 'cart') { cartStep(dt); return }      // the 2D ride has the screen to itself; the mountain is not drawn behind it
   if (state === 'play') update(dt); else shake = max(0, shake - dt)      // a jolt still running when a run ends dies away, where it used to carry on behind the menus until the next run
@@ -3719,5 +3722,5 @@ function draw(dt) {
 choose(level); mode('home'); loadModels(); requestAnimationFrame(frame)
 window.gameRunning = true
 </script>
-<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 10:45 PM</div></body>
+<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 2:45 AM</div></body>
 </html>

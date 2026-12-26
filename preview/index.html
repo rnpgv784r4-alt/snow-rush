@@ -3083,6 +3083,12 @@ function cartCourse() {
   const hop = (a, b) => { for (let i = 1; i <= 3; i++) gems.push({ x: a.x1 + (b.x0 - a.x1) * i / 4, y: a.yb + (b.ya - a.yb) * i / 4 + 60 + 80 * sin(PI * i / 4), c: i % 3 }) }      // three crystals along the jump from one rail to the next
   const row = (x, y, n, d = 44) => { for (let i = 0; i < n; i++) gems.push({ x: x + i * d, y, c: i % 3 }) }
   const GAP = 185
+  const loopLip = r => { const cx = X, cy = Y + r; circle(r); pts = pts.slice(-130); const lp = done({ sup: 'loop', loop: true, head: false }); a.next = lp      // the loop, which the cart rides by itself, and the lip that throws it out
+    for (let i = 0; i < 6; i++) { const an = PI / 2 + 2 * PI * i / 6 + .5; gems.push({ x: cx + (r - 43) * cos(an), y: cy + (r - 43) * sin(an), c: i % 3 }) }
+    begin(X, Y); line(130); const l2 = lip(); b = done({ sup: 'posts', boost: 200, lip: l2, head: false }); lp.next = b; a = b }
+  const piece = (gap, dy, len, o) => { begin(X + gap, Y + dy); line(len); b = done(o || { sup: 'posts' }); hop(a, b); a = b }      // a length of track standing by itself
+  const fall = (gap, dy, len, o) => { const x0 = X, y0 = Y; begin(X + gap, Y + dy); line(len); b = done(o || { sup: 'posts' }); for (let i = 1; i <= 5; i++) { const t = i * .2; gems.push({ x: x0 + 500 * t, y: y0 + 44 + 720 * t - 1150 * t * t, c: i % 3 }) } a = b }      // a long drop on to whatever is below
+  const thrown = (dy, len, o) => { const x0 = X, y0 = Y; begin(X + 230, Y + dy); line(len); b = done(o || { sup: 'posts' }); for (let i = 1; i <= 3; i++) gems.push({ x: x0 + 70 * i, y: y0 + 150 - 30 * (i - 1.6) * (i - 1.6), c: i % 3 }); a = b }      // where a launch lip sets the cart down
   begin(-240, 0); line(1200); let a = done({ sup: 'cap', strip: false }), b                                   // the start: a run of stone pillar tops
   begin(X + GAP, -20); line(260); b = done({ sup: 'rock', img: 'rock-s', solid: true }); hop(a, b); row(b.x0 + 86, -20 + 50, 3); a = b
   begin(X + GAP, 10); line(190); ease(460, -680); const l1 = lip(); b = done({ sup: 'lattice', boost: 200, lip: l1 }); hop(a, b); row(b.x0 + 350, -190, 1); row(b.x0 + 420, -330, 1); row(b.x0 + 490, -470, 1); row(b.x0 + 700, -670 + 54, 3, 50); a = b      // the tall trestle
@@ -3090,12 +3096,21 @@ function cartCourse() {
   begin(X + GAP, Y + 10); line(80); const hx = X; humps(660, 50, 3); line(200); b = done({ sup: 'posts' }); hop(a, b); for (let i = 0; i < 3; i++) gems.push({ x: hx + 110 + 220 * i, y: Y + 50 + 62, c: i }); a = b      // the humped track
   begin(X + GAP, Y - 10); line(460); b = done({ sup: 'rock', img: 'rock-l', solid: true }); hop(a, b); row(b.x0 + 160, Y + 50, 4); a = b
   begin(X + GAP, Y + 10); line(140); ease(400, -430); line(70); b = done({ sup: 'posts' }); hop(a, b); row(b.x0 + 270, Y + 430 - 110, 1); row(b.x0 + 340, Y + 430 - 215, 1); row(b.x0 + 410, Y + 430 - 320, 1); a = b      // downhill …
-  { const cx = X, cy = Y + 105; circle(105); pts = pts.slice(-130); const lp = done({ sup: 'loop', loop: true, head: false }); a.next = lp      // … into the loop, which the cart rides by itself
-    for (let i = 0; i < 6; i++) { const an = PI / 2 + 2 * PI * i / 6 + .5; gems.push({ x: cx + 62 * cos(an), y: cy + 62 * sin(an), c: i % 3 }) }
-    begin(X, Y); line(130); const l2 = lip(); b = done({ sup: 'posts', boost: 200, lip: l2, head: false }); lp.next = b; a = b }
+  loopLip(105)
   begin(X + 190, Y - 80); line(560); b = done({ sup: 'rock', img: 'rock-m', solid: true }); for (let i = 1; i <= 3; i++) gems.push({ x: a.x1 + 70 * i, y: a.yb + 150 - 30 * (i - 1.6) * (i - 1.6), c: i % 3 }); a = b
   for (const dy of [14, 34, 6, 30, 12]) { const y0 = Y; begin(X + 165, a.sup === 'cap' ? y0 - a.dy + dy : y0 + dy); line(240); b = done({ sup: 'cap', strip: false, solid: true, dy }); hop(a, b); a = b }      // five pillar tops in a row
-  begin(X + GAP, Y - 10); line(110); ease(360, -520); ease(360, 520); line(620); b = done({ sup: 'posts' }); hop(a, b); row(b.x0 + 426, Y - 520 + 50, 3); row(b.x0 + 920, Y + 50, 5)      // the deep dip, and the run to the buffer
+  begin(X + GAP, Y - 10); line(110); ease(360, -520); ease(360, 520); line(240); b = done({ sup: 'posts' }); hop(a, b); row(b.x0 + 426, Y - 520 + 50, 3); a = b      // the deep dip
+  // the second half: short lengths of track with barely time to tap again, long falls, a taller trestle and a bigger loop
+  for (let i = 0; i < 4; i++) piece(i ? GAP : 110, -50, 380)
+  fall(300, -520, 680, { sup: 'rock', img: 'rock-l', solid: true })
+  { begin(X + GAP, Y + 10); line(160); ease(520, -840); const l3 = lip(); b = done({ sup: 'lattice', boost: 200, lip: l3 }); hop(a, b); for (let i = 0; i < 5; i++) row(b.x0 + 330 + 62 * i, b.ya - 130 - 150 * i, 1); a = b; thrown(-110, 520) }
+  piece(GAP, 20, 380); piece(GAP, 20, 380)
+  for (const dy of [10, 30, 0]) piece(165, dy - (a.sup === 'cap' ? a.dy : 0), 240, { sup: 'cap', strip: false, solid: true, dy })
+  { begin(X + GAP, Y - a.dy); line(80); const hx = X; humps(880, 60, 4); line(200); b = done({ sup: 'posts' }); hop(a, b); for (let i = 0; i < 4; i++) gems.push({ x: hx + 110 + 220 * i, y: Y + 60 + 62, c: i % 3 }); a = b }
+  fall(300, -600, 520); piece(GAP, 30, 380); piece(GAP, 30, 380)
+  { begin(X + GAP, Y + 10); line(140); ease(420, -480); line(70); b = done({ sup: 'posts' }); hop(a, b); for (let i = 0; i < 4; i++) row(b.x0 + 240 + 70 * i, b.ya - 90 - 110 * i, 1); a = b; loopLip(140); thrown(-110, 520) }
+  piece(GAP, 0, 380)
+  begin(X + GAP, Y - 10); line(110); ease(360, -520); ease(360, 520); line(620); b = done({ sup: 'posts' }); hop(a, b); row(b.x0 + 426, Y - 520 + 50, 3); row(b.x0 + 920, Y + 50, 5)      // one more deep dip, and the run to the buffer
   return { rails, gems, endX: X - 150, last: b }
 }
 const cartP = { x: 0, y: 0, a: 0, k: 0 }
@@ -3156,7 +3171,7 @@ function cartRetry() {      // one more try: back on the rails at the start of t
   c.wob = c.wobV = c.bx = c.bxv = c.byv = 0; c.by = 30; c.camY = c.h; c.hold = .9; c.buf = 0; c.again = c.t; flashScreen('#ffffff', .35); tell('ONE MORE TRY!', 1.3)
 }
 function exitCart() {
-  const c = cartRun, win = c.end.win, bonus = c.got * 1000 + (win ? 20000 : 0); cartRun = null; cartCv.hidden = true
+  const c = cartRun, win = c.end.win, bonus = c.got * 500 + (win ? 20000 : 0); cartRun = null; cartCv.hidden = true
   if (bonus) { score += bonus; feed(win ? 'MINE CART RIDE' : 'MINE CART', bonus) }
   dist = tunnel.z1 + 2; x = -4; v = 0; air = .3; vz = 12; speed = 32; side = 0; state = 'play'; shake = .5; flashScreen('#ffffff', .5); sfx.whoosh?.()
   tell(win ? 'TOSSED OUT!  +' + bonus.toLocaleString() : bonus ? 'THROWN CLEAR!  +' + bonus.toLocaleString() : 'THROWN CLEAR!', 1.8)
@@ -3193,7 +3208,7 @@ function cartDraw() {
       for (let wx = Math.ceil((r.x0 + 30) / 176) * 176; wx < r.x1 - 24; wx += 176) { if (!seen(wx - 60, wx + 60)) continue; const y = railY(r, wx), sl = (railY(r, wx + 8) - railY(r, wx - 8)) / 16, n = Math.round(wx / 176)
         post(wx, y - 34); if (br && abs(sl) < .45) { g.save(); g.translate(sx(wx), sy(y - 24)); g.rotate(-Math.atan(sl)); g.drawImage(br, -46 * U, 0, 92 * U, 58 * U); g.restore() }
         if (n % 3 === 0) torch(wx + 26, y - 118) } }
-    else if (r.sup === 'loop') { post(r.x0 + 105, r.ya - 30); post(r.x0 + 30, r.ya + 20); post(r.x1 - 30, r.ya + 20) } }
+    else if (r.sup === 'loop') { post((r.x0 + r.x1) / 2, r.ya - 30); post(r.x0 + 30, r.ya + 20); post(r.x1 - 30, r.ya + 20) } }
   // the rails themselves: the painted strip, bent to follow every curve
   const rail = art('rail'), lipIm = art('lip')
   for (const r of c.rails) { if (!r.strip || !seen(r.x0, r.x1)) continue; const p = r.p, sEnd = r.lip && lipIm ? railS(r, r.lip.x) : 1e9
@@ -3460,5 +3475,5 @@ function draw(dt) {
 choose(level); mode('home'); loadModels(); requestAnimationFrame(frame)
 window.gameRunning = true
 </script>
-<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 10:25</div></body>
+<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 10:50</div></body>
 </html>

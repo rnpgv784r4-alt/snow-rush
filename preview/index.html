@@ -2208,7 +2208,7 @@ function hud() {
   $('scorelab').textContent = 'SCORE'; $('score').textContent = score.toLocaleString()
   $('combo').textContent = combo > 1 ? '×' + combo + ' COMBO' : ''
   $('progtext').textContent = C.n + '  ' + min(C.len, floor(dist)) + ' / ' + C.len + ' M'
-  $('place').textContent = pipe ? ordinal(place) + ' OF ' + (rivals.length + 1) : C.aval ? floor(speed * 3.6) + ' KM/H' + (dist - av < 25 ? ' · KEEP MOVING!' : '') : C.chase ? 'AVALANCHE ' + max(0, floor(dist - av)) + ' M' : ''
+  $('place').textContent = pipe ? ordinal(place) + ' OF ' + (rivals.length + 1) : C.aval ? floor(speed * 3.6) + ' KM/H' + (dist - av < 25 ? ' · KEEP MOVING!' : '') : pit && !pit.roof && pit.on && dist < pit.z1 ? (pit.tries > 1 ? pit.tries + ' RETRIES' : pit.tries ? '1 RETRY' : 'LAST TRY') : C.chase ? 'AVALANCHE ' + max(0, floor(dist - av)) + ' M' : ''
   $('place').style.color = threat > .4 ? '#ff5a6a' : '#fff'
   $('fill').style.width = clamp(bowl && bosses[1] && bosses[1].on ? 1 - bosses[1].hp / 4 : dist / (bowl ? bowl.z0 : C.len), 0, 1) * 100 + '%'      // in the bowl the bar is Santa's health, running out
   // the size bar fills toward the next thing the ball can flatten
@@ -3455,10 +3455,10 @@ function layRoofs() {
 }
 function layRidge(C) {
   const ROW = 7.2, n = 36, z0 = C.len - 392, cells = [], LANE = 5.35; let lane = 1, hold = 5, old = 1, both = 0
-  for (let i = 0; i < n; i++) { if (--hold < 0) { old = lane; lane = lane === 1 ? (rnd(i * 3.3) < .5 ? 0 : 2) : 1; hold = (lane === 1 ? 2 : 4) + (rnd(i * 7.7) * 2 | 0); both = 2 }
+  for (let i = 0; i < n; i++) { if (--hold < 0) { old = lane; lane = lane === 1 ? (rnd(i * 3.3) < .5 ? 0 : 2) : 1; hold = (lane === 1 ? 2 : 4) + (rnd(i * 7.7) * 2 | 0); both = 3 }
     for (let l = 0; l < 3; l++) { const safe = i < 2 || i > n - 2 || l === lane || (both > 0 && l === old), x = (l - 1) * LANE; cells.push({ i, l, z0: z0 + i * ROW, z1: z0 + (i + 1) * ROW, x0: x - LANE / 2, x1: x + LANE / 2, x, safe, gone: !safe && rnd(i * 9.1 + l * 3) < .34, t: 0, st: 0, lead: 1.25 + rnd(i * 4.3 + l) * .5, spin: rnd(i * 2.9 + l) - .5 }) } both-- }
   const z1 = Math.round(z0 + n * ROW); for (let q = z0 - 46; q < z1 + 40; q++) { kap[q] = 0; rid[q] = 0; gr[q] = .1 }
-  return { roof: false, z0, z1, cells, obs: [], boards: [], W: 24, D: 40, y: 0, fall: 0, falls: 0, on: 0, last: null, off: 0 }
+  return { roof: false, z0, z1, cells, obs: [], boards: [], W: 24, D: 40, y: 0, fall: 0, falls: 0, on: 0, last: null, off: 0, tries: 2 }
 }
 function kitGeo(parts) {      // solid shapes that each take their own patch of one picture: [geometry, patch, repeats round]
   const PATCH = { tank: [0, 0, 256, 256], roof: [256, 0, 256, 126], front: [2, 258, 252, 216], side: [258, 258, 176, 216], fan: [256, 128, 128, 128], snow: [392, 136, 48, 48], steel: [456, 136, 48, 48] }, P = [], Nn = [], U = []
@@ -3528,6 +3528,12 @@ function pitStep(dt, rb) {
     if (c.st === 0 && (c.safe ? d < -9 : d < speed * c.lead)) { c.st = 1; c.t = 0 }
     else if (c.st === 1) { c.t += dt; if (c.safe || d < speed * (c.lead - .62)) { c.st = 2; c.t = 0; if (d > -2 && (w.crk || 0) < clock) { w.crk = clock + .12; burst('lowpass', 420, 1, .3, .22); thump(55, .3, .2); shake = max(shake, .14); if (random() < .5) { vec.copy(c.p); cloud(vec, 4, 3, 3, 1.8) } } } }
     else if (c.st === 2) c.t += dt }
+  if (w.fall && !w.roof) { w.fall += dt; w.y = -24 * w.fall * w.fall; speed *= exp(-dt * 1.6); v *= exp(-dt * 2); x += (sign(x) || 1) * 9 * dt * (w.y < -2.5 ? 1 : 0); if (dist > w.z1 - 4) speed = 0      // down with the slab: past the broken spine and into the dark
+    if (w.fall < 1.25) return
+    w.fall = w.y = 0; w.falls++; v = 0; side = 0; combo = 0; camY = null; w.last = null; flashScreen('#ffffff', .6); pulse = 1
+    if (w.tries > 0) { w.tries--; const c = w.cells.filter(q => q.safe && q.z0 <= w.fz - 21).pop() || w.cells[1]; for (const q of w.cells) if (q.z1 > c.z0 - 9 && q.st !== 9) { q.st = 0; q.t = 0 }
+      dist = c.z0 + 1; x = c.x; speed = 22; air = 1; vz = 0; airTime = airMax = 0; cliffJump = false; sfx.whoosh(); tell(w.tries ? 'TRY AGAIN!  ' + w.tries + ' RETRY LEFT' : 'LAST TRY!', 1.3) }      // back on the last sound slab, with the ridge ahead still standing
+    else { w.off = 1; dist = w.z1 + 3; x = 0; s = max(.5, s * .65); speed = 24; air = 6; vz = 0; airTime = airMax = 0; cliffJump = false; shake = .5; sfx.bonk(); tell('THROWN CLEAR!', 1.5) } return }
   if (w.fall) { w.fall += dt; w.y = -26 * w.fall * w.fall
     if (w.fall > .5) { const next = w.cells.filter(c => (w.roof || c.safe) && c.z1 > dist + 3).sort((a, b) => a.z0 - b.z0)[0]; w.fall = 0; w.falls++; air = .01; vz = w.roof ? 13 : 9; airTime = airMax = 0; cliffJump = false; s = max(.3, s * .72); speed *= .78; combo = 0; shake = max(shake, .55); flashScreen('#ff465a', .35); sfx.bonk(); sfx.melt(); tell(w.roof ? 'OFF THE ROOF!' : 'INTO THE GAP!', 1); pos(dist, x, vec).y -= 1; cloud(vec, 22, 5, 7, 2.6)
       if (next) x += ((w.roof ? clamp(x, next.x0 + 1.5, next.x1 - 1.5) : next.x) - x) * .85; v = 0 } return }      // it bounces back up, smaller, toward the next piece still standing
@@ -3539,14 +3545,15 @@ function pitStep(dt, rb) {
   if (dist < w.z0) return
   const leave = () => { w.off = 1; w.last = null; air = .01; vz = w.roof ? 15 : 9; airTime = airMax = 0; cliffJump = false; const clean = !w.falls, gain = clean ? 12000 : 4000; score += gain; feed(w.roof ? clean ? 'PERFECT ROOFTOP RUN' : 'ROOFTOP RUN' : clean ? 'NEVER PUT A FOOT WRONG' : 'OFF THE RIDGE ALIVE', gain); if (!w.roof || clean) tell(clean ? 'FLAWLESS!' : 'MADE IT!', 1.4); sfx.whoosh(); shake = max(shake, .4) }
   if (w.off || air > 0) return
-  const m = w.roof ? .5 + min(rb, 3) * .22 : .45, c = w.cells.find(q => dist >= q.z0 - .5 && dist <= q.z1 + (w.roof ? 0 : .2) && x > q.x0 - m && x < q.x1 + m && (w.roof || q.st < 2 || (q.st === 2 && q.t < .08))), end = w.cells[w.cells.length - 1].z1
+  const m = w.roof ? .5 + min(rb, 3) * .22 : .45, c = w.cells.find(q => dist >= q.z0 - .5 && dist <= q.z1 + (w.roof ? 0 : .2) && x > q.x0 - m && x < q.x1 + m && (w.roof || q.st < 2 || (q.st === 2 && q.t < .03))), end = w.cells[w.cells.length - 1].z1
   if (dist > end - .2) { leave(); return }
   if (c) { if (c !== w.last) { if (w.roof) { thump(80, .4, .12); sfx.land() } else if (!w.last || w.last.i !== c.i) burst('bandpass', 700 + random() * 300, 2, .12, .05) } w.last = c; return }
   if (w.roof && w.last && dist > w.last.z1) { const T = (w.last.z1 + 13 + 5 - dist) / max(18, speed); w.last = null; air = .01; vz = max(5, 11 * T - speed * .06 * .6); airTime = airMax = 0; cliffJump = false; sfx.whoosh(); puff(8, 2, 1.2); return }      // off the end of a roof: a leap to the next one, if it is under you when you come down
-  w.last = null; w.fall = .01; sfx.whoosh()
+  w.last = null; w.fall = .01; w.fz = dist; sfx.whoosh(); if (!w.roof) { tell('INTO THE CHASM!', 1.2); sfx.scream?.(); thump(45, .6, .5) }
 }
 function pitDraw(dt) {
   const w = pit; if (!pitGroup) return; const near = dist > w.z0 - 340 && dist < w.z1 + 60; pitGroup.visible = near; if (!near) return
+  if (w.fall && !w.roof) shadow.position.y -= 900
   for (const o of w.obs) { if (o.fan) o.fan.rotation.z = time * 9
     if (o.t === undefined) o.m.visible = !(o.z < dist - 2.5 && abs(o.x - x) < 5.5)      // whatever has just been passed is kept out of the camera's way
     if (o.t !== undefined && o.t < 3) { const t = o.t; if (o.k === 'tower') { const a = o.sd; vec.set(-cos(headingAt(o.z)) * a, 0, sin(headingAt(o.z)) * a).applyAxisAngle(UP, -o.m.rotation.y); o.tank.position.set(vec.x * 11 * t, 3.4 + 9 * t - 15 * t * t, vec.z * 11 * t); o.tank.rotation.x = t * 3.4; o.tank.rotation.z = -a * t * 2 } else { o.m.position.y -= dt * (18 * t - 7); o.m.rotation.x += dt * 5; o.m.position.x += -cos(headingAt(o.z)) * o.sd * dt * 9; o.m.position.z += sin(headingAt(o.z)) * o.sd * dt * 9 } if (t > 2.5) o.m.visible = false } }      // the tank flies off its legs and goes over the side
@@ -3758,66 +3765,78 @@ function coastCourse() {
   const over = (up, n, k = 0) => { for (let i = 0; i < n; i++) stars.push({ x: X - (n - i) * 70 - k, y: Y + up }) }
   const jump = boost => { const x0 = X, y0 = Y; line(292); for (let i = 1; i <= 12; i++) { const t = i / 12; put(x0 + 292 + 110 * t, y0 + 47 * t * t) } a = done({ snap: { x: x0, y: y0 }, boost }); const v = 880, vx = v * .76, vy = v * .65 + boost, T = 2 * vy / CG; for (let i = 1; i <= 5; i++) { const t = T * i / 6; stars.push({ x: X + vx * t, y: Y + vy * t - CG / 2 * t * t + 62 }) } }      // the torn-off end of a rail, curling up; stars mark the arc the car flies
   const loop = R => { line(60); a = done({}); const cx = X, cy = Y + R; begin(X, Y); for (let i = 1; i <= 96; i++) { const q = 2 * PI * i / 96; put(cx + R * sin(q), cy - R * cos(q)) } const lp = done({ loop: true, cx, cy, R, noCp: 1 }); a.next = lp; for (let i = 0; i < 12; i++) { const q = 2 * PI * (i + .5) / 12; stars.push({ x: cx + (R - 62) * sin(q), y: cy - (R - 62) * cos(q) }) } begin(cx, cy - R); return lp }
-  begin(-500, 0); line(900); ease(900, 620); line(120); ease(1100, -760); humps(1300, 170, 2); line(200); over(62, 4, 200); jump(330)      // up the lift hill, down the big drop, over two camelbacks, and the first gap: an easy one, on to the level
-  begin(X + 330, Y - 90); line(1500); ease(900, -320); jump(420)
-  begin(X + 340, Y - 60); ease(1700, -620); humps(700, 120, 1); jump(420)      // on to a downhill: nose down
-  begin(X + 340, Y - 260); line(420); ease(1500, 460); line(200); ease(900, -560); { const lp = loop(330); line(500); jump(480); lp.next = a }      // on to a rise, then a drop into the loop
-  begin(X + 340, Y - 120); line(300); ease(1500, -760); line(300); jump(520)
-  begin(X + 420, Y - 40); line(1250); jump(560)      // two in a row
-  begin(X + 420, Y - 300); ease(1700, -700); { const lp = loop(300); line(300); ease(900, 420); line(160); ease(1000, -640); jump(960); lp.next = a }      // the great leap: time to turn right over
-  begin(X + 640, Y - 420); ease(2300, -620); line(700); ease(700, 200); jump(520)
-  begin(X + 340, Y - 140); line(1500); ease(1100, 300); line(900); const last = done({}); return { rails, stars, last, endX: X - 500 }
+  // each hill is a drop and a climb. Speed is made on the way down and spent on the way up, so the whole line runs gently downhill
+  const hill = (down, dy, up, uy) => { const x0 = X; ease(down, -dy); for (let i = 0; i < 3; i++) stars.push({ x: X - 90 + i * 90, y: Y + 62 }); ease(up, uy); const v = 1080, sl = uy / up * 1.35, vx = v / Math.hypot(1, sl), vy = vx * sl; if (uy > 150) for (let i = 1; i <= 3; i++) { const t = i * .13; stars.push({ x: X - up * .3 + vx * t, y: Y - uy * .2 + vy * t - CG / 2 * t * t + 95 }) } }
+  begin(-500, 0); line(820); hill(760, 430, 520, 210); hill(640, 330, 500, 220); hill(700, 380, 520, 230); ease(620, -260); line(120); jump(330)
+  begin(X + 520, Y - 60); ease(900, -430); ease(480, 220); hill(660, 360, 500, 250); hill(620, 330, 520, 240); ease(640, -300); line(100); jump(360)
+  begin(X + 640, Y - 120); ease(980, -470); { const lp = loop(330); line(260); hill(700, 340, 520, 250); hill(640, 350, 500, 250); ease(600, -260); line(100); jump(380); lp.next = a }
+  begin(X + 700, Y - 140); ease(1000, -500); hill(640, 90, 460, 260); hill(560, 330, 460, 250); hill(560, 330, 460, 250); hill(700, 420, 540, 260); ease(620, -280); line(80); jump(400)
+  begin(X + 720, Y - 150); ease(700, -300); line(60); jump(420)
+  begin(X + 760, Y - 220); ease(1050, -560); { const lp = loop(300); line(220); hill(760, 420, 560, 300); hill(700, 400, 520, 280); ease(700, -360); line(80); jump(620); lp.next = a }
+  begin(X + 1050, Y - 380); ease(1200, -640); hill(620, 60, 480, 250); hill(680, 400, 520, 260); hill(620, 340, 500, 240); ease(700, -320); line(80); jump(420)
+  begin(X + 700, Y - 150); ease(950, -430); ease(700, 160); line(1500); const last = done({}); return { rails, stars, last, endX: X - 500 }
 }
 function startCoast() {
   const C = coastCourse(), dpr = min(2, devicePixelRatio || 1); cartCv.width = innerWidth * dpr; cartCv.height = innerHeight * dpr; cartCv.hidden = false; coastLoad(); cartArt.ball ||= Object.assign(new Image(), { src: 'cart-ball.png' })
-  cartRun = { coast: true, rails: C.rails, stars: C.stars, last: C.last, endX: C.endX, rail: C.rails[0], cp: C.rails[0], s: 330, X: -170, h: 0, v: 700, vx: 0, vy: 0, a: 0, w: 0, turn: 0, base: 0, bob: 0, bobV: 0, zm: 1420, camY: 0, shk: 4, spin: 0, roll: 0, t: 0, airT: 0, jumps: 0, got: 0, pts: 0, chain: 0, pop: -9, word: '', lives: 2, hold: 0, clk: 0, end: null, finger: null, fx: [], sky: false, fire: [], fireT: .6, lean: 0, spd: 700 }
+  cartRun = { coast: true, wave: -1700, waveV: 0, air: 0, flips: 0, rot: 0, goal: 0, dive: 0, anchor: null, shown: 0, hops: 0, dives: 0, rails: C.rails, stars: C.stars, last: C.last, endX: C.endX, rail: C.rails[0], cp: C.rails[0], s: 330, X: -170, h: 0, v: 760, vx: 0, vy: 0, a: 0, w: 0, turn: 0, base: 0, bob: 0, bobV: 0, zm: 1420, camY: 0, shk: 4, spin: 0, roll: 0, t: 0, airT: 0, jumps: 0, got: 0, pts: 0, chain: 0, pop: -9, word: '', lives: 2, hold: 0, clk: 0, end: null, finger: null, fx: [], sky: false, fire: [], fireT: .6, lean: 0, spd: 700 }
   state = 'cart'; side = 0; sfx.whoosh(); thump(60, .7, .35); tell('RUNAWAY COASTER!', 2)
 }
 const turnOff = q => Math.atan2(sin(q), cos(q))
 function coastBang(c, x, y, sc, near) { if (c.fire.length < 7) c.fire.push({ x, y, sc, near, t: 0, a: random() * 6 }) }
-function coastUnder(c) { let best = null; for (const r of c.rails) { if (r.loop) continue; const X = c.X + clamp(c.vx * .22, 0, 300); if (X < r.x0 || X > r.x1) continue; const y = railY(r, X); if (y < c.h + 60 && (!best || y > best.y)) best = { r, y, a: railAt(r, railS(r, X)).a } } return best }      // the rail the car is about to meet
+function coastSwipe() {      // on the rails it is a jump; in the air it is a flip, and another flick adds another
+  const c = cartRun; if (!c || c.end || c.hold > 0) return
+  if (c.rail) { if (c.rail.loop) return; const P = railAt(c.rail, c.s); c.vx = c.v * cos(P.a); c.vy = c.v * sin(P.a) + 640; c.hops++; coastLift(c); sfx.swish?.(); coastSparks(c, 10, 0); return }
+  if (c.goal - c.rot < PI * 1.2) { c.goal += 2 * PI; c.shown = 3; sfx.swish?.(); burst('bandpass', 700 + 200 * c.flips, 4, .35, .2, 0, 1100) }
+}
+function coastLift(c) { c.rail = null; c.airT = 0; c.rot = c.goal = 0; c.flips = 0; c.h0 = c.h }
 function coastStep(dt) {
   const c = cartRun; c.t += dt; notice = max(0, notice - dt); if (notice <= 0 && $('info').firstChild) $('info').textContent = ''
-  if (c.end) { c.end.t += dt; if (c.end.t > (c.end.win ? 1.7 : 1.2)) { if (!c.end.win && c.lives > 0) coastRetry(); else return exitCart() } }
-  const lose = c.end && !c.end.win; c.lean = c.end ? 0 : c.finger != null ? (c.finger < .5 ? -1 : 1) : skyKeys.r - skyKeys.l
+  if (c.end) { c.end.t += dt; if (c.end.t > (c.end.win ? 1.7 : 1.1)) { if (!c.end.win && c.lives > 0) coastRetry(); else return exitCart() } }
+  const lose = c.end && !c.end.win, dive = !c.end && c.hold <= 0 && c.finger != null; if (dive && !c.dive) { c.dives++; burst('bandpass', 260, 2, .16, .08) } c.dive = dive ? 1 : 0
   if (c.hold > 0) c.hold -= dt
-  else if (c.rail) { let r = c.rail, P = railAt(r, c.s); const prog = clamp(c.X / c.endX, 0, 1), base = 790 + 210 * prog      // on the rails it is a coaster: downhill it runs away, and leaning with the slope builds more speed still
-    c.v += (-760 * sin(P.a) + (base - c.v) * .75 + (r.loop ? 260 : 0) + (c.lean && sin(P.a) * c.lean < -.12 ? 260 : 0)) * dt; c.v = clamp(c.v, r.loop ? 820 : 560, 1220); if (c.end) c.v = max(200, c.v * exp(-dt * 1.2)); c.s += c.v * dt; c.spin += c.v * dt / 20
+  else if (c.rail) { let r = c.rail, P = railAt(r, c.s); const sl = sin(P.a)      // heavy while diving: a downhill pulls much harder, and an uphill drags much harder too
+    c.v += (-sl * (dive ? 3300 : 1350) - .00026 * c.v * c.v + (r.loop ? 1500 : 0)) * dt; c.v = clamp(c.v, r.loop ? 860 : 330, 1560); if (c.end) c.v = max(200, c.v * exp(-dt * 1.2)); c.s += c.v * dt; c.spin += c.v * dt / 20
     if (c.s >= r.len && r.next) { c.s -= r.len; r = c.rail = r.next }
-    P = railAt(r, c.s); c.X = P.x; c.h = P.y; c.a = P.a; if (!r.noCp) c.cp = r; c.bobV -= P.k * c.v * c.v * .012 * dt
-    if (c.s >= r.len && !c.end) { c.vx = c.v * cos(P.a); c.vy = c.v * sin(P.a) + (r.boost || 0); c.rail = null; c.w = [-.2, .7, .7, .9, -1.5, 1, 1.5, 1][c.jumps % 8]; c.touch = 0; c.turn = 0;      // the torn rail kicks the car as it leaves, and it keeps tumbling until you lean
-      c.airT = 0; c.jumps++; c.h0 = c.h; sfx.whoosh(); c.shk = 9; burst('bandpass', 2600, 3, .3, .2); coastSparks(c, 14, 1) }
-    c.clk -= c.v * dt; if (c.clk < 0) { c.clk = 150; burst('highpass', 2300, 1, .05, .03); thump(70, .07, .04) } if (c.v > 960 && c.fx.length < 50) coastSparks(c, 1, 0) }
-  else { c.airT += dt; const h0 = c.h, X0 = c.X, a0 = c.a; c.vy -= CG * dt; c.X += c.vx * dt; c.h += c.vy * dt; c.spin += dt * 26
-    c.w += (-c.lean * 19 - c.w * (c.lean ? 2.6 : c.touch ? 5 : .35)) * dt; if (c.lean) c.touch = 1; else if (c.touch && !lose) { const u = coastUnder(c), o = u ? turnOff(c.a - u.a) : 0; if (abs(o) < .4) c.w -= o * 7 * dt }      // a light hand: let go when it is nearly lined up and it finishes the job
-    if (!lose) c.w = clamp(c.w, -6.4, 6.4); else c.w += 8 * dt; c.a += c.w * dt; c.turn += c.a - a0      // leaning tips the nose; let go and it settles
-    let low = 1e9; for (const r of c.rails) { if (r.x1 < c.X - 700 || r.x0 > c.X + 900) continue; low = min(low, r.ya, r.yb); if (lose || r.loop || c.X < r.x0 - 6 || c.X > r.x1) continue
-      const y1 = railY(r, c.X), y0 = railY(r, X0); if (h0 >= y0 - 24 && c.h <= y1 && c.vy <= 60) { coastLand(c, r, y1); break } }
-    if (!c.end && !c.rail && c.h < low - 700) coastCrash(c) }
-  if (c.hold <= 0 && !c.end) { const gx = c.X - sin(c.a) * 62, gy = c.h + cos(c.a) * 62; for (const q of c.stars) if (!q.got && abs(q.x - gx) < 74 && abs(q.y - gy) < 84) { q.got = 1; c.got++; sfx.coin?.(); coastSparks(c, 2, 1) } }
+    P = railAt(r, c.s); c.X = P.x; c.h = P.y; c.a = P.a; if (!r.noCp) c.cp = r; c.bobV -= clamp(P.k * c.v * c.v * .012, -60, 60) * dt * 8
+    if (c.s >= r.len && !c.end) { c.vx = c.v * cos(P.a); c.vy = c.v * sin(P.a) * .8 + (r.boost || 0); c.jumps++; coastLift(c); c.a = P.a; sfx.whoosh(); c.shk = 9; burst('bandpass', 2600, 3, .3, .2); coastSparks(c, 14, 1) }
+    else if (!r.loop && !dive && !c.end && P.k < 0 && -P.k * c.v * c.v > CG * cos(P.a) * .82 && c.v > 620) { c.vx = c.v * cos(P.a); c.vy = c.v * sin(P.a) + 40; coastLift(c); sfx.whoosh(); coastSparks(c, 6, 0) }      // light and fast over a crest: it flies
+    c.clk -= c.v * dt; if (c.clk < 0) { c.clk = 150; burst('highpass', 2300, 1, .05, .03); thump(70, .07, .04) } if ((c.v > 1050 || (dive && sl < -.1)) && c.fx.length < 50 && random() < dt * 70) coastSparks(c, 1, 0) }
+  else { c.airT += dt; const h0 = c.h, X0 = c.X; c.vy -= (dive ? 4600 : CG) * dt; c.vy = max(c.vy, -1900); c.X += c.vx * dt; c.h += c.vy * dt; c.spin += dt * 26
+    if (lose) c.a += c.w * dt; else { const nose = Math.atan2(c.vy, c.vx); c.base += (clamp(nose, -1, .8) - c.base) * (1 - exp(-dt * (dive ? 14 : 8))); if (c.rot < c.goal) { const b = floor(c.rot / (2 * PI) + 1e-6); c.rot = min(c.goal, c.rot + dt * 2 * PI / .4); if (floor(c.rot / (2 * PI) + 1e-6) > b) { c.flips++; sfx.click() } } c.a = c.base + c.rot }      // the nose follows the flight by itself; a flip is one clean turn laid on top
+    let low = 1e9; for (const r of c.rails) { if (r.x1 < c.X - 900 || r.x0 > c.X + 1300) continue; low = min(low, r.ya, r.yb); if (lose || r.loop || c.airT < .05 || c.X < r.x0 - 6 || c.X > r.x1) continue
+      const y1 = railY(r, c.X), y0 = railY(r, X0); if (h0 >= y0 - 34 && c.h <= y1 && c.vy <= c.vx * 1.1) { coastLand(c, r, y1); break } }
+    if (!c.end && !c.rail && c.h < low - 620) coastCrash(c, 'MISSED THE TRACK!') }
+  if (c.rail) c.base = c.a
+  // the line is coming down behind: it never lets the car get comfortably clear, and it catches one that dawdles
+  if (!c.end && c.hold <= 0) { const prog = clamp(c.X / c.endX, 0, 1); c.waveV = 800 + 130 * prog; c.wave = max(c.wave + c.waveV * dt, c.X - 1500); const gap = c.X - c.wave; if (gap < 520) { c.shk = max(c.shk, 5 * (1 - gap / 520)); if ((c.rum -= dt) < 0 || c.rum === undefined || isNaN(c.rum)) { c.rum = .22; thump(40 + random() * 14, .4, .2) } } if (random() < dt * 16) coastRubble(c); if (gap < 70) coastCrash(c, 'THE TRACK CAUGHT YOU!') }
+  if (c.hold <= 0 && !c.end) { const gx = c.X, gy = c.h + 58; for (const q of c.stars) if (!q.got && abs(q.x - gx) < 88 && abs(q.y - gy) < 96) { q.got = 1; c.got++; sfx.coin?.(); coastSparks(c, 2, 1) } }
   if (!c.end && c.rail === c.last && c.X >= c.endX) { c.end = { win: true, t: 0 }; tell('WHAT A RIDE!', 1.6); sfx.boom?.(); c.shk = 10; for (let i = 0; i < 4; i++) coastBang(c, c.X + (i - 1) * 260, c.h + 420 + (i % 2) * 220, 1.5, 1) }
-  c.bobV += (-c.bob * 240 - c.bobV * 11) * dt; c.bob = clamp(c.bob + c.bobV * dt, -16, 14); c.roll += (c.rail ? c.v * .0012 : c.w * .4) * dt * 3
-  const spd = c.spd = c.hold > 0 ? 0 : c.rail ? c.v : Math.hypot(c.vx, c.vy), want = c.rail ? (c.rail.loop ? 1900 : 1420 + 300 * clamp((spd - 760) / 400, 0, 1)) : 2150; c.zm += (want - c.zm) * (1 - exp(-dt * (c.rail ? 1.7 : 3)))
-  if (!lose) { const u = c.rail ? null : coastUnder(c), look = c.rail ? (c.rail.loop ? c.rail.cy - 60 : c.h) : u ? c.h * .5 + u.y * .5 + 60 : c.h + clamp(c.vy * .2, -240, 60); c.camY += (look - c.camY) * (1 - exp(-dt * 4.5)) } c.shk *= exp(-dt * 8)
-  if (!lose) for (const r of c.rails) if (!r.gone && r !== c.rail && r.x1 < c.X - 160 && !(r.next && (r.next === c.rail || r.next.next === c.rail))) r.gone = c.t
-  c.fireT -= dt; if (c.fireT < 0) { c.fireT = .7 + random() * 1.1; coastBang(c, random(), .08 + random() * .26, .6 + random() * .5, 0) }
+  c.bobV += (-c.bob * 240 - c.bobV * 11) * dt; c.bob = clamp(c.bob + c.bobV * dt, -16, 14); c.roll += (c.rail ? c.v * .0012 : 1.2) * dt * 3
+  const spd = c.spd = c.hold > 0 ? 0 : c.rail ? c.v : Math.hypot(c.vx, c.vy), want = c.rail && c.rail.loop ? 1950 : 1650 + 520 * clamp((spd - 700) / 700, 0, 1) + (c.rail ? 0 : 120); c.zm += (want - c.zm) * (1 - exp(-dt * 1.8))
+  if (!lose) { const ahead = c.rail || c.hold > 0 ? c.h - 40 : max(c.h - 330, coastFloor(c)); c.camY += ((c.rail && c.rail.loop ? c.rail.cy - 60 : c.h * .55 + ahead * .45) - c.camY) * (1 - exp(-dt * 6)) } c.shk *= exp(-dt * 8)
+  $('speed').textContent = Math.round(spd * .115); $('speedlab').textContent = c.dive ? 'DIVING' : c.rail ? 'KM/H' : 'FLYING'
+  c.fireT -= dt; if (c.fireT < 0) { c.fireT = .8 + random() * 1.2; coastBang(c, random(), .08 + random() * .26, .6 + random() * .5, 0) }
   for (const f of c.fire) f.t += dt; c.fire = c.fire.filter(f => f.t < 1.1)
   for (const f of c.fx) { f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vy -= 1500 * dt } while (c.fx.length && c.fx[0].t > .5) c.fx.shift()
   coastDraw()
 }
+function coastFloor(c) { let y = -1e9; const X = c.X + 260; for (const r of c.rails) if (!r.loop && X >= r.x0 && X <= r.x1) y = max(y, railY(r, X)); return y > -1e9 ? min(y, c.h) : c.h - 330 }
+function coastRubble(c) { const r = c.rails.find(q => !q.loop && c.wave >= q.x0 && c.wave <= q.x1); if (!r || c.fx.length > 60) return; const y = railY(r, c.wave); for (let i = 0; i < 3; i++) c.fx.push({ x: c.wave + random() * 60, y: y + random() * 20, vx: (random() - .3) * 420, vy: 120 + random() * 420, t: 0, k: random() * 3 | 0 }) }
 function coastSparks(c, n, k) { for (let i = 0; i < n && c.fx.length < 70; i++) c.fx.push({ x: c.X - 40 + random() * 80, y: c.h + 6 + k * random() * 50, vx: (random() - .7) * 560, vy: 80 + random() * 460, t: 0, k: random() * 3 | 0 }) }
-function coastLand(c, r, y) {
-  const P = railAt(r, railS(r, c.X)), pa = P.a, off = turnOff(c.a - pa), miss = abs(off), hit = -c.vy, turns = Math.round(abs(c.turn) / (2 * PI) + (miss < 1.2 ? 0 : -.2)); c.h = y
-  if (miss > 1.2) return coastCrash(c)
-  c.rail = r; c.s = railS(r, c.X); c.v = clamp(c.vx * cos(pa) + c.vy * sin(pa) * .55, 620, 1150); c.a = pa; c.w = 0; c.cp = r; c.bobV = -min(260, 60 + hit * .16); c.shk = min(16, 4 + hit * .008); thump(52, .5, .22); burst('lowpass', 320, 1, .4, .16); coastSparks(c, 14, 0)
-  const perfect = miss < .3, ok = miss < .62
-  if (ok) { c.chain++; const gain = ((perfect ? 500 : 200) + 2000 * turns) * min(c.chain, 6); c.pts += gain; c.v = min(1220, c.v + (perfect ? 170 : 60)); c.word = (turns ? turns > 1 ? turns + ' FLIPS! ' : 'FLIP! ' : perfect ? 'PERFECT! ' : 'NICE! ') + '+' + gain.toLocaleString(); if (perfect || turns) { coastBang(c, c.X + 340, c.h + 430, 1.4, 1); burst('bandpass', 900, 6, .35, .2, 0, 1500) } if (turns) tell('PERFECT TRICK!', 1.2) }
-  else { c.chain = 0; c.v *= .78; c.shk = 14; c.word = 'ROUGH LANDING'; sfx.bonk() }
-  c.good = ok; c.pop = c.t
+function coastLand(c, r, y) {      // coming down along the slope keeps every bit of speed; slapping down flat throws it away
+  const P = railAt(r, railS(r, c.X)), pa = P.a, off = abs(turnOff(Math.atan2(c.vy, c.vx) - pa)), sp = Math.hypot(c.vx, c.vy), hit = sp * sin(min(off, 1.5)), left = c.goal - c.rot, n = c.flips + (left > .01 && left < .9 ? 1 : 0); c.h = y
+  if (left >= .9) return coastCrash(c, 'LANDED ON YOUR HEAD!')
+  const long = c.airT > .28, smooth = off < .38, ok = off < .68
+  c.rail = r; c.s = railS(r, c.X); c.v = clamp(sp * (.25 + .75 * cos(min(off, 1.3))), 380, 1560); c.a = c.base = pa; c.cp = r; c.bobV = -min(260, 40 + hit * .3); c.shk = min(16, 2 + hit * .016); thump(52, min(.6, .15 + hit * .0006), .2); if (long) { burst('lowpass', 320, 1, .35, .15); coastSparks(c, 10, 0) }
+  if (!long && !n) return
+  if (ok || n) { c.chain++; const gain = ((smooth ? 400 : 150) + 1200 * n * (n + 1) / 2) * min(c.chain, 8); c.pts += gain; c.v = min(1560, c.v + (smooth ? 130 : 40) + 130 * n); c.good = true
+    c.word = (n > 1 ? n + ' FLIPS! ' : n ? 'FLIP! ' : smooth ? 'SMOOTH! ' : 'NICE! ') + '+' + gain.toLocaleString(); if (smooth || n) burst('bandpass', 800 + 60 * min(c.chain, 10), 6, .32, .18, 0, 1500); if (n || (smooth && c.chain % 4 === 0)) coastBang(c, c.X + 360, c.h + 460, 1.4, 1); if (n > 1) tell('PERFECT TRICK!', 1.1) }
+  else { c.chain = 0; c.good = false; c.word = 'THUD!'; c.shk = 12; sfx.bonk() }
+  c.pop = c.t
 }
-function coastCrash(c) { if (c.end) return; c.end = { win: false, t: 0 }; c.chain = 0; c.shk = 20; c.rail = null; c.vy = 620; c.vx *= .55; c.w = 7; sfx.bonk(); burst('highpass', 1600, .7, .5, .4); coastSparks(c, 26, 1); tell('OFF THE RAILS!', 1.2) }
-function coastRetry() {      // back on the last stretch it rode, with the stars already collected
-  const c = cartRun, r = c.cp, s0 = min(60, r.len * .2), P = railAt(r, s0); c.lives--; c.end = null; c.rail = r; c.s = s0; c.X = P.x; c.h = P.y; c.a = P.a; c.v = 860; c.vx = c.vy = c.w = c.turn = 0; c.camY = c.h; c.hold = .8; c.fx = []; c.again = c.t; c.bob = c.bobV = 0; c.finger = null; for (const q of c.rails) if (q.x1 >= r.x0) q.gone = 0
+function coastCrash(c, why) { if (c.end) return; c.end = { win: false, t: 0 }; c.chain = 0; c.shk = 20; if (c.rail) { c.vx = c.v } c.rail = null; c.vy = 620; c.vx *= .55; c.w = 7; sfx.bonk(); burst('highpass', 1600, .7, .5, .4); coastSparks(c, 26, 1); tell(why || 'OFF THE RAILS!', 1.1) }
+function coastRetry() {      // back at the top of the last unbroken stretch, rolling, with the collapse knocked back
+  const c = cartRun; let r = c.cp; if (r.loop) r = r.next || r; const s0 = min(40, r.len * .1), P = railAt(r, s0); c.lives--; c.end = null; c.rail = r; c.s = s0; c.X = P.x; c.h = P.y; c.a = c.base = P.a; c.v = 940; c.vx = c.vy = c.w = 0; c.rot = c.goal = c.flips = 0; c.wave = c.X - 1500; c.camY = c.h; c.hold = .6; c.fx = []; c.again = c.t; c.bob = c.bobV = 0; c.finger = c.anchor = null
   flashScreen('#ffffff', .35); tell(c.lives ? 'TRY AGAIN!  ' + c.lives + ' RETRY LEFT' : 'LAST TRY!', 1.3)
 }
 function exitCoast() {
@@ -3827,44 +3846,47 @@ function exitCoast() {
   tell(win ? 'FLUNG OUT!  +' + bonus.toLocaleString() : bonus ? 'THROWN CLEAR!  +' + bonus.toLocaleString() : 'THROWN CLEAR!', 1.8)
 }
 function coastDraw() {
-  const c = cartRun, g = cartCx, W = cartCv.width, H = cartCv.height, U = H / c.zm, Wu = W / U, camX = c.X - Wu * .27, kx = (random() - .5) * c.shk, ky = (random() - .5) * c.shk, sx = wx => (wx - camX + kx) * U, sy = wy => (c.zm * .56 - (wy - c.camY) + ky) * U, F = H / 1000
-  const art = id => { const im = coastArt[id]; return im && im.complete && im.naturalWidth ? im : null }, seen = (a, b) => b > camX - 80 && a < camX + Wu + 80, drop = r => r.gone ? 1500 * max(0, c.t - r.gone - .1) ** 2 : 0, font = z => g.font = '900 italic ' + Math.round(z * F) + "px Kanit, 'Arial Black', Impact, sans-serif"
+  const c = cartRun, g = cartCx, W = cartCv.width, H = cartCv.height, U = H / c.zm, Wu = W / U, camX = c.X - Wu * .3, kx = (random() - .5) * c.shk, ky = (random() - .5) * c.shk, sx = wx => (wx - camX + kx) * U, sy = wy => (c.zm * .56 - (wy - c.camY) + ky) * U, F = H / 1000
+  const art = id => { const im = coastArt[id]; return im && im.complete && im.naturalWidth ? im : null }, seen = (a, b) => b > camX - 80 && a < camX + Wu + 80, fell = wx => { const k = c.wave - wx; return k <= 0 ? 0 : k > 1500 ? 9999 : 900 * (k / 800) ** 2 }, font = z => g.font = '900 italic ' + Math.round(z * F) + "px Kanit, 'Arial Black', Impact, sans-serif"
   const bg = art('bg')
   if (bg) { const h = H * 1.16, w = h * 3, lift = clamp(.5 + c.camY / 5200 * .5, 0, 1); let o = -((camX * .09 * U + w * .1) % w); if (o > 0) o -= w; for (; o < W; o += w - 1) g.drawImage(bg, o, -(h - H) * (1 - lift), w, h) } else { const q = g.createLinearGradient(0, 0, 0, H); q.addColorStop(0, '#031a63'); q.addColorStop(1, '#0d3fa0'); g.fillStyle = q; g.fillRect(0, 0, W, H) }
   const fire = art('fire'); const boom = f => { if (!fire) return; const k = f.t / 1.1, d = (260 + 240 * (1 - (1 - k) ** 3)) * f.sc * (f.near ? U : F * .8), X = f.near ? sx(f.x) : f.x * W, Y = f.near ? sy(f.y) : f.y * H; g.save(); g.translate(X, Y); g.rotate(f.a); g.globalAlpha = (k < .15 ? k / .15 : (1 - k) / .85) * (f.near ? 1 : .8); g.drawImage(fire, -d / 2, -d / 2, d, d); g.restore(); g.globalAlpha = 1 }
   for (const f of c.fire) boom(f)
   // steel towers under the rails, then the rails: the painted strip bent to every curve, with a torn end where the line is broken
   const truss = art('truss'), TW = 116
-  if (truss) for (const r of c.rails) { if (r.loop || !seen(r.x0, r.x1)) continue; const off = drop(r); if (off > 2200) continue; for (let wx = Math.ceil((r.x0 + 40) / 620) * 620; wx < r.x1 - 130; wx += 620) { if (!seen(wx - 60, wx + 60)) continue; const y = min(railY(r, wx - 50), railY(r, wx + 50)) - 30 - off; for (let k = 0, Y = sy(y); Y < H && k < 14; k++, Y += TW * U - .5) g.drawImage(truss, sx(wx) - TW / 2 * U, Y, TW * U, TW * U) } }
+  if (truss) for (const r of c.rails) { if (r.loop || !seen(r.x0, r.x1)) continue; for (let wx = Math.ceil((r.x0 + 40) / 620) * 620; wx < r.x1 - 130; wx += 620) { if (!seen(wx - 60, wx + 60)) continue; const off = fell(wx); if (off > 2400) continue; const y = min(railY(r, wx - 50), railY(r, wx + 50)) - 30 - off; for (let k = 0, Y = sy(y); Y < H && k < 14; k++, Y += TW * U - .5) g.drawImage(truss, sx(wx) - TW / 2 * U, Y, TW * U, TW * U) } }
   const tr = art('track'), bk = art('broken'), SC = .457
-  for (const r of c.rails) { if (!seen(r.x0, r.x1)) continue; const off = drop(r) * U; if (off > 2200 * U) continue; const p = r.p, sEnd = r.snap && bk ? railS(r, r.snap.x) : 1e9
-    if (r.loop && truss) { const X = sx(r.cx), w = TW * U; for (let k = 0, Y = sy(r.cy - r.R - 40) + off; Y < H && k < 12; k++, Y += w) g.drawImage(truss, X - w / 2, Y, w, w) }
-    for (let i = 0; i < r.n; i++) { if (r.L[i] >= sEnd - .5) break; const xa = p[i * 2], xb = p[i * 2 + 2]; if (max(xa, xb) < camX - 60 || min(xa, xb) > camX + Wu + 60) continue
-      const q = r.A[i], d = r.L[i + 1] - r.L[i], cs = cos(q) * U, sn = sin(q) * U; g.setTransform(cs, -sn, sn, cs, sx(xa), sy(p[i * 2 + 1]) + off)
+  for (const r of c.rails) { if (!seen(r.x0, r.x1)) continue; const p = r.p, sEnd = r.snap && bk ? railS(r, r.snap.x) : 1e9
+    if (r.loop && truss) { const X = sx(r.cx), w = TW * U, off = fell(r.cx) * U; for (let k = 0, Y = sy(r.cy - r.R - 40) + off; Y < H && k < 12; k++, Y += w) g.drawImage(truss, X - w / 2, Y, w, w) }
+    for (let i = 0; i < r.n; i++) { if (r.L[i] >= sEnd - .5) break; const xa = p[i * 2], xb = p[i * 2 + 2]; if (max(xa, xb) < camX - 60 || min(xa, xb) > camX + Wu + 60) continue; const fo = fell(r.loop ? r.cx : xa); if (fo > 2400) continue; const off = fo * U
+      const q = r.A[i] + (fo ? (rnd(i * 3.1) - .5) * min(1.6, fo * .004) : 0), d = r.L[i + 1] - r.L[i], cs = cos(q) * U, sn = sin(q) * U; g.setTransform(cs, -sn, sn, cs, sx(xa), sy(p[i * 2 + 1]) + off)
       if (tr) { let at = 0, left = d + (i < r.n - 1 ? 2 : 0); while (left > .01) { const u = ((r.L[i] + at) / SC) % 1024, take = min(left, (1024 - u) * SC); g.drawImage(tr, u, 0, max(1, take / SC), 105, at, 0, take, 48); at += take; left -= take } } else { g.fillStyle = '#c8281e'; g.fillRect(0, 5, d + 1, 38); g.fillStyle = '#dfe8f8'; g.fillRect(0, 0, d + 1, 7) } }
     g.setTransform(1, 0, 0, 1, 0, 0)
-    if (r.snap && bk && seen(r.snap.x, r.snap.x + 420)) g.drawImage(bk, sx(r.snap.x), sy(r.snap.y) - 110 * SC * U + off, 908 * SC * U, 214 * SC * U) }
+    if (r.snap && bk && seen(r.snap.x, r.snap.x + 420)) g.drawImage(bk, sx(r.snap.x), sy(r.snap.y) - 110 * SC * U + fell(r.snap.x) * U, 908 * SC * U, 214 * SC * U) }
   for (const q of c.stars) { if (q.got || !seen(q.x, q.x)) continue; const X = sx(q.x), Y = sy(q.y) + sin(c.t * 5 + q.x) * 5 * U, R = 27 * U; if (Y < -60 || Y > H + 60) continue; g.fillStyle = '#ffd84a'; g.strokeStyle = '#7a3a00'; g.lineWidth = 6 * U; g.lineJoin = 'round'; g.beginPath(); for (let i = 0; i < 10; i++) { const q2 = -PI / 2 + i * PI / 5 + sin(c.t * 3 + q.x) * .2, rr = i % 2 ? R * .48 : R; i ? g.lineTo(X + cos(q2) * rr, Y + sin(q2) * rr) : g.moveTo(X + cos(q2) * rr, Y + sin(q2) * rr) } g.closePath(); g.stroke(); g.fill() }
   // the car: its middle is the pivot, so it turns over about itself
-  { const u = c.rail || c.end ? null : coastUnder(c), off = u ? turnOff(c.a - u.a) : 0, near = u && c.vy < 260
-    if (c.hold > 0 && floor(c.t * 12) % 2) g.globalAlpha = .45
-    if (u && near) { const Y = sy(railY(u.r, clamp(c.X + clamp(c.vx * .22, 0, 300), u.r.x0, u.r.x1))), X = sx(c.X + clamp(c.vx * .22, 0, 300)), col = abs(off) < .3 ? '#7dffa0' : abs(off) < .62 ? '#ffe27a' : '#ff6a5a'; g.save(); g.translate(X, Y); g.rotate(-u.a); g.globalAlpha = .85; g.strokeStyle = col; g.lineWidth = 9 * U; g.lineCap = 'round'; g.beginPath(); g.moveTo(-95 * U, -16 * U); g.lineTo(95 * U, -16 * U); g.stroke(); g.restore(); g.globalAlpha = 1 }      // a bar on the rail below: green when the car is lined up to land on it
+  { if (c.hold > 0 && floor(c.t * 12) % 2) g.globalAlpha = .45
     const ca = c.a, PY = 46, lift = c.rail ? 0 : 1; g.save(); g.translate(sx(c.X), sy(c.h)); if (c.rail || c.hold > 0) g.rotate(-ca); else { g.translate(0, -PY * U); g.rotate(-ca); g.translate(0, PY * U) }
     const wh = art('wheel'), car = art('car'), ball = cartArt.ball, b = clamp(-c.bob, -10, 14) * .6
-    if (c.rail && c.lean) g.rotate(c.lean * .05)
+    if (c.dive) { g.scale(1.05, .92); g.globalAlpha *= 1 }      // squashed down hard on to its wheels while diving
     if (ball && ball.complete && ball.naturalWidth) { g.save(); g.translate(14 * U, (-79 + b * 1.6) * U); g.rotate(c.roll); g.drawImage(ball, -31 * U, -31 * U, 62 * U, 62 * U); g.restore() } else { g.fillStyle = '#eef6ff'; g.beginPath(); g.arc(14 * U, -79 * U, 30 * U, 0, 7); g.fill() }
     if (car) g.drawImage(car, -85 * U, (-98 + b) * U, 170 * U, 87.4 * U); else { g.fillStyle = '#d3222a'; g.fillRect(-80 * U, -80 * U, 160 * U, 55 * U) }
     for (const wx of [-51, 40.5]) { g.save(); g.translate(wx * U, -20 * U); g.rotate(c.spin); if (wh) g.drawImage(wh, -21 * U, -21 * U, 42 * U, 42 * U); else { g.fillStyle = '#333c55'; g.beginPath(); g.arc(0, 0, 20 * U, 0, 7); g.fill() } g.restore() }
     g.restore(); g.globalAlpha = 1
-    if (u && c.jumps < 5 && abs(off) > .3) { const d = off > 0 ? 1 : -1, X = W * (d > 0 ? .82 : .18), Y = H * .72, z = (46 + 6 * sin(c.t * 14)) * F; g.fillStyle = '#ffe27a'; g.strokeStyle = '#0d1730'; g.lineWidth = 8 * F; g.lineJoin = 'round'; g.beginPath(); g.moveTo(X + d * z, Y); g.lineTo(X - d * z * .5, Y - z * .9); g.lineTo(X - d * z * .5, Y + z * .9); g.closePath(); g.stroke(); g.fill(); font(23); g.textAlign = 'center'; g.lineWidth = 7 * F; for (const [q, dy] of [['HOLD', -62], [d > 0 ? 'NOSE DOWN' : 'NOSE UP', 84]]) { g.strokeText(q, X - d * W * .05, Y + dy * F); g.fillText(q, X - d * W * .05, Y + dy * F) } } }      // for the first few jumps, which side to hold
+  }
+  if (c.dive) { g.strokeStyle = '#bfe6ff'; g.lineCap = 'round'; for (let i = 0; i < 5; i++) { const X = sx(c.X - 70 + i * 34), y = sy(c.h + 150 + rnd(i + floor(c.t * 16)) * 60); g.globalAlpha = .5; g.lineWidth = 5 * U; g.beginPath(); g.moveTo(X, y); g.lineTo(X, y - (40 + 40 * rnd(i * 3 + floor(c.t * 16))) * U); g.stroke() } g.globalAlpha = 1 }
+  { const gap = c.X - c.wave; if (gap < 700 && !c.end) { const k = clamp(1 - gap / 700, 0, 1), q = g.createLinearGradient(0, 0, W * .42, 0); q.addColorStop(0, 'rgba(255,60,50,' + (.62 * k * (.8 + .2 * sin(c.t * 18))) + ')'); q.addColorStop(1, 'rgba(255,60,50,0)'); g.fillStyle = q; g.fillRect(0, 0, W * .42, H) } }      // the edge of the picture reddens as the collapse closes in
   for (const f of c.fx) { g.globalAlpha = 1 - f.t / .5; g.fillStyle = ['#fff3b0', '#ffb23c', '#8ff0ff'][f.k]; g.fillRect(sx(f.x), sy(f.y), 7 * U, 7 * U) } g.globalAlpha = 1
   { const k = clamp((c.spd - 860) / 360, 0, 1); if (k > 0 && !c.end) { g.strokeStyle = '#e6f3ff'; g.lineCap = 'round'; for (let i = 0; i < 14; i++) { const y = rnd(i * 7.3 + floor(c.t * 3 + i * .37)) * H, X = W - ((c.t * (2.2 + rnd(i)) + rnd(i * 3.3)) % 1) * (W + 300), L = (60 + 220 * k * rnd(i * 1.7)) * F; g.globalAlpha = .1 + .3 * k * rnd(i * 5.1); g.lineWidth = (1.5 + 2 * rnd(i * 2.9)) * F; g.beginPath(); g.moveTo(X, y); g.lineTo(X + L, y); g.stroke() } g.globalAlpha = 1 } }
   if (c.t - c.pop < .95) { const k = (c.t - c.pop) / .95; font(44 + 12 * (1 - k)); g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = 8 * F; g.strokeStyle = '#0d1730'; g.fillStyle = c.good ? c.chain > 2 ? '#ffb23c' : '#8dffb0' : '#ff8d8d'; g.globalAlpha = 1 - k * k; const q = c.word, z = min(1, W * .92 / g.measureText(q).width), Y = H * (.4 - .03 * k); g.save(); g.translate(W / 2, Y); g.scale(z, z); g.strokeText(q, 0, 0); g.fillText(q, 0, 0); if (c.good && c.chain > 1) { g.font = g.font.replace(/\d+px/, Math.round(30 * F) + 'px'); g.strokeText('×' + min(c.chain, 6), 0, 40 * F); g.fillText('×' + min(c.chain, 6), 0, 40 * F) } g.restore(); g.globalAlpha = 1 }
   font(34); g.textAlign = 'left'; g.lineJoin = 'round'; g.lineWidth = 7 * F; g.strokeStyle = '#0d1730'; g.fillStyle = '#ffd84a'; g.strokeText('★ ' + c.got, 26 * F, 124 * F); g.fillText('★ ' + c.got, 26 * F, 124 * F)
   g.fillStyle = 'rgba(13,23,48,.7)'; g.fillRect(26 * F, 138 * F, 176 * F, 8 * F); g.fillStyle = '#f7c948'; g.fillRect(26 * F, 138 * F, 176 * F * clamp(c.X / c.endX, 0, 1), 8 * F)
   { font(20); g.lineWidth = 5 * F; const q = c.lives > 1 ? c.lives + ' RETRIES' : c.lives ? '1 RETRY' : 'LAST TRY'; g.strokeText(q, 26 * F, 172 * F); g.fillStyle = c.lives ? '#fff' : '#ffb23c'; g.fillText(q, 26 * F, 172 * F) }
-  if (!c.jumps && c.t > 1.2 && !c.end) { const on = clamp((c.t - 1.2) * 3, 0, 1) * clamp((c.rails[0].len - c.s) / 500, 0, 1); g.globalAlpha = on; g.textAlign = 'center'; g.lineWidth = 7 * F; g.fillStyle = '#fff'      // how to play, on the way up the first hill
-    for (const [q, X, Y, z] of [['◀ HOLD LEFT', .26, .76, 27], ['NOSE UP', .26, .8, 24], ['HOLD RIGHT ▶', .74, .76, 27], ['NOSE DOWN', .74, .8, 24], ['LAND ON YOUR WHEELS!', .5, .88, 32]]) { font(z); const k = min(1, W * (X === .5 ? .92 : .46) / g.measureText(q).width); g.save(); g.translate(W * X, H * Y); g.scale(k, k); g.strokeText(q, 0, 0); g.fillText(q, 0, 0); g.restore() } g.globalAlpha = 1 }
+  if (c.t > .9 && !c.end && c.hold <= 0) {      // how to play, one thing at a time and only until it has been done
+    const big = (q, Y, z, col) => { font(z); g.textAlign = 'center'; g.lineWidth = 8 * F; g.strokeStyle = '#0d1730'; g.fillStyle = col; const k = min(1, W * .9 / g.measureText(q).width); g.save(); g.translate(W / 2, H * Y); g.scale(k, k); g.strokeText(q, 0, 0); g.fillText(q, 0, 0); g.restore() }
+    const down = c.rail ? sin(c.a) < -.1 : c.vy < 0, first = c.lives === 2 && c.jumps < 1
+    if (first && !c.shown && c.X < 5200) { if (down) big(c.dive ? 'DIVE!' : 'HOLD TO DIVE', .74, c.dive ? 40 : 46, c.dive ? '#8dffb0' : '#ffe27a'); else if (c.dives) big(c.rail ? 'LET GO TO FLY' : 'SWIPE TO FLIP!', .74, 42, '#ffffff')
+      if (!c.dive && down) { const k = .5 + .5 * sin(c.t * 9); g.fillStyle = 'rgba(255,255,255,' + (.35 + .3 * k) + ')'; g.strokeStyle = '#0d1730'; g.lineWidth = 5 * F; g.beginPath(); g.arc(W / 2, H * .82, (30 + 10 * k) * F, 0, 7); g.fill(); g.stroke() } } }
   const fade = max(1 - c.t / .35, c.again ? 1 - (c.t - c.again) / .3 : 0, c.end ? (c.end.t - (c.end.win ? 1.4 : .9)) / .3 : 0); if (fade > 0) { g.fillStyle = 'rgba(255,255,255,' + min(1, fade) + ')'; g.fillRect(0, 0, W, H) }
 }
 const skyArt = {}, skyKeys = { l: 0, r: 0 }
@@ -3958,9 +3980,11 @@ function startCart(o) {
   state = 'cart'; side = 0; sfx.whoosh?.(); tell('MINE CART!  TAP TO JUMP', 2.4)
 }
 function cartJump() { if (cartRun && !cartRun.sky && !cartRun.coast && !cartRun.end) cartRun.buf = .15 }
-cartCv.onpointerdown = e => { e.preventDefault(); unlock?.(); if (cartRun && (cartRun.sky || cartRun.coast)) { cartRun.finger = e.clientX / innerWidth; cartCv.setPointerCapture?.(e.pointerId) } else cartJump() }
-cartCv.onpointermove = e => { if (cartRun && (cartRun.sky || cartRun.coast) && cartRun.finger != null) cartRun.finger = e.clientX / innerWidth }
-cartCv.onpointerup = cartCv.onpointercancel = () => { if (cartRun && (cartRun.sky || cartRun.coast)) cartRun.finger = null }
+cartCv.onpointerdown = e => { e.preventDefault(); unlock?.(); if (cartRun && (cartRun.sky || cartRun.coast)) { cartRun.finger = e.clientX / innerWidth; if (cartRun.coast) cartRun.anchor = { x: e.clientX, y: e.clientY, t: performance.now() }; cartCv.setPointerCapture?.(e.pointerId) } else cartJump() }
+cartCv.onpointermove = e => { const c = cartRun; if (!c) return; if (c.sky && c.finger != null) c.finger = e.clientX / innerWidth
+  if (c.coast && c.anchor) { const a = c.anchor, now = performance.now(), d = Math.hypot(e.clientX - a.x, e.clientY - a.y); if (d > 34 && now - a.t < 240) { c.anchor = null; c.finger = null; coastSwipe() } else if (now - a.t > 200) c.anchor = { x: e.clientX, y: e.clientY, t: now } } }      // a quick flick counts whenever it comes, even in the middle of a hold
+cartCv.onpointerup = cartCv.onpointercancel = () => { if (cartRun && (cartRun.sky || cartRun.coast)) { cartRun.finger = null; cartRun.anchor = null } }
+addEventListener('keydown', e => { const c = cartRun; if (!c || !c.coast || state !== 'cart') return; if (['Space', 'ArrowDown', 'KeyS'].includes(e.code)) { e.preventDefault(); c.finger = .5 } if (['ArrowUp', 'KeyW'].includes(e.code) && !e.repeat) { e.preventDefault(); coastSwipe() } }); addEventListener('keyup', e => { if (cartRun && cartRun.coast && ['Space', 'ArrowDown', 'KeyS'].includes(e.code)) cartRun.finger = null })
 addEventListener('keydown', e => { if (cartRun && state === 'cart' && (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Enter')) { e.preventDefault(); cartJump() } })
 function cartStep(dt) {
   if (cartRun.sky) return skyStep(dt)
@@ -4248,6 +4272,7 @@ function draw(dt) {
       if (w > 0 && w < .5) { const j = (.5 - w) * 1.6; camPos.x += (random() - .5) * j; camPos.y += (random() - .5) * j; camPos.z += (random() - .5) * j } }
     else if (panK > .01) { const P = B1.p; vec.set(P.x - ballPos.x, 0, P.z - ballPos.z).normalize(); const far = Math.hypot(P.x - ballPos.x, P.z - ballPos.z); tmpB.copy(ballPos).addScaledVector(vec, -(16 + 4 * r + max(0, 45 - far) * .5)); tmpB.y = ballPos.y + 9 + 2 * r; camPos.lerp(tmpB, panK); tmpA.copy(ballPos).lerp(P, .35); tmpA.y = ballPos.y + r + (P.y + 26 - ballPos.y) * .42; lookAt.lerp(tmpA, panK) }      // far enough back that the ball and Santa are both in the picture, however close to him it is      // as he draws breath for HO-HO-HO the camera pulls back to show the ball and him together
   }
+  if (pit && !pit.roof && pit.fall) lookAt.y += max(-14, pit.y * .6)      // the view tips down after a ball that has gone into the chasm
   if (tube && tube.k > 0 && state !== 'home') tubeCam(dt, r); else if (camera.up.y !== 1) camera.up.set(0, 1, 0)
   camera.position.copy(camPos); camera.lookAt(lookAt)
   roll += (clamp(v * .006 + kap[min(N - 1, floor(dist))] * 4, -.12, .12) - roll) * (1 - exp(-dt * 6 - .02))
@@ -4377,5 +4402,5 @@ function draw(dt) {
 choose(level); mode('home'); loadModels(); requestAnimationFrame(frame)
 window.gameRunning = true
 </script>
-<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 4:37 AM</div></body>
+<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 4:49 AM</div></body>
 </html>

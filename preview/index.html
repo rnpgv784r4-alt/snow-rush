@@ -3085,17 +3085,17 @@ function cartCourse() {
   const GAP = 185
   begin(-240, 0); line(1200); let a = done({ sup: 'cap', strip: false }), b                                   // the start: a run of stone pillar tops
   begin(X + GAP, -20); line(260); b = done({ sup: 'rock', img: 'rock-s', solid: true }); hop(a, b); row(b.x0 + 86, -20 + 50, 3); a = b
-  begin(X + GAP, 10); line(190); ease(400, -400); const l1 = lip(); b = done({ sup: 'lattice', boost: 200, lip: l1 }); hop(a, b); row(b.x0 + 330, -150, 1); row(b.x0 + 420, -260, 1); row(b.x0 + 640, -390 + 54, 3, 50); a = b      // the tall trestle
+  begin(X + GAP, 10); line(190); ease(460, -680); const l1 = lip(); b = done({ sup: 'lattice', boost: 200, lip: l1 }); hop(a, b); row(b.x0 + 350, -190, 1); row(b.x0 + 420, -330, 1); row(b.x0 + 490, -470, 1); row(b.x0 + 700, -670 + 54, 3, 50); a = b      // the tall trestle
   begin(X + 190, Y - 95); line(560); b = done({ sup: 'rock', img: 'rock-m', solid: true }); for (let i = 1; i <= 3; i++) gems.push({ x: a.x1 + 70 * i, y: a.yb + 150 - 30 * (i - 1.6) * (i - 1.6), c: i % 3 }); a = b
   begin(X + GAP, Y + 10); line(80); const hx = X; humps(660, 50, 3); line(200); b = done({ sup: 'posts' }); hop(a, b); for (let i = 0; i < 3; i++) gems.push({ x: hx + 110 + 220 * i, y: Y + 50 + 62, c: i }); a = b      // the humped track
   begin(X + GAP, Y - 10); line(460); b = done({ sup: 'rock', img: 'rock-l', solid: true }); hop(a, b); row(b.x0 + 160, Y + 50, 4); a = b
-  begin(X + GAP, Y + 10); line(140); ease(360, -240); line(70); b = done({ sup: 'posts' }); hop(a, b); row(b.x0 + 250, Y + 240 - 70, 1); row(b.x0 + 350, Y + 240 - 170, 1); a = b      // downhill …
+  begin(X + GAP, Y + 10); line(140); ease(400, -430); line(70); b = done({ sup: 'posts' }); hop(a, b); row(b.x0 + 270, Y + 430 - 110, 1); row(b.x0 + 340, Y + 430 - 215, 1); row(b.x0 + 410, Y + 430 - 320, 1); a = b      // downhill …
   { const cx = X, cy = Y + 105; circle(105); pts = pts.slice(-130); const lp = done({ sup: 'loop', loop: true, head: false }); a.next = lp      // … into the loop, which the cart rides by itself
     for (let i = 0; i < 6; i++) { const an = PI / 2 + 2 * PI * i / 6 + .5; gems.push({ x: cx + 62 * cos(an), y: cy + 62 * sin(an), c: i % 3 }) }
     begin(X, Y); line(130); const l2 = lip(); b = done({ sup: 'posts', boost: 200, lip: l2, head: false }); lp.next = b; a = b }
   begin(X + 190, Y - 80); line(560); b = done({ sup: 'rock', img: 'rock-m', solid: true }); for (let i = 1; i <= 3; i++) gems.push({ x: a.x1 + 70 * i, y: a.yb + 150 - 30 * (i - 1.6) * (i - 1.6), c: i % 3 }); a = b
   for (const dy of [14, 34, 6, 30, 12]) { const y0 = Y; begin(X + 165, a.sup === 'cap' ? y0 - a.dy + dy : y0 + dy); line(240); b = done({ sup: 'cap', strip: false, solid: true, dy }); hop(a, b); a = b }      // five pillar tops in a row
-  begin(X + GAP, Y - 10); line(110); ease(300, -280); ease(300, 280); line(620); b = done({ sup: 'posts' }); hop(a, b); row(b.x0 + 366, Y - 280 + 50, 3); row(b.x0 + 800, Y + 50, 5)      // the deep dip, and the run to the buffer
+  begin(X + GAP, Y - 10); line(110); ease(360, -520); ease(360, 520); line(620); b = done({ sup: 'posts' }); hop(a, b); row(b.x0 + 426, Y - 520 + 50, 3); row(b.x0 + 920, Y + 50, 5)      // the deep dip, and the run to the buffer
   return { rails, gems, endX: X - 150, last: b }
 }
 const cartP = { x: 0, y: 0, a: 0, k: 0 }
@@ -3460,5 +3460,5 @@ function draw(dt) {
 choose(level); mode('home'); loadModels(); requestAnimationFrame(frame)
 window.gameRunning = true
 </script>
-<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 10:15</div></body>
+<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 10:25</div></body>
 </html>

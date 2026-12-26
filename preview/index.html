@@ -3031,16 +3031,18 @@ function buildTunnel() {
   if (!tunnel) return
   loadCartArt()
   const T = tunnel, G = tunnelGroup = new THREE.Group(), e = new THREE.Vector3(), col = new THREE.Color(), NA = 12, P = [], CO = [], I = []; scene.add(G)
-  const ring = (z, rw, rh, shade) => { const b = P.length / 3; pos(z, 0, e); const cy = e.y - 1.2
-    for (let a = 0; a <= NA; a++) { const an = PI * a / NA, up = sin(an) * (typeof rh === 'function' ? rh(an) : rh); pos(z, cos(an) * rw, e); P.push(e.x, cy + up, e.z); col.set(shade(a, up)); CO.push(col.r, col.g, col.b) } return b }
+  const UV = [], ring = (z, rw, rh, shade, uv) => { const b = P.length / 3; pos(z, 0, e); const cy = e.y - 1.2
+    for (let a = 0; a <= NA; a++) { const an = PI * a / NA, lat = cos(an) * rw, up = sin(an) * (typeof rh === 'function' ? rh(an) : rh); pos(z, lat, e); P.push(e.x, cy + up, e.z); CO.push(...shade(a, up)); UV.push(...uv(a, lat, up)) } return b }
   const join = (b0, b1) => { for (let a = 0; a < NA; a++) I.push(b0 + a, b1 + a, b0 + a + 1, b1 + a, b1 + a + 1, b0 + a + 1) }
-  const W = 12, H = 13, hump = an => 40 + 7 * sin(an * 3), rock = (a, up) => up > 31 ? '#eef4ff' : a % 2 ? '#4a5878' : '#3d4a68'
-  let last = null, n = 0      // the bore itself: dark rock, with a timber frame every few rings
-  for (let z = T.z0; z <= T.z1 + .1; z += 6, n++) { const rib = n % 3 === 0, b = ring(z, W, H, a => rib ? '#6e4a28' : a % 2 ? '#2c2f44' : '#353a54'); if (last !== null) join(last, b); last = b }
-  for (const [z, d] of [[T.z0, -1], [T.z1, 1]]) join(ring(z, W, H, () => '#1d2134'), ring(z, 66, hump, rock))      // the mountain face round each mouth
-  last = null; for (let z = T.z0; z <= T.z1 + .1; z += 30) { const b = ring(z, 66, hump, rock); if (last !== null) join(last, b); last = b }      // and the mountain's back, so it is solid from outside
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(CO, 3)); g.setIndex(I)
-  const shell = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })); shell.frustumCulled = false; G.add(shell)
+  // every surface wears the same painted rock; the colour beside each point only tints it (above 1 it bleaches the rock to snow)
+  const W = 12, H = 13, hump = an => 40 + 7 * sin(an * 3), rock = (a, up) => up > 33 ? [2.6, 2.5, 2.3] : up > 30 ? [1.7, 1.7, 1.7] : a % 2 ? [1.12, 1.12, 1.12] : [.96, .98, 1.04], flatUV = (a, lat, up) => [lat / 14, up / 14]
+  let last = null, n = 0      // the bore itself: the rock gone dark and warm in the torchlight, with a timber frame every few rings
+  for (let z = T.z0; z <= T.z1 + .1; z += 6, n++) { const rib = n % 3 === 0, b = ring(z, W, H, a => rib ? [1.5, .95, .55] : a % 2 ? [.62, .52, .56] : [.78, .66, .68], a => [a / NA * 3, z / 14]); if (last !== null) join(last, b); last = b }
+  for (const z of [T.z0, T.z1]) join(ring(z, W, H, () => [.3, .3, .4], (a, lat, up) => [lat / 14 * (12 / 12), up / 14]), ring(z, 66, hump, rock, flatUV))      // the mountain face round each mouth
+  last = null; for (let z = T.z0; z <= T.z1 + .1; z += 30) { const b = ring(z, 66, hump, rock, a => [a / NA * 10, z / 14]); if (last !== null) join(last, b); last = b }      // and the mountain's back, so it is solid from outside
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(CO, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.setIndex(I)
+  const wallMat = new THREE.MeshBasicMaterial({ color: 0x46587a, vertexColors: true, side: THREE.DoubleSide }), shell = new THREE.Mesh(g, wallMat); shell.frustumCulled = false; G.add(shell)
+  art('tex-cavewall.jpg', tex => { tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.needsUpdate = true; wallMat.map = tex; wallMat.color.set(0xffffff); wallMat.needsUpdate = true })
   // two rail tracks down the tunnel floor
   { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d'); c.fillStyle = '#23263a'; c.fillRect(0, 0, 64, 64); c.fillStyle = '#4b3422'; for (const y of [6, 38]) c.fillRect(2, y, 60, 13); c.fillStyle = '#8e99b3'; for (const x of [13, 46]) c.fillRect(x, 0, 5, 64)
     const tex = new THREE.CanvasTexture(cv); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; const RP = [], RU = [], RI = []
@@ -3386,5 +3388,5 @@ function draw(dt) {
 choose(level); mode('home'); loadModels(); requestAnimationFrame(frame)
 window.gameRunning = true
 </script>
-<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 8:45</div></body>
+<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 9:00</div></body>
 </html>

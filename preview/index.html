@@ -831,12 +831,12 @@ function noise3(x, y, z) {
 // paintPanorama() paints a stand-in in code; setPanoramaImage() swaps in real artwork when there is some.
 const PANO_W = 2048, PANO_H = 1024, HORIZON = .628, PANO_REPEAT = 4      // the horizon sits 62.8% of the way down; the picture spans a quarter of the horizon
 const panoCanvas = paint(PANO_W, PANO_H, () => {}), panoTex = new THREE.CanvasTexture(panoCanvas)
-panoTex.wrapS = THREE.MirroredRepeatWrapping; panoTex.repeat.x = PANO_REPEAT      // each copy mirrors its neighbour, so the edges always join
+panoTex.wrapS = THREE.RepeatWrapping; panoTex.repeat.x = PANO_REPEAT      // every backdrop is made to join up with itself, left edge to right. Never mirrored: a flipped copy turns half a mountain into a fake symmetrical one
 const panoArts = {}      // the painted backdrops, loaded the first time a course needs one; until then a stand-in is painted in code
 let themeNow = null      // the theme on screen: usually the course's own, but the finale changes to the Snow Bowl's part-way through
 function panoArtFor(T) {
-  const file = T.pano || 'panorama.jpg'
-  if (!panoArts[file]) { const img = panoArts[file] = new Image(); img.onload = () => { const now = themeNow || THEMES[level] || THEMES.base; if ((now.pano || 'panorama.jpg') === file) paintPanorama(now) }; img.src = file }
+  const file = (T.pano || 'panorama.jpg').replace(/\?.*/, '')
+  if (!panoArts[file]) { const img = panoArts[file] = new Image(); img.onload = () => { const now = themeNow || THEMES[level] || THEMES.base; if ((now.pano || 'panorama.jpg').replace(/\?.*/, '') === file) paintPanorama(now) }; img.src = file + '?v=3' }
   return panoArts[file]
 }
 function paintPanorama(T) {
@@ -3798,5 +3798,5 @@ function draw(dt) {
 choose(level); mode('home'); loadModels(); requestAnimationFrame(frame)
 window.gameRunning = true
 </script>
-<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 3:10 AM</div></body>
+<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 3:30 AM</div></body>
 </html>

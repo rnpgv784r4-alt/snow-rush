@@ -2336,7 +2336,7 @@ function start() {
     choose(level)
     score = combo = chain = notice = shake = smashed = tier = 0
     if (tryAt && level === tryAt[0]) { dist = tryAt[1](); s = ds = tryAt[2] || s; speed = 24; const at = items.findIndex(o => o.z >= dist - 10); first = spawned = at < 0 ? items.length : at; while (tier < UNLOCKS.length && s >= UNLOCKS[tier][0]) tier++ }
-    peak = s; wet = true; toldDeep = false; $('feed').innerHTML = ''
+    peak = s; wet = true; toldDeep = false; $('feed').innerHTML = ''; countPlay(level)
   }
   mode('play'); sfx.go()
   if (!dist) tell(world === 'shop' ? 'SNOW AND TOYS MAKE YOU GROW' : world === 'city' ? 'GROW BIG · FLATTEN DOWNTOWN!' : world === 'fair' ? 'ALL THE FUN OF THE FAIR!' : world === 'iceage' ? 'WELCOME TO THE ICE AGE!' : world === 'cavern' ? 'INTO THE CAVERN!' : world === 'harbor' ? 'MIND THE OPEN WATER!' : world === 'ridge' ? 'WATCH THE SKI LIFTS!' : world === 'space' ? 'LOW GRAVITY!  HOLD ON' : world === 'candy' ? 'WATCH FOR LAVA!' : world === 'pole' ? 'DODGE THE REINDEER AND SANTA!' : pipe ? 'RACE!  CATCH THE SNOWMOBILES' : COURSES[level].aval ? 'RIDE THE AVALANCHE!' : COURSES[level].chase ? 'OUTRUN THE AVALANCHE!' : COURSES[level].ridges ? 'STAY ON THE RIDGE!' : mtn ? 'CLIFFS AHEAD · LAND ON POWDER' : 'WHITE GROWS · GRAY MELTS', 2.4)
@@ -2424,6 +2424,19 @@ async function loadDaily(force) {
 const dailyLine = (L, tag) => { const q = daily[L]; return q ? '<' + tag + ' class="daily">' + (tag === 'div' ? '<img src="hd-daily.png" alt="DAILY HIGH SCORE" onerror="this.replaceWith(this.alt + \' · \')">' : 'TODAY · ') + esc(rude(q.name) ? 'PLAYER' : q.name) + ' ' + (+q.score).toLocaleString() + '</' + tag + '>' : '' }
 const BOARD_URL = 'https://fixwvlsdebnytxhaewtz.supabase.co/rest/v1/'
 const BOARD_KEY = 'sb_publishable_uaJ3IPfMgltdK_OCvuqWAw_TCKxB-s-'
+// Anonymous play counter: a random ID kept on this device, and which course a run starts on. No name, location or score goes with it, and the game never waits for it.
+// A row without a course means the game was opened. Only the published game counts, and only write access exists: nobody can read the list with this key.
+let deviceId = ''
+function countPlay(course = null) {
+  try {
+    if (!COUNTING) return
+    if (!deviceId) { try { deviceId = localStorage.snowDevice || '' } catch {} }
+    if (!/^[0-9a-f-]{36}$/.test(deviceId)) { deviceId = crypto.randomUUID(); try { localStorage.snowDevice = deviceId } catch {} }
+    fetch(BOARD_URL + 'plays', { method: 'POST', keepalive: true, headers: { apikey: BOARD_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify({ device: deviceId, course, easy: !!save.easy, preview: TEST_MODE }) }).catch(() => {})
+  } catch {}
+}
+const COUNTING = /\.github\.io$/.test(location.hostname) && !navigator.webdriver
+countPlay()
 const boards = {}
 let boardUp = null      // null until the first answer; false where the scores service cannot be reached
 async function boardCall(path, body) {
@@ -4886,5 +4899,5 @@ function draw(dt) {
 choose(level); mode('home'); loadModels(); requestAnimationFrame(frame)
 window.gameRunning = true
 </script>
-<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 1:59 PM</div></body>
+<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 7:50 PM</div></body>
 </html>

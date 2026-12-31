@@ -1933,7 +1933,7 @@ function unlock() {
   loadHoho()
   try {
     if (!audio) {
-      audio = new (window.AudioContext || window.webkitAudioContext)(); loadHoho(); loadClip('crash', 'sfx-crash.mp3?v=2')
+      audio = new (window.AudioContext || window.webkitAudioContext)(); loadHoho()      // the new crash file is not loaded for now, so every hit uses the built-in sounds
       master = audio.createGain(); master.gain.value = mute ? 0 : .8; master.connect(audio.destination)
       hiss = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate)
       const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = random() * 2 - 1

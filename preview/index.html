@@ -203,7 +203,7 @@ const FREE = [0, 11]      // open from the start: the first course and Avalanche
 const needs = L => { let i = ORDER.indexOf(L) - 1; while (i >= 0 && FREE.includes(ORDER[i]) && ORDER[i] !== 0) i--; return i < 0 ? 0 : ORDER[i] }
 const finished = L => save.stars[L] > 0 || save.best[L] > 0
 // preview only: a link ending in ?try=coaster (and so on) starts the run just before that part. Nothing from such a visit is saved or posted
-const TRIES = { tricks: [1, () => 60], cave: [0, () => secret.z0 - 95, 2.2], ice: [3, () => chase.z0 - 85, 2.4], gears: [2, () => works.z0 - 85, 2.6], corkscrew: [5, () => tube.z0 - 85, 2.4], stampede: [7, () => herd.z0 - 85, 2.6], coaster: [4, () => coast.z - 95, 2], pinball: [4, () => coast.z - 95, 2], soda: [12, () => soda.z - 95, 2], rooftops: [8, () => pit.z0 - 95, 2.8], ridge: [10, () => pit.z0 - 95, 2.8] }
+const TRIES = { tricks: [1, () => 60], cave: [0, () => secret.z0 - 95, 2.2], ice: [3, () => chase.z0 - 85, 2.4], gears: [2, () => works.z0 - 85, 2.6], corkscrew: [5, () => tube.z0 - 85, 2.4], stampede: [7, () => herd.z0 - 85, 2.6], coaster: [4, () => coast.z - 95, 2], pinball: [4, () => coast.z - 95, 2], soda: [12, () => soda.z - 95, 2], rooftops: [8, () => pit.z0 - 95, 2.8], ridge: [10, () => pit.z0 - 95, 2.8], smash: [0, () => 60, 4.2], downtown: [8, () => townAt - 40, 4.6] }
 // ON HOLD (owner, 2026-12-26): Mammoth Valley (7) stays as it was in the live game until the owner releases it. Winter Carnival (4) was released on 2026-12-26 with its pinball table. The preview shows the new versions.
 const HELD = TEST_MODE ? [] : [7], held = L => HELD.includes(L)
 if (held(7)) COURSES[7].len = 1700
@@ -1917,7 +1917,7 @@ function unlock() {
   loadHoho()
   try {
     if (!audio) {
-      audio = new (window.AudioContext || window.webkitAudioContext)(); loadHoho()
+      audio = new (window.AudioContext || window.webkitAudioContext)(); loadHoho(); loadClip('crash', 'sfx-crash.mp3')
       master = audio.createGain(); master.gain.value = mute ? 0 : .8; master.connect(audio.destination)
       hiss = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate)
       const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = random() * 2 - 1
@@ -2072,6 +2072,28 @@ function avRoar(vol) { if (!audio || mute) vol = 0
   if (!roar) return
   const n = audio.currentTime; roar[0].g.gain.setTargetAtTime(vol * .85, n, .25); roar[1].g.gain.setTargetAtTime(vol * vol * .3, n, .25); roar[1].flt.frequency.setTargetAtTime(500 + vol * 1500, n, .3)
   if (vol <= 0) { const r = roar; roar = null; setTimeout(() => r.forEach(q => { try { q.src.stop() } catch {} }), 900) } }
+// Crashes: one short file holds three takes each of a car crumpling, heavy metal, a house and a city building, 2.3 seconds apart. All of them were made from scratch for this game.
+const CRASH = { car: [0, .45], tank: [3, .52], house: [6, .6], tower: [9, .64] }, CRASH_SLOT = 2.3, crashOn = []
+let crashBus = null, crashAt = null, crashNo = -1, crashLast = 0
+function crash(kind) {      // plays a take that is not the one before; false until the file has arrived, so the caller can fall back on the built-in sound
+  if (!audio || mute) return true
+  if (!clips.crash || !CRASH[kind]) return false
+  if (!crashBus) { crashBus = audio.createDynamicsCompressor(); crashBus.threshold.value = -9; crashBus.ratio.value = 10; crashBus.attack.value = .002; crashBus.release.value = .12; crashBus.connect(master) }      // keeps a pile-up loud without distorting
+  if (!crashAt) { const d = clips.crash.getChannelData(0), R = clips.crash.sampleRate; crashAt = Array.from({ length: 12 }, (_, i) => { let a = floor(i * CRASH_SLOT * R); const z = min(d.length, a + R * .3); while (a < z && abs(d[a]) < .03) a++; return a / R }) }      // where each take really begins: decoders differ by a few hundredths of a second
+  const now = audio.currentTime, gap = now - crashLast, [at, gain] = CRASH[kind], n = (crashNo + 1 + floor(random() * 2)) % 3; crashNo = n; crashLast = now
+  while (crashOn.length && crashOn[0].end < now) crashOn.shift()
+  if (crashOn.length > 3) { const o = crashOn.shift(); o.g.gain.setTargetAtTime(0, now, .03); o.src.stop(now + .15) }      // a big ball in a crowded street: never more than four at once
+  const src = audio.createBufferSource(), g = audio.createGain(), rate = .94 + random() * .12, len = kind === 'tower' ? 2.1 : kind === 'tank' ? 1.35 : 1.25
+  src.buffer = clips.crash; src.playbackRate.value = rate; g.gain.value = gain * (gap < .09 ? .45 : gap < .25 ? .7 : 1); src.connect(g).connect(crashBus); src.start(now, crashAt[at + n], len); crashOn.push({ src, g, end: now + len / rate })
+  return true
+}
+const METAL = { [CAR]: 'car', [SLED]: 'car', [HYDRANT]: 'car', [SAT]: 'car', [MINECART]: 'car', [TANK]: 'tank', [BUS]: 'tank', [ROVER]: 'tank', [UFO]: 'tank', [LIFT]: 'tank', [GONDOLA]: 'tank' }
+function crashKind(o) {      // what a thing is made of
+  if (METAL[o.k]) return METAL[o.k]
+  if (o.k !== HOUSE && o.k !== SHOP && o.k !== LODGE || isBench(o) || world === 'iceage') return null      // hide huts and toy benches have no glass in them
+  if (o.city || o.z >= townAt || world === 'space') return 'tower'
+  return world === 'shop' ? 'tank' : lakeAt && o.z >= lakeAt && o.k === LODGE ? 'tank' : 'house'      // the workshop's machines and the icebreaker are iron
+}
 const clips = {}, clipAsked = {}      // one-shot recordings: Santa's "OUCH!" and the victory carol
 function loadClip(name, file) { if (!audio || clips[name] || clipAsked[name]) return; clipAsked[name] = true; const bad = () => { clipAsked[name] = false }
   fetch(file).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => audio.decodeAudioData(b, buf => { clips[name] = buf }, bad)).catch(bad) }
@@ -2544,13 +2566,13 @@ onkeyup = e => keys[e.code] = false
 onblur = () => { if (state === 'play') mode('pause') }
 
 // ───────────────────────── game rules ─────────────────────────
-function reward(k, name) {
+function reward(k, name, kind) {
   combo = min(8, combo + 1); chain = 1.8
   const gain = PTS[k] * combo * goldMult * (rush > 0 ? 3 : 1); goldMult = 1
   const was = s
   score += gain; s = min(pipe ? PIPE_MAX : arena ? max(s, 4.5) : COURSES[level].aval ? max(s, 4.6) : MAX_SIZE, s + GROW[k] * (world === 'shop' ? 1.5 : 1) * (arena ? 2.4 : COURSES[level].aval ? 1.8 : 1) * (s >= CAR_SIZE ? 1.25 : 1) / (.7 + .35 * s)); pulse = 1      // in the Snow Bowl every toy packs on a visible layer of snow, up to a seven-metre ball      // big balls gain less per smash
   feed(name, gain, (s - was) * RADIUS * 2)
-  sfx[HIT_SOUND[k]](k === LODGE)
+  if (!kind || !crash(kind)) sfx[HIT_SOUND[k]](k === LODGE)
 }
 function smash(o) {
   o.hit = true; smashed++
@@ -2560,7 +2582,7 @@ function smash(o) {
   if (arena && inBowl(o)) { burst('bandpass', 1100, 1.3, .5, .2); burst('lowpass', 700, .8, .6, .35, .01, 150); thump(110, .5, .22); shake = max(shake, .25); if (o.mesh) { vec.copy(o.mesh.position); vec.y += 2; cloud(vec, 22, 4, 5, 3) } }      // a toy in the bowl goes off like a firecracker
   if (o.gold) { goldMult = 3; flashScreen('#ffd24a', .35); sfx.coin() }
   if (o.burn) { s *= .9; combo = 0; flashScreen('#ff7a1f', .3); tell('HOT TOY!  IT WAS ON FIRE', 1.1) }
-  reward(o.k, o.gold ? 'GOLD HOUSE ×3' : o.mint ? 'PEPPERMINT' : isBench(o) ? 'ELF WORKBENCH' : o.pine ? 'PINE' : o.village ? 'CABINS BURIED!' : o.city ? 'CITY BLOCK' : o.jetty ? 'JETTY' : o.goal ? 'HOCKEY GOAL' : o.slide ? 'CURLING STONE' : lakeAt && o.z >= lakeAt && (o.k === SHOP || o.k === HOUSE) ? 'FISHING HUT' : lakeAt && o.z >= lakeAt && o.k === LODGE ? 'ICEBREAKER' : o.fisher ? 'ICE FISHER' : lakeAt && o.z >= lakeAt && o.k === SKIER ? (o.i % 2 ? 'SKATER' : 'WALKER') : world === 'city' && o.z > townAt && o.k === HOUSE ? (o.n % 2 ? 'FIRE STATION' : 'APARTMENTS') : world === 'city' && o.z > townAt && o.k === LODGE ? 'OFFICE TOWER' : world === 'city' && o.k === CAR && o.n % 2 === 0 ? 'TAXI' : world === 'fair' && o.k === LODGE ? (o.n % 2 ? 'CAROUSEL' : 'CIRCUS TENT') : world === 'fair' && o.k === HOUSE ? (o.n % 2 ? 'TICKET BOOTH' : 'COCOA STALL') : o.k === HOUSE && world === 'candy' ? 'GINGERBREAD HOUSE' : o.k === HOUSE && world === 'pole' ? (o.n % 2 ? 'ELF HOME' : 'ELF WORKSHOP') : o.k === LODGE && world === 'candy' ? 'PAGODA' : o.k === LODGE && world === 'pole' ? "SANTA'S HALL" : o.k === SNOWMAN && world === 'candy' ? 'MOCHI' : o.k === HOUSE && mtn ? 'CABIN' : o.k === SHOP ? stores[o.n] : o.k === CAR && o.i % 2 === 0 ? 'SNOW VAN' : NAME[o.k])
+  reward(o.k, o.gold ? 'GOLD HOUSE ×3' : o.mint ? 'PEPPERMINT' : isBench(o) ? 'ELF WORKBENCH' : o.pine ? 'PINE' : o.village ? 'CABINS BURIED!' : o.city ? 'CITY BLOCK' : o.jetty ? 'JETTY' : o.goal ? 'HOCKEY GOAL' : o.slide ? 'CURLING STONE' : lakeAt && o.z >= lakeAt && (o.k === SHOP || o.k === HOUSE) ? 'FISHING HUT' : lakeAt && o.z >= lakeAt && o.k === LODGE ? 'ICEBREAKER' : o.fisher ? 'ICE FISHER' : lakeAt && o.z >= lakeAt && o.k === SKIER ? (o.i % 2 ? 'SKATER' : 'WALKER') : world === 'city' && o.z > townAt && o.k === HOUSE ? (o.n % 2 ? 'FIRE STATION' : 'APARTMENTS') : world === 'city' && o.z > townAt && o.k === LODGE ? 'OFFICE TOWER' : world === 'city' && o.k === CAR && o.n % 2 === 0 ? 'TAXI' : world === 'fair' && o.k === LODGE ? (o.n % 2 ? 'CAROUSEL' : 'CIRCUS TENT') : world === 'fair' && o.k === HOUSE ? (o.n % 2 ? 'TICKET BOOTH' : 'COCOA STALL') : o.k === HOUSE && world === 'candy' ? 'GINGERBREAD HOUSE' : o.k === HOUSE && world === 'pole' ? (o.n % 2 ? 'ELF HOME' : 'ELF WORKSHOP') : o.k === LODGE && world === 'candy' ? 'PAGODA' : o.k === LODGE && world === 'pole' ? "SANTA'S HALL" : o.k === SNOWMAN && world === 'candy' ? 'MOCHI' : o.k === HOUSE && mtn ? 'CABIN' : o.k === SHOP ? stores[o.n] : o.k === CAR && o.i % 2 === 0 ? 'SNOW VAN' : NAME[o.k], crashKind(o))
   if (o.k >= CAR && o.k !== SNOWMAN) { shake = max(shake, o.k === LODGE ? .5 : .22); flashScreen('#fff3b0', o.k === LODGE ? .3 : .12) }
   if (o.mesh) {
     if (o.k === CAR && !o.mesh.userData.model) tumble(o); else breakUp(o, o.k === LODGE ? 1.5 : 1)
@@ -3162,7 +3184,7 @@ function step(dt) {
       if (air > 1 || q.cool > 0 || abs(q.z - dist) > 1.6 + rb * .7 || abs(q.x - x) > HALF[SLED] + rb * .85) continue
       if (s >= REQ[SLED]) {
         q.out = true; smashed++; place = max(1, place - (q.z > dist)); shake = max(shake, .3); flashScreen('#fff3b0', .15)
-        reward(SLED, 'SNOWMOBILE'); shatter(partsFor({ k: SLED, n: q.n }), q.mesh.position, q.mesh.rotation.y, 1, 1.2); stick(colors[q.n]); scene.remove(q.mesh)
+        reward(SLED, 'SNOWMOBILE', 'car'); shatter(partsFor({ k: SLED, n: q.n }), q.mesh.position, q.mesh.rotation.y, 1, 1.2); stick(colors[q.n]); scene.remove(q.mesh)
       } else {
         q.cool = 1.2; s *= .85; speed *= .6; combo = 0; shake = .35
         flashScreen('#ff465a', .3); tell('SNOWMOBILE!  NEED ⌀ ' + metres(REQ[SLED]), 1.2); sfx.bonk(); puff(16, 2, 1.5)
@@ -3712,9 +3734,9 @@ function pitStep(dt, rb) {
       if (next) x += ((w.roof ? clamp(x, next.x0 + 1.5, next.x1 - 1.5) : next.x) - x) * .85; v = 0 } return }      // it bounces back up, smaller, toward the next piece still standing
   w.y *= exp(-dt * 14)
   for (const o of w.obs) { if (o.t !== undefined) { o.t += dt; continue } if (o.cool > clock || abs(o.z - dist) > o.r + min(rb, 3) * .7 || abs(o.x - x) > o.r + min(rb, 3) * .7 || air > (o.k === 'tower' ? 6 : 2.6)) continue
-    if (s >= (o.k === 'tower' ? 2.6 : 1.6)) { o.t = 0; o.sd = sign(o.x - x) || 1; const gain = o.k === 'tower' ? 2500 : 900; smashed++; score += gain; combo = min(8, combo + 1); chain = 1.8; feed(o.k === 'tower' ? 'WATER TOWER' : 'AIR UNIT', gain); shake = max(shake, .45); sfx.wood?.(true); thump(60, .6, .3); vec.copy(o.m.position).y += 2; cloud(vec, 10, 3, 5, 2); if (o.k === 'tower') { tell('LOOK OUT BELOW!', 1.1); speed *= .9 } }
+    if (s >= (o.k === 'tower' ? 2.6 : 1.6)) { o.t = 0; o.sd = sign(o.x - x) || 1; const gain = o.k === 'tower' ? 2500 : 900; smashed++; score += gain; combo = min(8, combo + 1); chain = 1.8; feed(o.k === 'tower' ? 'WATER TOWER' : 'AIR UNIT', gain); shake = max(shake, .45); if (!crash(o.k === 'tower' ? 'house' : 'tank')) sfx.wood?.(true); thump(60, .6, .3); vec.copy(o.m.position).y += 2; cloud(vec, 10, 3, 5, 2); if (o.k === 'tower') { tell('LOOK OUT BELOW!', 1.1); speed *= .9 } }
     else { o.cool = clock + 1; s *= .84; speed *= .6; combo = 0; v = -(sign(o.x - x) || 1) * 12; shake = .45; flashScreen('#ff465a', .3); sfx.bonk(); tell(o.k === 'tower' ? 'WATER TOWER!  NEED ⌀ ' + metres(2.6) : 'AIR UNIT!  NEED ⌀ ' + metres(1.6), 1.1) } }
-  for (const b of w.boards) if (!b.hit && abs(b.z - dist) < 1 + speed * dt && abs(b.x - x) < 9 && w.y > -3) { b.hit = 1; b.m[0].visible = false; b.m[1].visible = true; const gain = b.last ? 5000 : 2000; score += gain; feed('THROUGH THE BILLBOARD', gain); shake = max(shake, .6); flashScreen('#ffb23c', .3); burst('highpass', 1500, .7, .6, .35); sfx.wood?.(true); pos(b.z, x, vec).y += 2 + air; for (let i = 0; i < 14; i++) fling('box', .3 + random() * .5, .06, .3 + random() * .5, vec, ['#f39a2c', '#d3222a', '#ffd9a0'][i % 3], 1.2, 1) }
+  for (const b of w.boards) if (!b.hit && abs(b.z - dist) < 1 + speed * dt && abs(b.x - x) < 9 && w.y > -3) { b.hit = 1; b.m[0].visible = false; b.m[1].visible = true; const gain = b.last ? 5000 : 2000; score += gain; feed('THROUGH THE BILLBOARD', gain); shake = max(shake, .6); flashScreen('#ffb23c', .3); if (!crash('tower')) { burst('highpass', 1500, .7, .6, .35); sfx.wood?.(true) }; pos(b.z, x, vec).y += 2 + air; for (let i = 0; i < 14; i++) fling('box', .3 + random() * .5, .06, .3 + random() * .5, vec, ['#f39a2c', '#d3222a', '#ffd9a0'][i % 3], 1.2, 1) }
   if (dist < w.z0) return
   const leave = () => { w.off = 1; w.last = null; air = .01; vz = w.roof ? 15 : 9; airTime = airMax = 0; cliffJump = false; const clean = !w.falls, gain = clean ? 12000 : 4000; score += gain; feed(w.roof ? clean ? 'PERFECT ROOFTOP RUN' : 'ROOFTOP RUN' : clean ? 'NEVER PUT A FOOT WRONG' : 'OFF THE RIDGE ALIVE', gain); if (!w.roof || clean) tell(clean ? 'FLAWLESS!' : 'MADE IT!', 1.4); sfx.whoosh(); shake = max(shake, .4) }
   if (w.off || air > 0) return
@@ -3764,9 +3786,9 @@ function roofStep(w, dt, rb) {      // here the ground has height: `base` is wha
 }
 function roofHits(w, dt, rb, A) {
   for (const o of w.obs) { if (o.t !== undefined) { o.t += dt; continue } if (o.cool > clock || abs(o.z - dist) > o.r + min(rb, 3) * .7 || abs(o.x - x) > o.r + min(rb, 3) * .7 || A - o.h > (o.k === 'tower' ? 6 : 2.6)) continue
-    if (s >= (o.k === 'tower' ? 2.6 : 1.6)) { o.t = 0; o.sd = sign(o.x - x) || 1; const gain = o.k === 'tower' ? 2500 : 900; smashed++; score += gain; combo = min(8, combo + 1); chain = 1.8; feed(o.k === 'tower' ? 'WATER TOWER' : 'AIR UNIT', gain); shake = max(shake, .45); sfx.wood?.(true); thump(60, .6, .3); vec.copy(o.m.position).y += 2; cloud(vec, 10, 3, 5, 2) }
+    if (s >= (o.k === 'tower' ? 2.6 : 1.6)) { o.t = 0; o.sd = sign(o.x - x) || 1; const gain = o.k === 'tower' ? 2500 : 900; smashed++; score += gain; combo = min(8, combo + 1); chain = 1.8; feed(o.k === 'tower' ? 'WATER TOWER' : 'AIR UNIT', gain); shake = max(shake, .45); if (!crash(o.k === 'tower' ? 'house' : 'tank')) sfx.wood?.(true); thump(60, .6, .3); vec.copy(o.m.position).y += 2; cloud(vec, 10, 3, 5, 2) }
     else { o.cool = clock + 1; s *= .84; speed *= .6; combo = 0; v = -(sign(o.x - x) || 1) * 12; shake = .45; flashScreen('#ff465a', .3); sfx.bonk(); tell(o.k === 'tower' ? 'WATER TOWER!  NEED ⌀ ' + metres(2.6) : 'AIR UNIT!  NEED ⌀ ' + metres(1.6), 1.1) } }
-  for (const b of w.boards) if (!b.hit && abs(b.z - dist) < 1 + speed * dt && abs(b.x - x) < 9 && !w.fall) { b.hit = 1; b.m[0].visible = false; b.m[1].visible = true; const gain = b.last ? 5000 : 2000; score += gain; feed('THROUGH THE BILLBOARD', gain); shake = max(shake, .6); flashScreen('#ffb23c', .3); burst('highpass', 1500, .7, .6, .35); sfx.wood?.(true); pos(b.z, x, vec).y += 2 + A; for (let i = 0; i < 14; i++) fling('box', .3 + random() * .5, .06, .3 + random() * .5, vec, ['#f39a2c', '#d3222a', '#ffd9a0'][i % 3], 1.2, 1) }
+  for (const b of w.boards) if (!b.hit && abs(b.z - dist) < 1 + speed * dt && abs(b.x - x) < 9 && !w.fall) { b.hit = 1; b.m[0].visible = false; b.m[1].visible = true; const gain = b.last ? 5000 : 2000; score += gain; feed('THROUGH THE BILLBOARD', gain); shake = max(shake, .6); flashScreen('#ffb23c', .3); if (!crash('tower')) { burst('highpass', 1500, .7, .6, .35); sfx.wood?.(true) }; pos(b.z, x, vec).y += 2 + A; for (let i = 0; i < 14; i++) fling('box', .3 + random() * .5, .06, .3 + random() * .5, vec, ['#f39a2c', '#d3222a', '#ffd9a0'][i % 3], 1.2, 1) }
 }
 function pitDraw(dt) {
   const w = pit; if (!pitGroup) return; const near = dist > w.z0 - 340 && dist < w.z1 + 60; pitGroup.visible = near; if (!near) return
@@ -4899,5 +4921,5 @@ function draw(dt) {
 choose(level); mode('home'); loadModels(); requestAnimationFrame(frame)
 window.gameRunning = true
 </script>
-<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 7:50 PM</div></body>
+<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 8:29 AM</div></body>
 </html>

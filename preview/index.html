@@ -1917,7 +1917,7 @@ function unlock() {
   loadHoho()
   try {
     if (!audio) {
-      audio = new (window.AudioContext || window.webkitAudioContext)(); loadHoho(); loadClip('crash', 'sfx-crash.mp3?v=2')
+      audio = new (window.AudioContext || window.webkitAudioContext)(); loadHoho(); loadClip('crash', CRASH_FILE)
       master = audio.createGain(); master.gain.value = mute ? 0 : .8; master.connect(audio.destination)
       hiss = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate)
       const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = random() * 2 - 1
@@ -2072,26 +2072,32 @@ function avRoar(vol) { if (!audio || mute) vol = 0
   if (!roar) return
   const n = audio.currentTime; roar[0].g.gain.setTargetAtTime(vol * .85, n, .25); roar[1].g.gain.setTargetAtTime(vol * vol * .3, n, .25); roar[1].flt.frequency.setTargetAtTime(500 + vol * 1500, n, .3)
   if (vol <= 0) { const r = roar; roar = null; setTimeout(() => r.forEach(q => { try { q.src.stop() } catch {} }), 900) } }
-// Crashes: one short file holds three takes each of a car crumpling (with its horn), heavy metal, a house, a city building and small metal without a horn, 2.3 seconds apart. All of them were made from scratch for this game.
-const CRASH = { car: [0, .5], tank: [3, .56], house: [6, .6], tower: [9, .64], sled: [12, .5] }, CRASH_SLOT = 2.3, crashOn = []
-let crashBus = null, crashAt = null, crashNo = -1, crashLast = 0
-function crash(kind) {      // plays a take that is not the one before; false until the file has arrived, so the caller can fall back on the built-in sound
+// Crashes, heard from inside the snow. One short file holds three takes of each, 1.6 seconds apart; all were made from scratch for this game.
+// The aim is calm: a powdery whump first, metal and wood dull underneath, glass as a few chimes. Things hit in quick succession get only a soft thump, and a car's horn is rare.
+const CRASH = { car: [0, 0.27], tank: [3, 0.26], house: [6, 0.32], tower: [9, 0.27], big: [12, 0.32], puff: [15, 0.27], meep: [18, 0.13] }, CRASH_SLOT = 1.6, CRASH_REST = .7, crashOn = []
+const CRASH_FILE = TEST_MODE && new URLSearchParams(location.search).get('snd') === 'xsoft' ? 'sfx-xsoft.mp3' : 'sfx-soft.mp3'
+let crashAt = null, crashNo = -1, crashFull = -9, crashLast = -9, crashCars = 2
+function crashPlay(kind, gain, delay = 0) {
+  const now = audio.currentTime + delay, [at, level] = CRASH[kind], n = crashNo = (crashNo + 1 + floor(random() * 2)) % 3, src = audio.createBufferSource(), g = audio.createGain(), rate = .95 + random() * .1
+  while (crashOn.length && crashOn[0].end < audio.currentTime) crashOn.shift()
+  if (crashOn.length > 3) { const o = crashOn.shift(); o.g.gain.setTargetAtTime(0, audio.currentTime, .06) }      // never more than four at once, and the oldest fades instead of cutting off
+  src.buffer = clips.crash; src.playbackRate.value = rate; g.gain.value = level * gain; src.connect(g).connect(master); src.start(now, crashAt[at + n], 1.5); crashOn.push({ src, g, end: now + 1.5 / rate })
+}
+function crash(kind) {      // false until the file has arrived, so the caller can fall back on the built-in sound
   if (!audio || mute) return true
   if (!clips.crash || !CRASH[kind]) return false
-  if (!crashBus) { crashBus = audio.createDynamicsCompressor(); crashBus.threshold.value = -9; crashBus.ratio.value = 10; crashBus.attack.value = .002; crashBus.release.value = .12; crashBus.connect(master) }      // keeps a pile-up loud without distorting
-  if (!crashAt) { const d = clips.crash.getChannelData(0), R = clips.crash.sampleRate; crashAt = Array.from({ length: 15 }, (_, i) => { let a = floor(i * CRASH_SLOT * R); const z = min(d.length, a + R * .3); while (a < z && abs(d[a]) < .03) a++; return a / R }) }      // where each take really begins: decoders differ by a few hundredths of a second
-  const now = audio.currentTime, gap = now - crashLast, [at, gain] = CRASH[kind], n = (crashNo + 1 + floor(random() * 2)) % 3; crashNo = n; crashLast = now
-  while (crashOn.length && crashOn[0].end < now) crashOn.shift()
-  if (crashOn.length > 3) { const o = crashOn.shift(); o.g.gain.setTargetAtTime(0, now, .03); o.src.stop(now + .15) }      // a big ball in a crowded street: never more than four at once
-  const src = audio.createBufferSource(), g = audio.createGain(), rate = .94 + random() * .12, len = kind === 'tower' ? 2.1 : kind === 'tank' ? 1.5 : 1.3
-  src.buffer = clips.crash; src.playbackRate.value = rate; g.gain.value = gain * (gap < .09 ? .45 : gap < .25 ? .7 : 1); src.connect(g).connect(crashBus); src.start(now, crashAt[at + n], len); crashOn.push({ src, g, end: now + len / rate })
+  if (!crashAt) { const d = clips.crash.getChannelData(0), R = clips.crash.sampleRate; crashAt = Array.from({ length: 21 }, (_, i) => { let a = floor(i * CRASH_SLOT * R); const z = min(d.length, a + R * .3); while (a < z && abs(d[a]) < .004) a++; return a / R }) }      // where each take really begins: decoders differ by a few hundredths of a second
+  const now = audio.currentTime, rest = now - crashFull, gap = now - crashLast, sled = kind === 'sled'; if (sled) kind = 'car'; crashLast = now
+  if (rest < CRASH_REST && !(kind === 'big' && rest > .35)) { if (gap > .07) crashPlay('puff', .75 + random() * .25) }      // still ringing from the last one: just snow
+  else { crashFull = now; crashPlay(kind, .88 + random() * .12) }
+  if (kind === 'car' && !sled && ++crashCars >= 5) { crashCars = random() < .5 ? 0 : -1; crashPlay('meep', 1, .16) }      // about every fifth car gives a small buried honk
   return true
 }
 const METAL = { [CAR]: 'car', [SLED]: 'sled', [HYDRANT]: 'sled', [SAT]: 'sled', [MINECART]: 'sled', [TANK]: 'tank', [BUS]: 'tank', [ROVER]: 'tank', [UFO]: 'tank', [LIFT]: 'tank', [GONDOLA]: 'tank' }
 function crashKind(o) {      // what a thing is made of
   if (METAL[o.k]) return METAL[o.k]
   if (o.k !== HOUSE && o.k !== SHOP && o.k !== LODGE || isBench(o) || world === 'iceage') return null      // hide huts and toy benches have no glass in them
-  if (o.city || o.z >= townAt || world === 'space') return 'tower'
+  if (o.city || o.z >= townAt || world === 'space') return o.k === LODGE ? 'big' : 'tower'
   return world === 'shop' ? 'tank' : lakeAt && o.z >= lakeAt && o.k === LODGE ? 'tank' : 'house'      // the workshop's machines and the icebreaker are iron
 }
 const clips = {}, clipAsked = {}      // one-shot recordings: Santa's "OUCH!" and the victory carol
@@ -4921,5 +4927,5 @@ function draw(dt) {
 choose(level); mode('home'); loadModels(); requestAnimationFrame(frame)
 window.gameRunning = true
 </script>
-<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 10:57 AM</div></body>
+<div style="position:fixed;left:50%;bottom:3px;transform:translateX(-50%);font:700 11px sans-serif;letter-spacing:.06em;color:#fff;background:#c8324a;padding:2px 9px;border-radius:9px;z-index:9;pointer-events:none">PREVIEW 11:38 AM</div></body>
 </html>
